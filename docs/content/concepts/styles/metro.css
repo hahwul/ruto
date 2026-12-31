@@ -1,0 +1,61 @@
+:root {
+  --paper: #ffda2e;
+  --ink: #171715;
+  --body: #27271e;
+  --muted: #48421b;
+  --line: #171715;
+  --panel: #ffe873;
+  --accent: #171715;
+  --soft: #fff7c2;
+  --radius: 0px;
+  --local: #007054;
+  --docker: #254abf;
+}
+:root[data-theme=dark] {
+  --paper: #171715;
+  --ink: #ffdf46;
+  --body: #f6f3dc;
+  --panel: #222222;
+  --line: #98832a;
+  --accent: #ffdf46;
+  --soft: #433a16;
+  --local: #00daa5;
+  --docker: #728bfc;
+}
+.topbar { border-bottom: 3px solid var(--ink) }
+.topbar nav { font-weight: 660 }
+.topbar .search-button { background: transparent; color: var(--ink) }
+.hero-copy { display: flex; align-items: end; justify-content: space-between; padding-block: clamp(40px, 4vw, 70px) }
+h1 { font-size: min(8.25vw, 123px); font-weight: 735; line-height: .9; letter-spacing: -.05em; margin-left: -.047em }
+.hero-copy p { max-width: 32ch; margin: 0 0 26px; font-weight: 510 }
+.actions { gap: 24px }
+.actions .inline-link { padding: 0 }
+.actions > * { font-weight: 620 }
+.transit { border-block: 2px solid var(--line) }
+.transit svg { width: 100%; background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 20%, transparent) 1px, transparent 1px); background-size: 18px 18px }
+.line-a { stroke: var(--local) }
+.line-b { stroke: var(--docker) }
+.transit figcaption { display: flex; align-items: center; text-transform: uppercase; gap: 22px; letter-spacing: .05em; border-top: 1px solid; padding: 13px 0; color: var(--ink) }
+.transit figcaption span:first-child { margin-right: auto }
+.transit figcaption span + span::before { content: ""; display: inline-block; width: 22px; height: 6px; margin-right: 9px; vertical-align: 2px; background: var(--local) }
+.transit figcaption .docker::before { background: var(--docker) }
+.metro:has(+ .wrap [data-result=local]) .local::after,
+.metro:has(+ .wrap [data-result=docker]) .docker::after { content: " ✓" }
+.demo { border-top: 0 }
+.tools label { color: var(--ink) }
+.tools label:has(:checked) { color: var(--paper); background: var(--ink) }
+@media (min-width: 761px) and (max-width: 1000px) {
+  .hero-copy > div { width: 43% }
+  .hero-copy p { margin-bottom: 16px; font-size: 16px }
+  .actions { gap: 12px }
+  .hero .actions .inline-link { padding: 0 }
+}
+@media (max-width: 760px) {
+  .hero-copy { display: block; padding-block: 40px 32px }
+  h1 { font-size: min(15.7vw, 92px) }
+  .hero-copy p { margin: 24px 0 20px; max-width: 42ch }
+  .hero .actions .inline-link { padding: 0 10px }
+  .transit svg { margin: 10px 0; background-size: 10px 10px }
+  .transit svg g:last-child { font-size: 42px }
+  .transit figcaption { font-size: 10px; gap: 12px }
+}

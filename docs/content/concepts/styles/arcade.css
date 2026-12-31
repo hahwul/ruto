@@ -1,0 +1,56 @@
+:root {
+  --paper: #f7f4ff;
+  --ink: #171642;
+  --body: #3d385a;
+  --line: #ada1d7;
+  --accent: #2457bb;
+  --soft: #e2d9ff;
+  --panel: #fff;
+  --radius: 0px;
+}
+:root[data-theme=dark] {
+  --paper: #080920;
+  --ink: #fff9ea;
+  --body: #c8c6e0;
+  --muted: #a3a4c9;
+  --panel: #101130;
+  --line: #35345d;
+  --accent: #6ff7d0;
+  --soft: #103442;
+  --on-accent: #071b31;
+}
+.topbar, .actions > *, .tools label, .tools > p { font: 450 14px var(--mono); letter-spacing: -.02em }
+.topbar { gap: 4vw }
+.topbar .search-button { background: none; border: none; font-size: 14px }
+.topbar kbd { margin: 0 }
+.topbar .search-button::before { content: "[" }
+.topbar .search-button::after { content: "]" }
+.arcade { display: grid; grid-template-columns: 43% 57%; align-items: center; padding-block: clamp(24px, 3vw, 68px) }
+.arcade img { mask-image: radial-gradient(ellipse 62% 62%, black 77%, transparent) }
+[data-theme=light] .arcade img {
+  mask-image: none;
+  clip-path: polygon(0 5%, 2% 5%, 2% 2.5%, 4% 2.5%, 4% 0, 96% 0, 96% 2.5%, 98% 2.5%, 98% 5%, 100% 5%, 100% 95%, 98% 95%, 98% 97.5%, 96% 97.5%, 96% 100%, 4% 100%, 4% 97.5%, 2% 97.5%, 2% 95%, 0 95%);
+}
+h1, h2 { font: 400 min(8.4vw, 125px)/.79 Jersey, monospace; letter-spacing: -.02em }
+h1 span { color: var(--accent) }
+[data-theme=dark] h1 { text-shadow: 0 5px #443a81 }
+h2 { font-size: 52px }
+.hero-copy p { font: 400 clamp(15px, 1.24vw, 18px)/1.67 var(--mono); max-width: 38ch; letter-spacing: -.035em }
+.actions > * { font-weight: 580; box-shadow: 0 4px #47488b; border: 2px solid var(--line) }
+.actions .primary { border-color: var(--accent) }
+.actions span { font-size: 12px }
+.demo { border: none; padding-top: 36px }
+.tools h2::before { content: "› "; color: var(--accent) }
+.tools > p { line-height: 1.7 }
+.code-panel { border: 2px solid var(--line); box-shadow: 5px 5px #443a8150 }
+@media (max-width: 940px) {
+  .topbar .search-button::before, .topbar .search-button::after { content: none }
+  .arcade { grid-template-columns: 47% 53%; padding-block: 56px }
+}
+@media (max-width: 760px) {
+  .arcade { display: block; text-align: center; padding-block: 37px 8px }
+  h1 { font-size: min(19vw, 104px) }
+  .hero-copy p { margin: 23px auto }
+  .arcade img { max-width: 520px; margin: 25px auto 0 }
+  .tools label { font-size: 13px }
+}

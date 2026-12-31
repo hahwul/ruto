@@ -1,0 +1,12 @@
+{% set study = page.extra.design %}
+{% include "header.html" %}
+{% import "partials/ui.html" as ui %}
+{% include "partials/topbar.html" %}
+<main id="main">
+  {% include "concepts/" ~ study ~ ".html" %}
+  <div class="wrap">
+    {% include "partials/demo.html" %}
+    {% include "partials/end.html" %}
+  </div>
+</main>
+{% include "footer.html" %}
