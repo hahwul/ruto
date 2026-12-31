@@ -4,7 +4,7 @@
     "camelcase": "Ruto",
     "scope": "source.ruto",
     "path": ".",
-    "file-types": ["Rutofile", "ruto"],
+    "file-types": ["Rutofile", "rutofile", "RUTOFILE", "ruto"],
     "highlights": "queries/highlights.scm",
     "injections": "queries/injections.scm"
   }],

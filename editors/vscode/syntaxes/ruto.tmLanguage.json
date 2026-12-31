@@ -15,10 +15,15 @@
       ]
     },
     {
-      "begin": "^[ \\t]+(\\?)?[ \\t]*",
+      "comment": "Leave indentation for shell rules anchored at column zero. Each command ends at the next line, even inside an unfinished string.",
+      "begin": "^(?=[ \\t])(?:[ \\t]+(\\?))?",
       "beginCaptures": {"1": {"name": "keyword.control.ruto"}},
-      "end": "$",
-      "patterns": [{"include": "source.shell"}]
+      "while": "(?!)",
+      "contentName": "meta.embedded.line.shell.ruto",
+      "patterns": [
+        {"match": "\\G(?<=\\?)[ \\t]*([A-Za-z0-9_./+-]+)(?=\\s|$)", "captures": {"1": {"name": "entity.name.function.call.shell"}}},
+        {"include": "source.shell"}
+      ]
     }
   ]
 }

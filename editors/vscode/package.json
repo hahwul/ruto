@@ -11,8 +11,20 @@
   "main": "./extension.js",
   "capabilities": { "untrustedWorkspaces": { "supported": "limited", "description": "Only highlighting is available without workspace trust." } },
   "contributes": {
-    "languages": [{ "id": "ruto", "aliases": ["Ruto"], "filenames": ["Rutofile"], "extensions": [".ruto"], "configuration": "./language-configuration.json" }],
-    "grammars": [{ "language": "ruto", "scopeName": "source.ruto", "path": "./syntaxes/ruto.tmLanguage.json" }],
+    "languages": [{
+      "id": "ruto",
+      "aliases": ["Ruto"],
+      "filenames": ["Rutofile"],
+      "filenamePatterns": ["[Rr][Uu][Tt][Oo][Ff][Ii][Ll][Ee]"],
+      "extensions": [".ruto"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "ruto",
+      "scopeName": "source.ruto",
+      "path": "./syntaxes/ruto.tmLanguage.json",
+      "embeddedLanguages": {"meta.embedded.line.shell.ruto": "shellscript"}
+    }],
     "commands": [
       {"command": "ruto.run", "title": "Ruto: Run Task", "enablement": "isWorkspaceTrusted"},
       {"command": "ruto.preview", "title": "Ruto: Preview Task", "enablement": "isWorkspaceTrusted"}

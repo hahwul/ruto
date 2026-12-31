@@ -62,3 +62,9 @@ Only run Rutofiles you trust. A state check can execute any shell command.
 Ruto recognizes `Rutofile`, `rutofile`, `RUTOFILE` and mixed case. Automatic discovery only matches the extensionless name. If several spellings coexist in a directory, `Rutofile` wins. If several match without that exact spelling, choose one with `ruto -f rutofile hello`.
 
 For a custom name, use `ruto -f tasks.ruto hello`. The file always uses Ruto syntax. Ruto does not parse YAML.
+
+## Editor highlighting
+
+The [VS Code extension](https://github.com/hahwul/ruto/tree/main/editors/vscode) highlights task names, conditions, dependencies, state checks and shell commands. With Node and `vsce` installed, run `bin/ruto vsix` from the Ruto checkout and choose **Extensions: Install from VSIX** to open `bin/ruto.vsix`.
+
+For other editors, the [Tree-sitter grammar](https://github.com/hahwul/ruto/tree/main/editors/tree-sitter-ruto) includes highlight and shell injection queries.

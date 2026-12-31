@@ -1,6 +1,15 @@
 # Ruto for VS Code
 
-Open a Rutofile for syntax highlighting. In a trusted workspace, use **Ruto: Run Task**
+Open `Rutofile` in any capitalization or a file ending in `.ruto` for syntax
+highlighting. The extension highlights task names, conditions, dependencies
+and `?` checks, and uses the shell grammar for each command line.
+Highlighting works without the Ruto binary or workspace trust.
+
+To install from a Ruto checkout, build the CLI with `shards build`. With Node
+and `vsce` on PATH, run `bin/ruto vsix` at the repository root. In the Command
+Palette, choose **Extensions: Install from VSIX** and select `bin/ruto.vsix`.
+
+In a trusted workspace, use **Ruto: Run Task**
 or **Ruto: Preview Task** from the Command Palette. The picker includes task descriptions.
 Save changes first. Running a task executes that project's shell commands.
 

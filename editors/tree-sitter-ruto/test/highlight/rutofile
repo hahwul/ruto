@@ -1,0 +1,12 @@
+# Build the app.
+# <- comment
+build [cc, os:linux, file:app.c]: prep
+# <- function
+#      ^ type
+#          ^ constant
+#                    ^ string
+#                                 ^ function.call
+    ? test -x app
+#   ^ keyword
+    cc app.c -o app
+#   ^ string

@@ -405,7 +405,8 @@ Completion reads the current project's names and conditions on demand. Try typin
 
 ### Editors
 
-The [Tree-sitter grammar](editors/tree-sitter-ruto/) includes highlight and shell injection queries. Run `bin/ruto grammar` with the Tree-sitter CLI installed. The [VS Code extension](editors/vscode/) highlights Rutofiles and offers **Ruto: Run Task** and **Ruto: Preview Task** in trusted workspaces. With Node and `vsce` available, run `bin/ruto vsix` and install `bin/ruto.vsix` via **Extensions: Install from VSIX**.
+- **[VS Code](editors/vscode/)** highlights any capitalization of `Rutofile` and files ending in `.ruto`. It also offers **Ruto: Run Task** and **Ruto: Preview Task** in trusted workspaces. With Node and `vsce` available, run `bin/ruto vsix` and install `bin/ruto.vsix` via **Extensions: Install from VSIX**.
+- **[Tree-sitter](editors/tree-sitter-ruto/)** includes highlight and Bash injection queries. Run `bin/ruto grammar` with the Tree-sitter CLI installed to check the grammar and highlighting.
 
 ## Why Ruto?
 

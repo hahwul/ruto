@@ -9,6 +9,28 @@ const root = path.resolve(__dirname, '../..');
 const file = path.join(root, 'Rutofile');
 const exe = path.join(root, 'bin/ruto');
 
+test('associates every Rutofile spelling without claiming YAML or backup files', () => {
+  const {languages, grammars} = require('./package.json').contributes;
+  const language = languages.find(item => item.id === 'ruto');
+  const matches = name => language.filenames.includes(name)
+    || language.filenamePatterns.some(pattern => path.matchesGlob(name, pattern))
+    || language.extensions.some(extension => name.endsWith(extension));
+  for (let mask = 0; mask < 256; mask++) {
+    const name = [...'rutofile'].map((ch, i) => mask & (1 << i) ? ch.toUpperCase() : ch).join('');
+    assert.ok(matches(name), name);
+  }
+  assert.ok(matches('custom.ruto'));
+  for (const name of ['.rutofile', 'rutofile.yml', 'Rutofile.yaml', 'Rutofile.bak']) {
+    assert.equal(matches(name), false, name);
+  }
+
+  const grammar = grammars.find(item => item.language === language.id);
+  const syntax = require(grammar.path);
+  assert.equal(syntax.scopeName, grammar.scopeName);
+  const shell = syntax.patterns.find(pattern => pattern.contentName);
+  assert.equal(grammar.embeddedLanguages[shell.contentName], 'shellscript');
+});
+
 function host() {
   const commands = {};
   const executed = [];
