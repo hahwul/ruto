@@ -1,5 +1,8 @@
 require "option_parser"
+require "json"
 require "./project_file"
+require "./tree"
+require "./inspector"
 require "./resolver"
 require "./executor"
 require "./linter"
@@ -9,11 +12,20 @@ module Ruto
   VERSION = "0.1.0"
 
   class CLI
+    private LIST_COLUMN_LIMIT = 32
+
     @error_prefix : String
     @file : String?
     @using_tool : String?
     @mode : Symbol?
     @dry_run = false
+    @all = false
+    @quiet = false
+    @verbose = false
+    @json = false
+    @check = false
+    @simulate : Set(String)?
+    @without : Set(String)?
     @targets = [] of String
     @arguments = [] of String
 
@@ -23,8 +35,8 @@ module Ruto
     end
 
     def self.run(args : Array(String)) : Int32
-      if args.first? == "--complete"
-        Completions.suggest(args[1..])
+      if args.first?.in?("--complete", "--complete-docs")
+        Completions.suggest(args[1..], docs: args.first == "--complete-docs")
         return 0
       end
       new.run(args)
@@ -33,6 +45,11 @@ module Ruto
     def run(args : Array(String)) : Int32
       options = parse(args)
       case @mode
+      when :init
+        path = @file || "Rutofile"
+        ProjectFile.init(path)
+        @output.puts "Created #{path}. Try running\n  #{Ruto.invocation(@file)} hello"
+        return 0
       when :help
         @output.puts options
         return 0
@@ -44,13 +61,20 @@ module Ruto
         return 0
       end
 
-      ProjectFile.open(@file) do |file, path|
-        if @mode == :list
+      ProjectFile.open(@file) do |file, path, invocation_dir|
+        if @mode == :fmt
+          changed = ProjectFile.format(file, path, @check)
+          @output.puts changed ? "Formatted #{path}" : "#{path} is already formatted."
+          return 0
+        end
+        if @mode == :list && !@json
           entries = File.open(file) { |io| Parser.listing(io, path) }
-          width = entries.keys.max_of?(&.size) || 0
+          @error.puts "#{@error_prefix} #{ProjectFile.empty_hint(path)}" if entries.empty?
+          # A single very long name should not pad every other line.
+          width = entries.each_key.max_of? { |name| name.size <= LIST_COLUMN_LIMIT ? name.size : 0 } || 0
           entries.each do |name, doc|
             if doc
-              padding = " " * (width - name.size + 2)
+              padding = " " * (Math.max(0, width - name.size) + 2)
               @output.puts "#{@style.accent(name)}#{padding}#{doc}"
             else
               @output.puts @style.accent(name)
@@ -58,10 +82,18 @@ module Ruto
           end
           return 0
         end
-        tasks = File.open(file) { |io| Parser.parse(io, path) }
-        dispatch(tasks)
+        include_commands = !@mode.in?(:lint, :tree, :doctor)
+        tasks = File.open(file) { |io| Parser.parse(io, path, include_commands: include_commands) }
+        if tasks.empty? && !@mode.in?(:list, :lint)
+          hint = ProjectFile.empty_hint(path)
+          raise Error.new(hint) unless @mode == :doctor && @targets.empty?
+          @output.puts hint
+          return 0
+        end
+        dispatch(tasks, invocation_dir)
       end
     rescue ex : Error
+      @output.flush unless @output.closed?
       @error.puts "#{@error_prefix} #{ex.message}"
       2
     end
@@ -77,21 +109,39 @@ module Ruto
           #{@style.accent("Usage:")}
             ruto                              List task names and descriptions
             ruto [OPTIONS] TASK... [-- ARGS]  Pass ARGS to the last named task
-            ruto --dry-run TASK...            Preview the complete plan
+            ruto --dry-run TASK... [--json]   Preview the complete plan
+            ruto --tree [--all] TASK          View dependencies or every candidate
             ruto --show TASK                  Inspect every candidate
+            ruto --doctor [TASK]              Diagnose the project or one task
             ruto --completions SHELL          Print a bash, zsh, or fish completion script
 
           #{@style.accent("Options:")}
           HELP
         opts.on("-f FILE", "--file FILE", "Use FILE instead of searching upwards") do |file|
           raise Error.new("missing file name. Use -f FILE or -f ./-name") if file.empty? || file.starts_with?('-')
+          raise Error.new("conflicting files. Pass one file with -f FILE") if @file && @file != file
           @file = file
         end
         opts.on("--using TOOL", "Require [TOOL] on each requested task") do |tool|
           raise Error.new("missing tool name. Use --using TOOL") if tool.empty? || tool.starts_with?('-')
+          raise Error.new("--using expects one executable name") unless Parser.valid_name?(tool)
+          raise Error.new("conflicting --using options. Choose one executable") if @using_tool && @using_tool != tool
           @using_tool = tool
         end
         opts.on("--dry-run", "Show choices and commands without executing them") { @dry_run = true }
+        opts.on("--tools TOOLS", "Simulate only these comma-separated tools (preview only)") do |s|
+          raise Error.new("pass one comma-separated list to --tools") if @simulate
+          @simulate = s.empty? ? Set(String).new : tool_list(s)
+        end
+        opts.on("--without TOOLS", "Ignore these PATH tools (preview only)") { |s| (@without ||= Set(String).new).concat(tool_list(s)) }
+        opts.on("--tree", "Print the selected dependency tree") { mode(:tree) }
+        opts.on("--all", "Show every candidate with --tree") { @all = true }
+        opts.on("--init", "Create a two-line Rutofile without overwriting files") { mode(:init) }
+        opts.on("--fmt", "Format the Rutofile") { mode(:fmt) }
+        opts.on("--check", "Check formatting with --fmt without writing") { @check = true }
+        opts.on("-q", "--quiet", "Hide progress but keep task output and errors") { @quiet = true }
+        opts.on("--verbose", "Show choices, commands, and elapsed time") { @verbose = true }
+        opts.on("--json", "Print --list or --dry-run as JSON") { @json = true }
         opts.on("-l", "--list", "List task names and descriptions (default)") { mode(:list) }
         opts.on("--show", "Show candidate availability, checks, and commands") { mode(:show) }
         opts.on("--doctor", "Report tool and task availability") { mode(:doctor) }
@@ -100,30 +150,86 @@ module Ruto
         opts.on("-h", "--help", "Show usage") { mode(:help) }
         opts.on("-v", "--version", "Print the version") { mode(:version) }
         opts.invalid_option do |flag|
-          hint = Ruto.suggestion(flag, Completions::OPTIONS)
+          # Prefer a close Ruto spelling over recommending a real execution
+          # for a mistyped preview flag. Short task flags are often unrelated.
+          forward = argument_hint(args, flag) unless @mode
+          if forward && !flag.starts_with?("--")
+            raise Error.new("unknown option '#{flag}'.#{forward}")
+          end
+          hint = Ruto.suggestion(flag, Completions::OPTIONS, tolerance: forward ? 1 : nil)
+          raise Error.new("unknown option '#{flag}'.#{forward}") if hint.empty? && forward
           raise Error.new("unknown option '#{flag}'.#{hint} Run 'ruto --help' for usage")
         end
         opts.missing_option { |flag| raise Error.new("missing value for '#{flag}'. Run 'ruto --help' for usage") }
       end
+      if !separator && @mode.in?(:version, :help) && (flag = args.last?) && flag.in?("-h", "--help", "-v", "--version")
+        if hint = argument_hint(args, flag)
+          raise Error.new("'#{flag}' is a Ruto option.#{hint}")
+        end
+      end
+      validate(!separator.nil?)
+      parser
+    end
+
+    private def argument_hint(args : Array(String), flag : String) : String?
+      index = args.index(flag)
+      return unless index && index > 0
+      task = args[index - 1]
+      return unless Parser.valid_name?(task) && @targets.includes?(task)
+      command = Process.quote(["ruto"] + args[0...index] + ["--", flag])
+      " To pass it to '#{task}', use\n  #{command}"
+    end
+
+    private def tool_list(value : String) : Set(String)
+      tools = value.split(',').map(&.strip)
+      unless tools.all? { |name| Parser.valid_name?(name) }
+        raise Error.new("expected comma-separated executable names, for example crystal,docker")
+      end
+      tools.to_set
+    end
+
+    private def validate(has_separator : Bool) : Nil
+      raise Error.new("--all requires --tree") if @all && @mode != :tree
+      raise Error.new("--check requires --fmt") if @check && @mode != :fmt
+      raise Error.new("choose either --tools or --without") if @simulate && @without
+      if (@simulate || @without) && !@dry_run && !@mode.in?(:tree, :show, :doctor)
+        raise Error.new("simulation requires --dry-run, --tree, --show, or --doctor")
+      end
+      if @quiet || @verbose
+        raise Error.new("choose either --quiet or --verbose") if @quiet && @verbose
+        raise Error.new("--quiet and --verbose require execution") if @mode || @dry_run
+      end
       if @mode
-        if @dry_run || @using_tool || separator
-          raise Error.new("execution options require a task invocation. Run 'ruto --help' for usage")
+        if @using_tool && @mode.in?(:show, :doctor)
+          raise Error.new("Use --dry-run --using TOOL TASK to preview a single route. Omit --using to inspect all candidates")
+        end
+        if @dry_run || has_separator || (@using_tool && (@mode != :tree || @all))
+          raise Error.new("incompatible execution options. Run 'ruto --help' for usage")
         end
         case @mode
+        when :tree
+          raise Error.new("Usage: ruto --tree [--all] TASK") unless @targets.size == 1
+        when :doctor
+          raise Error.new("Usage: ruto --doctor [TASK]") if @targets.size > 1
         when :show
           raise Error.new("Usage: ruto --show TASK") unless @targets.size == 1
         when :completions
           raise Error.new("Usage: ruto --completions SHELL") unless @targets.size == 1
+        when :list, :help
+          unless @targets.empty?
+            command = "#{Ruto.invocation(@file)} --show #{Process.quote([@targets.first])}"
+            raise Error.new("--#{@mode} takes no task names. To inspect a task, run\n  #{command}")
+          end
         else
           raise Error.new("unexpected arguments. Run 'ruto --help' for usage") unless @targets.empty?
         end
       elsif @targets.empty?
-        if @dry_run || @using_tool || separator
+        if @dry_run || @using_tool || @quiet || @verbose || has_separator
           raise Error.new("expected at least one task. Run 'ruto --help' for usage")
         end
         @mode = :list
       end
-      parser
+      raise Error.new("--json requires --list or --dry-run") if @json && @mode != :list && !@dry_run
     end
 
     private def mode(value : Symbol) : Nil
@@ -131,87 +237,53 @@ module Ruto
       @mode = value
     end
 
-    private def dispatch(tasks : Array(Task)) : Int32
-      case @mode
-      when :lint
+    private def dispatch(tasks : Array(Task), invocation_dir : String) : Int32
+      if @mode == :list
+        Inspector.list_json(tasks, @output)
+        return 0
+      end
+      if @mode == :lint
         problems = Linter.new(tasks).issues
         unless problems.empty?
           problems.each { |problem| @error.puts "#{@error_prefix} #{problem}" }
           return 2
         end
         @output.puts @style.success("No issues found.")
+        return 0
+      end
+
+      unless @json
+        if tools = @simulate
+          @output.puts "Simulated tools: #{tools.empty? ? "(none)" : tools.join(", ")}"
+        elsif excluded = @without
+          @output.puts "Simulated PATH without: #{excluded.join(", ")}"
+        end
+      end
+      resolver = Resolver.new(tasks, simulate: @simulate, without: @without, file: @file)
+      case @mode
       when :show
-        return show(Resolver.new(tasks), @targets.first)
+        return Inspector.new(resolver, @output).show(@targets.first)
       when :doctor
-        return doctor(tasks)
+        inspector = Inspector.new(resolver, @output)
+        return inspector.show(@targets.first, advice: true) unless @targets.empty?
+        return inspector.doctor(tasks)
+      when :tree
+        tree = Tree.new(@output)
+        return tree.all(@targets.first, resolver) if @all
+        tree.selected(@targets, resolver.resolve(@targets, @using_tool, explain: false))
       else
-        plan = Resolver.new(tasks).resolve(@targets, @using_tool, @arguments)
-        return Executor.run(plan, @error) unless @dry_run
-        plan.preview(@output)
+        plan = resolver.resolve(@targets, @using_tool, @arguments, explain: @dry_run || @verbose)
+        if !@json && (@dry_run || @verbose) && (directory = Dir.current) != invocation_dir
+          (@dry_run ? @output : @error).puts "Working directory: #{directory}"
+        end
+        return Executor.run(plan, @error, @quiet, @verbose, invocation_dir: invocation_dir) unless @dry_run
+        if @json
+          Inspector.plan_json(plan, @output, @targets, @simulate, @without)
+        else
+          plan.preview(@output)
+        end
       end
       0
-    end
-
-    private def show(resolver : Resolver, name : String) : Int32
-      invalid = false
-      selected = false
-      index = 0
-      resolver.each_candidate(name) do |task, blockers, error|
-        invalid ||= error
-        index += 1
-        @output.puts "#{index}. #{@style.task(task)}"
-        @output.puts "   #{task.doc}" if task.doc
-        @output.puts "   Requires: #{task.dependencies.join(", ")}" unless task.dependencies.empty?
-        status = if error
-                   @style.error("invalid")
-                 elsif !blockers.empty?
-                   @style.warning("unavailable")
-                 elsif !selected && !invalid
-                   selected = true
-                   @style.success("available (selected)")
-                 else
-                   @style.success("available")
-                 end
-        @output.puts "   Status: #{status}"
-        blockers.each { |blocker| @output.puts "   Reason: #{blocker}" }
-        if check = task.check
-          @output.puts "   #{@style.warning("?")} #{check.text} (unknown)"
-        end
-        task.commands.each { |command| @output.puts "   #{@style.accent("$")} #{command.text}" }
-      end
-      invalid ? 2 : 0
-    end
-
-    private def doctor(tasks : Array(Task)) : Int32
-      resolver = Resolver.new(tasks)
-      invalid = false
-      blocked = false
-      statuses = String.build do |io|
-        resolver.each_status do |name, task, error|
-          io << "  " << @style.accent(name) << "  "
-          if error
-            invalid = true
-            io << @style.error("invalid") << " - " << error
-          elsif task
-            io << @style.success("available")
-            io << " via " << task.condition if task.condition
-          else
-            blocked = true
-            io << @style.warning("unavailable")
-          end
-          io << '\n'
-        end
-      end
-      @output.puts @style.accent("Tools")
-      tasks.compact_map(&.condition).uniq.each do |tool|
-        path = resolver.executable(tool)
-        status = path ? "#{@style.success("available")} (#{path})" : @style.warning("missing")
-        @output.puts "  #{tool}  #{status}"
-      end
-      @output.puts "\n#{@style.accent("Tasks")}"
-      @output.print statuses
-      @output.puts "\nRun 'ruto --show TASK' to inspect unavailable candidates." if blocked
-      invalid ? 2 : 0
     end
   end
 end

@@ -1,0 +1,13 @@
+# Run tests with uv or the active Python interpreter.
+test [uv, file:pyproject.toml]:
+    uv run pytest "$@"
+
+test [python3]:
+    python3 -m pytest "$@"
+
+# Show the Python executable.
+python [os:windows, py]:
+    py -c 'import sys; print(sys.executable)'
+
+python [python3]:
+    python3 -c 'import sys; print(sys.executable)'

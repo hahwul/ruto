@@ -1,0 +1,9 @@
+# Build output (`hwaro build`)
+/public/
+
+# Hwaro workspace (`hwaro serve` output, remote-data cache) and build cache
+/.hwaro/
+/.hwaro_cache.json
+
+# Local browser captures for comparing the landing designs
+/previews/

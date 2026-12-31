@@ -1,0 +1,21 @@
+{% include "header.html" %}
+{% import "partials/ui.html" as ui %}
+<main class="compare" id="main">
+  <header class="chooser">
+    <h1>Ruto <span>/</span> Preview</h1>
+    <nav aria-label="Landing designs">
+      <a href="{{ base_url }}/" target="design" data-choice="junction" aria-current="true"><b>A</b> Junction</a>
+      <a href="{{ base_url }}/signal/" target="design" data-choice="signal"><b>B</b> Signal</a>
+      <a href="{{ base_url }}/switch/" target="design" data-choice="switch"><b>C</b> Switch</a>
+    </nav>
+    <div>
+      <button class="icon-button" type="button" aria-label="Full width" title="Full width" data-size="full" aria-pressed="true">{{ ui.icon("device-desktop") }}</button>
+      <button class="icon-button" type="button" aria-label="Mobile width" title="Mobile width" data-size="phone" aria-pressed="false">{{ ui.icon("device-mobile") }}</button>
+      <a class="icon-button" id="open-design" title="Open in new tab" aria-label="Open in new tab" href="{{ base_url }}/" target="_blank" rel="noopener">{{ ui.icon("arrow-up-right") }}</a>
+    </div>
+  </header>
+  <iframe name="design" title="Ruto landing page" src="{{ base_url }}/"></iframe>
+</main>
+<script src="{{ base_url }}/compare.js" defer></script>
+</body>
+</html>

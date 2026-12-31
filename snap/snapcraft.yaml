@@ -1,0 +1,18 @@
+name: ruto
+version: '0.1.0'
+base: core24
+summary: Run tasks with the first available implementation
+description: |
+  Ruto selects a viable route through a project's tasks before starting
+  any commands. Inspect the plan or simulate the tools on another machine.
+grade: stable
+# Ruto must execute arbitrary host toolchains in the user's project.
+confinement: classic
+license: MIT
+apps:
+  ruto:
+    command: ruto
+parts:
+  ruto:
+    plugin: dump
+    source: snap-payload/

@@ -1,0 +1,9 @@
+{
+  "comments": {"lineComment": "#"},
+  "brackets": [["[", "]"]],
+  "autoClosingPairs": [{"open": "[", "close": "]"}],
+  "indentationRules": {
+    "increaseIndentPattern": "^[A-Za-z0-9_][A-Za-z0-9_.+-]*\\s*(\\[[^\\]]+\\])?\\s*:.*$",
+    "decreaseIndentPattern": "^\\s+[A-Za-z0-9_][A-Za-z0-9_.+-]*(\\s*\\[[^\\]]+\\])?:"
+  }
+}

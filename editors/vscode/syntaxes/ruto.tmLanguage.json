@@ -1,0 +1,24 @@
+{
+  "scopeName": "source.ruto",
+  "patterns": [
+    {"match": "^\\s*#.*$", "name": "comment.line.number-sign.ruto"},
+    {
+      "begin": "^([A-Za-z0-9_][A-Za-z0-9_.+-]*)",
+      "beginCaptures": {"1": {"name": "entity.name.function.ruto"}},
+      "end": "$",
+      "patterns": [
+        {"match": "#.*$", "name": "comment.line.number-sign.ruto"},
+        {"begin": "\\[", "end": "\\]", "name": "support.type.ruto",
+         "patterns": [{"match": "(os|file):[^,\\] ]+", "name": "constant.language.ruto"}]},
+        {"match": ":", "name": "keyword.operator.ruto"},
+        {"match": "[A-Za-z0-9_][A-Za-z0-9_.+-]*", "name": "variable.other.ruto"}
+      ]
+    },
+    {
+      "begin": "^[ \\t]+(\\?)?[ \\t]*",
+      "beginCaptures": {"1": {"name": "keyword.control.ruto"}},
+      "end": "$",
+      "patterns": [{"include": "source.shell"}]
+    }
+  ]
+}

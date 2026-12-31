@@ -1,0 +1,91 @@
+name: Package preview
+# No automatic builds, release events, publication, or repository secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  binaries:
+    name: Package on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: crystal-lang/install-crystal@47f17b5ecff0cc09e96fa95f5220311329bf4bc8 # v1
+        if: runner.os != 'Linux'
+        with:
+          crystal: 1.22.3
+      - name: Install static libraries
+        if: runner.os == 'macOS'
+        run: brew install pcre2 bdw-gc
+      - name: Build and smoke-test archive
+        if: runner.os != 'Windows'
+        run: scripts/package.sh
+      - name: Package DEB, RPM and APK
+        if: runner.os == 'Linux'
+        run: |
+          packaging/linux/package.sh
+          mkdir unpack
+          dpkg-deb -x dist/*.deb unpack
+          unpack/usr/bin/ruto --lint
+      - name: Build Snap from the same native static executable
+        if: runner.os == 'Linux'
+        run: |
+          mkdir snap-payload
+          tar -xzf dist/*.tar.gz -C snap-payload --strip-components=1
+          sudo snap install snapcraft --classic
+          sudo snapcraft pack --destructive-mode
+          version=$(awk '/^version:/{print $2}' shard.yml)
+          arch=$(uname -m)
+          mv ./*.snap "dist/ruto-v$version-linux-${arch/aarch64/arm64}.snap"
+      - name: Build native Windows CLI and local Chocolatey package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows/package.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: preview-${{ matrix.runner }}
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
+            dist/*.apk
+            dist/*.snap
+            dist/*.exe
+            dist/*.nupkg
+          retention-days: 3
+          if-no-files-found: error
+
+  metadata:
+    needs: binaries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: preview-*
+          merge-multiple: true
+          path: dist
+      - name: Verify and render package metadata
+        run: |
+          test "$(find dist -name '*.tar.gz' | wc -l)" -eq 4
+          test "$(find dist -name '*.snap' | wc -l)" -eq 2
+          test "$(find dist -name '*.nupkg' | wc -l)" -eq 1
+          scripts/package-metadata.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ruto-package-preview
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3

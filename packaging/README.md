@@ -1,0 +1,75 @@
+# Ruto packaging
+
+## Publication is disabled
+
+[Package preview](../.github/workflows/package.yml) runs only with a manual
+`workflow_dispatch`. It has read-only repository permissions and no publishing
+steps or repository secrets. It creates short-lived build artifacts. Pushing
+a branch or tag and creating a GitHub release do not start this workflow.
+A manual run uses hosted runner minutes.
+
+The [future publishing template](publish.yml.disabled) is outside GitHub's
+workflow directory. Its release job additionally checks for an explicit
+`RUTO_PUBLISH_ENABLED` repository variable and a version tag. The template
+checks the source revision and the successful package-preview run before
+consuming artifacts. No credential is needed to build locally.
+
+| Destination | Package | Reserved secret for publication |
+| --- | --- | --- |
+| Snap Store | `ruto`, amd64 and arm64 | `SNAP_STORE_LOGIN` |
+| Arch User Repository | `ruto`, x86_64 and aarch64 | `AUR_SSH_PRIVATE_KEY` |
+| Homebrew | `hahwul/homebrew-ruto`, formula `ruto` | `RUTO_PUBLISH_TOKEN` |
+| Chocolatey | `ruto`, x86_64 | `CHOCOLATEY_KEY` |
+
+Verify the tap repository, package ownership, version, and store approvals
+before any future activation. The Snap uses classic confinement because
+tasks launch host executables and use host projects. Name reservation and
+[classic confinement review](https://forum.snapcraft.io/t/process-for-reviewing-classic-confinement-snaps/1460)
+are separate steps. Test the Snap on a disposable Linux machine.
+
+## Local builds
+
+Run commands from the repository root. All products go to `dist/` unless
+specified otherwise. Use an empty output directory per version.
+
+- **macOS** — `scripts/package.sh` links the Homebrew PCRE2 and Boehm GC
+  archives statically and checks the result with `otool`. The executable is
+  ad-hoc signed. It has no Apple Developer ID signature or notarization.
+- **Linux** — `scripts/package.sh` runs Crystal in an Alpine Docker container,
+  checks for static linkage, and smoke-tests the native executable. Run
+  `packaging/linux/package.sh` to build DEB, RPM and APK with nFPM. It uses
+  a local `nfpm` or a pinned Docker image. The optional argument selects an
+  existing `arm64` or `x86_64` archive. `bin/ruto package` chains these steps.
+- **Windows** — On a Windows x64 builder with Crystal, Git for Windows,
+  PowerShell and Chocolatey, run `./packaging/windows/package.ps1`. It builds
+  the executable, runs a shell task and uses the binary's SHA-256 for the
+  local package. Installing the resulting nupkg requires the corresponding
+  GitHub release asset. Packing never submits the package.
+- **Snap** — On a clean Linux builder with Snapcraft, unpack one matching
+  Linux tarball into `snap-payload/` with `--strip-components=1`. Run
+  `snapcraft pack` using [snapcraft.yaml](../snap/snapcraft.yaml). The
+  payload includes the same static executable used for other Linux packages.
+- **Container** — `docker build -f packaging/docker/Dockerfile -t ruto:local .`
+  builds an Alpine CLI image. Commands see tools and files inside the
+  container. Use a project mount at `/work`.
+- **Source installation** — `PREFIX="$HOME/.local" scripts/install.sh` builds
+  with Shards and installs the executable, man page and completions. Set
+  `DESTDIR` to stage installation in an isolated directory.
+
+Each Unix archive contains the CLI, README, license, man page and Bash, Zsh
+and Fish completions. The filename is `ruto-vVERSION-PLATFORM-CPU.tar.gz`,
+where platforms are `osx` and `linux`, and CPUs are `x86_64` and `arm64`.
+
+After collecting all four archives and optional platform packages in
+`dist/`, run `scripts/package-metadata.sh`. It renders the Homebrew formula
+and AUR PKGBUILD from local checksums, checks their syntax, and produces and
+verifies `SHA256SUMS`. The templates in the repository require rendering.
+The release URLs in the generated files become usable only after the matching
+assets are published. Keep the same bytes across all channels.
+
+## Validation
+
+Run `bin/ruto package-check` with actionlint and ShellCheck installed. Run
+`bin/ruto check` for local specs and Rutofile checks. The editor checks are
+`bin/ruto grammar` and `bin/ruto vsix`. Package builds, editor checks and
+release tooling are separate from the core Crystal test suite.

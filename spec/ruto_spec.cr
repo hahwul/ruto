@@ -17,8 +17,83 @@ describe "ruto CLI" do
       result = project.run
       result.code.should eq(2)
       result.error.should contain("Rutofile not found")
+      result.error.should contain("ruto --init")
+      name = "Team's tasks"
+      result = project.run("-f", name)
+      result.error.should contain(Process.quote(["ruto", "-f", name, "--init"]))
+      result.output.should be_empty
+      File.exists?(File.join(project.dir, name)).should be_false
     end
   end
+
+  it "helps with an empty project without adding task names to machine output" do
+    Project.open("# No tasks yet\n") do |project|
+      result = project.run
+      result.code.should eq(0)
+      result.output.should be_empty
+      result.error.should contain("No tasks defined in Rutofile")
+      result.error.should contain("hello:\n    echo")
+      result = project.run("--list", "--json")
+      JSON.parse(result.output).as_a.should be_empty
+      result.error.should be_empty
+      project.run("--complete", "").error.should be_empty
+      project.run("--doctor").output.should contain("No tasks defined in Rutofile")
+      project.run("hello").error.should contain("No tasks defined in Rutofile")
+    end
+  end
+
+  it "suggests the separator when a task receives a flag meant for its command" do
+    Project.open("test:\n  echo \"$@\"") do |project|
+      %w[-v --help --filter].each do |flag|
+        result = project.run("test", flag)
+        result.code.should eq(2)
+        result.output.should be_empty
+        result.error.should contain("ruto test -- #{flag}")
+        project.run("test", "--", flag).output.should eq("#{flag}\n")
+      end
+      project.run("--unknown", "test").error.should_not contain("ruto test --")
+      project.run("--list", "test").error.should contain("ruto --show test")
+    end
+  end
+
+  it "distinguishes a misspelled Ruto option from a task argument" do
+    Project.open("build:\n  log build") do |project|
+      project.tool("log")
+      typo = project.run("build", "--dry-rn")
+      typo.code.should eq(2)
+      typo.error.should contain("Did you mean '--dry-run'?")
+      typo.error.should_not contain("build -- --dry-rn")
+      project.run("--show", "build", "--bad").error.should_not contain("build -- --bad")
+      project.run("--help", "build").error.should contain("ruto --show build")
+      project.run("build", "-k").error.should contain("ruto build -- -k")
+      project.calls.should be_empty
+    end
+  end
+
+  {% unless flag?(:win32) %}
+    it "reports closed or unwritable output without an exception or false success" do
+      Project.open("go:\n  :") do |project|
+        [%q(exec "$1" --version >&-), %q(exec "$1" --list >&-), %q(exec "$1" --list 1<Rutofile)].each do |script|
+          error = IO::Memory.new
+          status = Process.run("/bin/sh", ["-c", script, "sh", Project::BINARY], chdir: project.dir, error: error)
+          status.exit_code.should eq(2)
+          error.to_s.should start_with("ruto: ")
+          error.to_s.should_not contain("cannot read Rutofile")
+          error.to_s.should_not contain("Unhandled exception")
+        end
+      end
+    end
+
+    it "keeps simulation output before an error when both streams are redirected" do
+      Project.open("go [cc]:\n  cc") do |project|
+        output = IO::Memory.new
+        args = ["-c", %q(exec "$1" --tools sh --dry-run go 2>&1), "sh", Project::BINARY]
+        status = Process.run("/bin/sh", args, chdir: project.dir, output: output)
+        status.exit_code.should eq(2)
+        output.to_s.should start_with("Simulated tools: sh\nruto: no runnable candidate")
+      end
+    end
+  {% end %}
 
   it "rejects a directory in place of a regular Rutofile" do
     with_temp_dir do |dir|
@@ -109,6 +184,16 @@ describe "ruto CLI" do
       result.code.should eq(0)
       result.output.should eq("Hello, Ruto!\n")
       result.error.should contain("hello")
+    end
+  end
+
+  it "runs checks and commands beginning with a dash without passing them as shell options" do
+    Project.open("run:\n  ? -ready \"$1\"\n  -build \"$1\"") do |project|
+      project.tool("-ready", "exit 1")
+      project.tool("-build")
+      result = project.run("run", "--", "two words")
+      result.code.should eq(0)
+      project.calls.should eq(["-ready two words", "-build two words"])
     end
   end
 

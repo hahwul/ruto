@@ -1,6 +1,37 @@
 require "./spec_helper"
 
 describe Ruto::Linter do
+  it "points to the earliest matching declaration regardless of requirement order" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      build [cc]: setup
+      build [ld]: setup
+      build:
+        :
+      build [ld, cc]: setup
+      setup:
+        :
+      RUTO
+    issues = Ruto::Linter.new(tasks).issues
+    issues.size.should eq(1)
+    issues.first.should contain("build [cc] (Rutofile:1)")
+  end
+
+  it "distinguishes same-named tools and dependencies when checking subsets" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      all [local, a]: b
+      all [local, b]: a
+      all: a b
+      all [b, local]: b a
+      a:
+        :
+      b:
+        :
+      RUTO
+    issues = Ruto::Linter.new(tasks).issues
+    issues.size.should eq(1)
+    issues.first.should contain("all [local, b] (Rutofile:2)")
+  end
+
   it "checks dependencies of every alternative, including unreachable ones" do
     tasks = Ruto::Parser.parse(<<-RUTO, "tasks.ruto")
       build:

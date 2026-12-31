@@ -1,0 +1,172 @@
+require "./cli_helper"
+
+describe "project maintenance" do
+  {% unless flag?(:win32) %}
+    it "honors the caller's umask when creating a starter" do
+      Project.open do |project|
+        {"077" => 0o600, "027" => 0o640, "022" => 0o644, "177" => 0o600}.each do |mask, mode|
+          args = ["-c", %q(umask "$1" && exec "$2" -f "$1" --init), "sh", mask, Project::BINARY]
+          Process.run("/bin/sh", args, chdir: project.dir).success?.should be_true
+          File.info(File.join(project.dir, mask)).permissions.value.should eq(mode)
+        end
+        Dir.children(project.dir).sort.should eq(%w[022 027 077 177 tools])
+      end
+    end
+  {% end %}
+
+  it "creates an immediately runnable starter in the caller's directory and never overwrites a file" do
+    Project.open("parent:\n  echo existing") do |project|
+      project.run("--init", cwd: project.path).code.should eq(0)
+      project.run("hello", cwd: project.path).output.should eq("Hello, Ruto!\n")
+      project.run("--init").code.should eq(2)
+      project.run("parent").output.should eq("existing\n")
+      starter = project.run("-f", "Other", "--init")
+      starter.code.should eq(0)
+      starter.output.should contain("ruto -f Other hello")
+      project.run("-f", "Other", "--init").error.should contain("already exists")
+      File.symlink("missing", File.join(project.dir, "link"))
+      project.run("--init", "-f", "link").code.should eq(2)
+      File.exists?(File.join(project.dir, "missing")).should be_false
+    end
+  end
+
+  it "formats headers and indentation idempotently without changing the shell text, docs or permissions" do
+    original = "\uFEFF# Compile.\r\nbuild[cc,ld] :   dep  # note\r\n\t?test  -e 'a  b'\r\n\tlog  '# hi'  \r\ndep:\r\n  log setup"
+    Project.open(original) do |project|
+      project.tool("log")
+      path = File.join(project.dir, "Rutofile")
+      File.chmod(path, 0o640)
+      project.run("--fmt", "--check").code.should eq(2)
+      File.read(path).should eq(original)
+      project.run("--fmt").code.should eq(0)
+      result = File.read(path)
+      result.should eq("\uFEFF# Compile.\nbuild [cc, ld]: dep  # note\n    ? test  -e 'a  b'\n    log  '# hi'  \ndep:\n    log setup\n")
+      File.info(path).permissions.value.should eq(0o640)
+      project.run("--fmt", "--check").code.should eq(0)
+      project.run("--fmt").code.should eq(0)
+      File.read(path).should eq(result)
+      project.calls.should be_empty
+    end
+  end
+
+  it "leaves invalid files alone and follows a link without replacing it" do
+    original = "bad syntax\n  echo hello"
+    Project.open(original) do |project|
+      path = File.join(project.dir, "Rutofile")
+      project.run("--fmt").code.should eq(2)
+      File.read(path).should eq(original)
+      link = File.join(project.dir, "Tasks")
+      File.symlink("Rutofile", link)
+      File.write(path, "go:\n  :")
+      project.run("-f", "Tasks", "--fmt").code.should eq(0)
+      File.symlink?(link).should be_true
+      File.read(path).should eq("go:\n    :\n")
+    end
+  end
+
+  it "suggests the same explicitly selected file when checking formatting" do
+    Project.open("default:\n    :\n") do |project|
+      File.write(File.join(project.dir, "my tasks"), "go:\n  :")
+      result = project.run("-f", "my tasks", "--fmt", "--check")
+      result.code.should eq(2)
+      result.error.should contain(Process.quote(["ruto", "-f", "my tasks", "--fmt"]))
+    end
+  end
+end
+
+describe "output modes" do
+  it "returns a single JSON plan including ordered decisions and pending checks" do
+    Project.open(Project::EXAMPLE) do |project|
+      %w[shards crystal docker].each { |tool| project.tool(tool) }
+      result = project.run("--dry-run", "--json", "--tools", "crystal,shards,docker", "build", "test", "--", "a b", "$x")
+      result.code.should eq(0)
+      result.error.should be_empty
+      plan = JSON.parse(result.output)
+      plan["targets"].as_a.map(&.as_s).should eq(%w[build test])
+      plan["tools"].as_a.map(&.as_s).should eq(%w[crystal shards docker])
+      plan["without"].raw.should be_nil
+      steps = plan["steps"].as_a
+      steps.map(&.["name"].as_s).should eq(%w[deps build test])
+      steps.first["location"].as_s.should eq("Rutofile:4")
+      steps.first["check"].as_s.should eq("shards check")
+      steps.first["check_status"].as_s.should eq("unknown")
+      steps.first["arguments"].as_a.should be_empty
+      steps[1]["check_status"].raw.should be_nil
+      steps[1]["conditions"][0].as_s.should eq("crystal")
+      steps[1]["dependencies"][0].as_s.should eq("deps")
+      steps.last["arguments"].as_a.map(&.as_s).should eq(["a b", "$x"])
+      project.calls.should be_empty
+    end
+  end
+
+  it "preserves rejections, exclusions and pinned selections without printing a banner" do
+    Project.open(Project::EXAMPLE) do |project|
+      %w[shards crystal docker].each { |tool| project.tool(tool) }
+      preview = project.run("--json", "--dry-run", "--without", "shards", "build")
+      preview.code.should eq(0)
+      plan = JSON.parse(preview.output)
+      plan["without"][0].as_s.should eq("shards")
+      step = plan["steps"][0]
+      step["rejected"][1].as_s.should contain("excluded by --without")
+      step["commands"][0].as_s.should eq("docker compose run --rm build")
+      pinned = project.run("--dry-run", "--using", "docker", "--json", "build")
+      pinned.code.should eq(0)
+      step = JSON.parse(pinned.output)["steps"][0]
+      step["forced_by"].as_s.should eq("docker")
+      step["reason"].as_s.should contain("forced by --using docker")
+      step["rejected"].as_a.should be_empty
+      blocked = project.run("--json", "--dry-run", "--tools", "", "build")
+      blocked.code.should eq(2)
+      blocked.output.should be_empty
+      blocked.error.should contain("no runnable candidate")
+      project.calls.should be_empty
+    end
+  end
+
+  it "exports structured candidate data without evaluating commands" do
+    Project.open("# Build it.\nrun [cc,ld]:\n  ? log check\n  log body\nrun: dep\ndep:\n  log dep") do |project|
+      project.tool("log")
+      result = project.run("--list", "--json")
+      result.code.should eq(0)
+      tasks = JSON.parse(result.output).as_a
+      tasks.map(&.["name"].as_s).should eq(%w[run dep])
+      tasks.first["description"].as_s.should eq("Build it.")
+      candidates = tasks.first["candidates"].as_a
+      candidates.first["conditions"].as_a.map(&.as_s).should eq(%w[cc ld])
+      candidates.first["check"].as_s.should eq("log check")
+      candidates.last["dependencies"][0].as_s.should eq("dep")
+      tasks.last["description"].raw.should be_nil
+      project.calls.should be_empty
+    end
+  end
+
+  it "keeps shell output and errors in quiet mode" do
+    Project.open("go:\n  ? false\n  echo yes\n  echo warning >&2\nfail:\n  exit 17") do |project|
+      result = project.run("-q", "go")
+      result.output.should eq("yes\n")
+      result.error.should eq("warning\n")
+      failed = project.run("--quiet", "fail")
+      failed.code.should eq(17)
+      failed.error.should contain("failed with exit code 17")
+    end
+  end
+
+  it "reports decisions and elapsed times for skipped and failed steps" do
+    Project.open("skip:\n  ? true\n  echo bad\nrun [no]:\n  echo bad\nrun: skip\n  exit 17") do |project|
+      result = project.run("--verbose", "run")
+      result.code.should eq(17)
+      result.output.should be_empty
+      ["rejected run [no]", "skip took", "$ exit 17", "run took", "total took", "ms"].each do |text|
+        result.error.should contain(text)
+      end
+    end
+  end
+
+  it "offers descriptions separately from insertion text" do
+    Project.open("# Build it.\nbuild [cc,ld]:\n  echo hello") do |project|
+      project.run("--complete-docs", "b").output.should eq("build\tBuild it.\n")
+      project.run("--complete", "b").output.should eq("build\n")
+      project.run("--complete-docs", "--using", "ld", "").output.should eq("build\tBuild it.\n")
+    end
+  end
+end

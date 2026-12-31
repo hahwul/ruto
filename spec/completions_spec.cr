@@ -32,8 +32,97 @@ describe "shell completions" do
     end
   end
 
+  it "accepts inline values and offers comma-separated tools only for simulations" do
+    Project.open(Project::EXAMPLE) do |project|
+      project.run("--complete", "--using", "crystal,").output.should be_empty
+      project.run("--complete", "--using=cr").output.lines.should eq(["--using=crystal"])
+      project.run("--complete", "--using=crystal", "").output.lines.should eq(%w[build test])
+      project.run("--complete", "--tools=crystal,d").output.lines.should eq(["--tools=crystal,docker"])
+      project.run("--complete", "--without", "docker,c").output.lines.should eq(["docker,crystal"])
+      project.calls.should be_empty
+    end
+  end
+
+  it "completes only tools declared on every named target when --using comes last" do
+    Project.open(Project::EXAMPLE) do |project|
+      project.run("--complete", "build", "--using", "").output.lines.should eq(%w[crystal docker])
+      project.run("--complete", "build", "test", "--using=").output.lines.should eq(["--using=crystal"])
+      project.run("--complete", "release", "--using", "").output.should be_empty
+      project.run("--complete", "--dry-run", "build", "--tools", "s").output.should eq("shards\n")
+      project.run("--complete", "--tree", "test", "--using", "").output.should eq("crystal\n")
+      project.calls.should be_empty
+    end
+  end
+
+  it "honors attached file names and excludes unrelated options and extra tasks" do
+    Project.open(Project::EXAMPLE) do |project|
+      File.write(File.join(project.dir, "Other"), "ship [zip]:\n  zip")
+      project.run("--complete", "-fOther", "").output.lines.should eq(["ship"])
+      %w[--list -l --fmt --lint --init].each do |mode|
+        project.run("--complete", mode, "").output.should be_empty
+      end
+      %w[--tree --show --doctor].each do |mode|
+        project.run("--complete", mode, "b").output.should eq("build\n")
+        project.run("--complete", mode, "build", "").output.should be_empty
+      end
+      project.run("--complete", "--fmt", "--c").output.should eq("--check\n")
+      project.run("--complete", "--list", "--j").output.should eq("--json\n")
+      project.run("--complete", "--tree", "--all", "--u").output.should be_empty
+      project.run("--complete", "--dry-run", "--tools", "cc", "--w").output.should be_empty
+      project.run("--complete", "--dry-run", "--").output.should_not contain("--init")
+      project.run("--complete", "-q", "--").output.lines.should eq(%w[--file --using])
+      project.run("--complete", "--using", "cc", "--").output.should_not contain("--doctor")
+      project.run("--complete", "--tools=cc", "--").output.should_not contain("--lint")
+      project.run("--complete", "--json", "--").output.should_not contain("--tree")
+      project.run("--complete", "--json", "--d").output.lines.should eq(["--dry-run"])
+      project.run("--complete", "--check", "").output.should be_empty
+      project.run("--complete", "--verbose", "--q").output.should be_empty
+      project.run("--complete", "build", "--", "--").output.should be_empty
+      project.calls.should be_empty
+    end
+  end
+
+  it "returns no partial task or tool suggestions for a malformed final body" do
+    Project.open("first [cc]:\n  cc\nlast:\n  :\n  ? late") do |project|
+      project.run("--complete-docs", "f").output.should be_empty
+      project.run("--complete", "--using", "c").output.should be_empty
+      project.run("--complete", "--tools", "").output.should be_empty
+    end
+  end
+
+  it "preserves the first matching description and tool order across alternatives" do
+    Project.open("go [a, b]:\n  :\n# Build\ngo [b, c]:\n  :\n# Run\ngo [c]:\n  :") do |project|
+      project.run("--complete-docs", "--using", "c", "g").output.should eq("go\tBuild\n")
+      project.run("--complete-docs", "--using", "a", "g").output.should eq("go\n")
+      project.run("--complete", "--tools", "").output.lines.should eq(%w[a b c])
+    end
+  end
+
   # Exercise the installed shells without reading user profiles. For Zsh,
   # capture the words passed to the line editor's compadd builtin.
+  if bash_path = Process.find_executable("bash")
+    it "handles Bash splitting option values at the equals sign" do
+      Project.open("build [docker]:\n  :\nbundle [cc]:\n  :") do |project|
+        spec = <<-'BASH'
+          eval "$(ruto --completions bash)"
+          COMP_WORDS=(ruto --using = dock)
+          COMP_CWORD=3
+          _ruto
+          printf '%s\n' "${COMPREPLY[@]}"
+          COMP_WORDS=(ruto --using = docker b)
+          COMP_CWORD=4
+          _ruto
+          printf '%s\n' "${COMPREPLY[@]}"
+          BASH
+        output = IO::Memory.new
+        env = {"PATH" => "#{File.dirname(Project::BINARY)}:/usr/bin:/bin", "HOME" => project.dir}
+        Process.run(bash_path, ["--noprofile", "--norc", "-c", spec], chdir: project.dir, env: env,
+          clear_env: true, output: output, error: :inherit).success?.should be_true
+        output.to_s.lines.should eq(%w[docker build])
+      end
+    end
+  end
+
   bash = <<-'BASH'
     eval "$(ruto --completions bash)"
     COMP_WORDS=(ruto --using dock)

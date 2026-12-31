@@ -2,30 +2,41 @@ require "./execution_plan"
 
 module Ruto
   class Executor
-    private SIGNALS = {Signal::INT, Signal::TERM, Signal::HUP}
+    {% unless flag?(:win32) %}
+      private SIGNALS = {Signal::INT, Signal::TERM, Signal::HUP}
+    {% end %}
 
     @child : Process?
     @cancelled : Signal?
 
-    def initialize(@log : IO = STDERR)
+    def initialize(@log : IO = STDERR, @quiet = false, @verbose = false, *, invocation_dir : String = Dir.current)
       @style = Style.new(@log)
+      # A task may need to interpret a caller-relative path. Keep its argv
+      # literal and give every child the original directory without mutating ENV.
+      @environment = {"RUTO_INVOCATION_DIR" => invocation_dir}
     end
 
-    def self.run(plan : ExecutionPlan, log : IO = STDERR) : Int32
-      executor = new(log)
-      previous = SIGNALS.map(&.trap_handler?)
-      begin
-        SIGNALS.each { |signal| signal.trap { |received| executor.cancel(received) } }
+    def self.run(plan : ExecutionPlan, log : IO = STDERR, quiet = false, verbose = false, *, invocation_dir : String = Dir.current) : Int32
+      executor = new(log, quiet, verbose, invocation_dir: invocation_dir)
+      {% if flag?(:win32) %}
+        # Windows delivers console interrupts directly to the foreground
+        # process group. Crystal does not implement POSIX traps here.
         executor.run(plan)
-      ensure
-        SIGNALS.each_with_index do |signal, index|
-          if handler = previous[index]
-            signal.trap(&handler)
-          else
-            signal.reset
+      {% else %}
+        previous = SIGNALS.map(&.trap_handler?)
+        begin
+          SIGNALS.each { |signal| signal.trap { |received| executor.cancel(received) } }
+          executor.run(plan)
+        ensure
+          SIGNALS.each_with_index do |signal, index|
+            if handler = previous[index]
+              signal.trap(&handler)
+            else
+              signal.reset
+            end
           end
         end
-      end
+      {% end %}
     end
 
     # A caller can signal Ruto directly, without signalling the foreground group.
@@ -38,28 +49,50 @@ module Ruto
     end
 
     def run(plan : ExecutionPlan) : Int32
+      started = Time.instant if @verbose
       plan.steps.each do |step|
-        task = step.task
-        @log.puts "ruto: #{@style.task(task)}"
-        if check = task.check
-          status = shell(check, step.arguments)
-          # Only a normal nonzero exit means that the body needs to run.
-          unless code = status.exit_code?
-            return failed(task, check, status)
-          end
-          if code.zero?
-            @log.puts "ruto: skipping #{task.name} (#{@style.success("check passed")})"
-            next
-          end
-          @log.puts "ruto: running #{task.name} (#{@style.warning("check exited #{code}")})"
-        end
-
-        task.commands.each do |command|
-          status = shell(command, step.arguments)
-          return failed(task, command, status) unless status.success?
-        end
+        result = run_step(step)
+        return result unless result.zero?
       end
       0
+    ensure
+      timing("total", started) if started
+    end
+
+    private def run_step(step : Selection) : Int32
+      task = step.task
+      started = Time.instant if @verbose
+      if @verbose
+        step.rejected.each { |reason| @log.puts "ruto: #{@style.warning("rejected")} #{reason}" }
+        @log.puts "ruto: #{@style.task(task)} - #{step.reason}"
+      elsif !@quiet
+        @log.puts "ruto: #{@style.task(task)}"
+      end
+      if check = task.check
+        @log.puts "   ? #{check.text}" if @verbose
+        status = shell(check, step.arguments)
+        unless code = status.exit_code?
+          return failed(task, check, status)
+        end
+        if code.zero?
+          @log.puts "ruto: skipping #{task.name} (#{@style.success("check passed")})" unless @quiet
+          return 0
+        end
+        @log.puts "ruto: running #{task.name} (#{@style.warning("check exited #{code}")})" unless @quiet
+      end
+      task.commands.each do |command|
+        @log.puts "   $ #{command.text}" if @verbose
+        status = shell(command, step.arguments)
+        return failed(task, command, status) unless status.success?
+      end
+      0
+    ensure
+      timing(step.task.name, started) if started
+    end
+
+    private def timing(name, start) : Nil
+      elapsed = (Time.instant - start).total_milliseconds
+      @log.puts "ruto: #{name} took %.2f ms" % elapsed
     end
 
     private def failed(task : Task, command : Command, status : Process::Status) : Int32
@@ -71,15 +104,25 @@ module Ruto
       code
     end
 
+    private def shell_path : String
+      {% if flag?(:win32) %}
+        git_shell = File.join(ENV["ProgramFiles"]? || "C:\\Program Files", "Git", "bin", "sh.exe")
+        return git_shell if File.file?(git_shell)
+        Process.find_executable("sh.exe") || raise Error.new("install Git for Windows or add sh.exe to PATH")
+      {% else %}
+        "/bin/sh"
+      {% end %}
+    end
+
     private def shell(command : Command, arguments : Array(String)?) : Process::Status
       if signal = @cancelled
         return Process::Status[signal]
       end
       # The word following the command becomes $0. Pass all user values
       # separately as $1... so the shell never parses them as source text.
-      argv = ["-c", command.text]
+      argv = ["-c", "--", command.text]
       argv.push("/bin/sh").concat(arguments) if arguments
-      child = Process.new("/bin/sh", argv,
+      child = Process.new(shell_path, argv, env: @environment,
         input: :inherit, output: :inherit, error: :inherit)
       @child = child
       # Process.new can yield before we have a child handle to signal.

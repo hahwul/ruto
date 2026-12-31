@@ -1,0 +1,163 @@
+require "json"
+require "./resolver"
+
+module Ruto
+  class Inspector
+    def self.list_json(tasks : Array(Task), output : IO) : Nil
+      JSON.build(output) do |json|
+        json.array do
+          tasks.group_by(&.name).each do |name, variants|
+            json.object do
+              json.field "name", name
+              json.field "description", variants.find(&.doc).try(&.doc)
+              json.field "candidates" do
+                json.array do
+                  variants.each do |task|
+                    json.object { task_fields(json, task) }
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+      output.puts
+    end
+
+    def self.plan_json(plan : ExecutionPlan, output : IO, targets, tools, without) : Nil
+      JSON.build(output) do |json|
+        json.object do
+          json.field "targets", targets
+          json.field "tools", tools.try(&.to_a)
+          json.field "without", without.try(&.to_a)
+          json.field "steps" do
+            json.array do
+              plan.steps.each do |step|
+                json.object do
+                  json.field "name", step.task.name
+                  task_fields(json, step.task)
+                  json.field "check_status", step.task.check ? "unknown" : nil
+                  json.field "arguments", step.arguments || [] of String
+                  json.field "forced_by", step.forced
+                  json.field "reason", step.reason
+                  json.field "rejected", step.rejected
+                end
+              end
+            end
+          end
+        end
+      end
+      output.puts
+    end
+
+    private def self.task_fields(json : JSON::Builder, task : Task) : Nil
+      json.field "location", task.location
+      json.field "description", task.doc
+      json.field "conditions", task.conditions
+      json.field "dependencies", task.dependencies
+      json.field "check", task.check.try(&.text)
+      json.field "commands" do
+        json.array { task.commands.each { |command| json.string(command.text) } }
+      end
+    end
+
+    def initialize(@resolver : Resolver, @output : IO)
+      @style = Style.new(@output)
+    end
+
+    def show(name : String, advice = false) : Int32
+      invalid = false
+      selected = false
+      index = 0
+      alternatives = [] of String
+      matched = Set(String).new
+      @resolver.each_candidate(name) do |task, blockers, error|
+        invalid ||= error
+        index += 1
+        @output.puts "#{index}. #{@style.task(task)}"
+        @output.puts "   #{task.doc}" if task.doc
+        @output.puts "   Requires: #{task.dependencies.join(", ")}" unless task.dependencies.empty?
+        status = if error
+                   @style.error("invalid")
+                 elsif !blockers.empty?
+                   @style.warning("unavailable")
+                 elsif !selected && !invalid
+                   selected = true
+                   @style.success("available (selected)")
+                 else
+                   @style.success("available")
+                 end
+        @output.puts "   Status: #{status}"
+        blockers.each { |blocker| @output.puts "   Reason: #{blocker}" }
+        if advice
+          if blockers.empty?
+            # A tool already required by a viable earlier candidate would
+            # pin that candidate instead of the one we are recommending.
+            if tool = task.tools.find { |name| !matched.includes?(name) }
+              alternatives << tool
+            end
+            matched.concat(task.tools)
+          end
+          next
+        end
+        if check = task.check
+          @output.puts "   #{@style.warning("?")} #{check.text} (unknown)"
+        end
+        task.commands.each { |command| @output.puts "   #{@style.accent("$")} #{command.text}" }
+      end
+      if advice && (hint = @resolver.file_hint)
+        @output.puts hint
+      end
+      if advice && !@resolver.simulated?
+        @resolver.missing_tools.each do |tool|
+          @output.puts "Install '#{tool}' or add it to PATH to enable routes that require it."
+        end
+        command = @resolver.invocation
+        alternatives.each { |tool| @output.puts "Available route: #{command} --using #{tool} #{name}" } unless invalid
+      end
+      invalid ? 2 : 0
+    end
+
+    def doctor(tasks : Array(Task)) : Int32
+      invalid = false
+      blocked = false
+      statuses = String.build do |io|
+        @resolver.each_status do |name, task, error|
+          io << "  " << @style.accent(name) << "  "
+          if error
+            invalid = true
+            io << @style.error("invalid") << " - " << error
+          elsif task
+            io << @style.success("available")
+            if condition = task.condition
+              io << " via " << condition
+            end
+          else
+            blocked = true
+            io << @style.warning("unavailable")
+          end
+          io << '\n'
+        end
+      end
+      tools = Set(String).new
+      tasks.each { |task| tools.concat(task.tools) unless task.conditions.empty? }
+      @output.puts @style.accent("Tools") unless tools.empty?
+      tools.each do |tool|
+        path = @resolver.executable(tool)
+        status = if !path
+                   @style.warning("missing")
+                 elsif @resolver.simulated?
+                   @style.success("available")
+                 else
+                   "#{@style.success("available")} (#{path})"
+                 end
+        @output.puts "  #{tool}  #{status}"
+      end
+      @output.puts unless tools.empty?
+      @output.puts @style.accent("Tasks")
+      @output.print statuses
+      @output.puts "\nTo inspect unavailable candidates, run\n  #{@resolver.invocation(inspection: true)} --show TASK" if blocked
+      invalid ? 2 : 0
+    end
+  end
+end

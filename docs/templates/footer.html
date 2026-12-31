@@ -1,0 +1,15 @@
+{% import "partials/ui.html" as ui %}
+  <template id="copy-template">{{ ui.copy() }}</template>
+  <dialog id="search" aria-label="Search documentation">
+    <form method="dialog">
+      {{ ui.icon("search") }}
+      <input type="search" aria-label="Search documentation" placeholder="Search documentation" autocomplete="off" autofocus>
+      <button type="submit" class="icon-button" aria-label="Close search">{{ ui.icon("x") }}</button>
+    </form>
+    <div class="results" aria-live="polite"></div>
+  </dialog>
+  <div class="notice" role="status"></div>
+  <script src="{{ base_url }}/site.js" defer></script>
+  {{ auto_includes_js }}
+</body>
+</html>

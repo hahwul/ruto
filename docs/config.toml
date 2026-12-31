@@ -1,0 +1,24 @@
+title = "Ruto"
+description = "One task, many ways. Ruto is a task runner that picks the first complete route for your machine."
+base_url = "http://localhost:3000"
+
+[templates]
+autoescape = true
+
+[highlight]
+enabled = false
+use_cdn = false
+
+[search]
+enabled = true
+format = "fuse_json"
+
+[sitemap]
+enabled = true
+
+[feeds]
+enabled = false
+
+[og]
+type = "website"
+twitter_card = "summary_large_image"

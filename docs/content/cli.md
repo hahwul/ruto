@@ -1,0 +1,50 @@
++++
+title = "CLI reference"
+description = "List, inspect, simulate and run tasks from the terminal."
++++
+
+Run `ruto` to list tasks. Run `ruto build test` to plan both tasks together. Only the last target receives arguments after `--`.
+
+## Inspect a project
+
+- `ruto --list --json` prints machine-readable task definitions.
+- `ruto --show build` shows all candidates and their commands.
+- `ruto --doctor build` explains missing conditions and suggests available routes.
+- `ruto --tree --all build` shows every reachable alternative. A check mark means available. Only the steps in the execution plan carry `(selected)`. This view also checks inactive branches for undefined tasks and cycles.
+
+## Preview a plan
+
+```sh
+ruto --dry-run build
+ruto --dry-run --json --tools crystal,docker build
+ruto --dry-run --using docker build
+ruto --tree --all --tools crystal,docker build
+ruto --doctor --without shards build
+```
+
+`--tools` supplies an exact set of executables. `--without` hides named tools. Both work only with inspection commands. Neither changes your system. Dry runs leave state checks unknown. Follow-up inspection commands keep the same simulated environment.
+
+Use `--dry-run --json` in scripts and editors. Read `steps` in execution order, including each task's `conditions`, `dependencies`, `reason` and `rejected` alternatives. A pending check has `check_status` set to `"unknown"`. A planning error leaves stdout empty and exits with code 2.
+
+## Run a task
+
+- `ruto --using docker build` restricts the requested task to a matching implementation. Pass one tool name.
+- `ruto -f examples/hello/Rutofile build` reads a specific file.
+- `ruto -q build` hides Ruto progress and keeps command output.
+- `ruto --verbose build` prints choices, commands and timings.
+
+Use `ruto test -- -v` to pass `-v` to the task. Without the separator, `-v` belongs to Ruto. When you start outside the project root, the text preview and verbose output show the working directory. Each command can use `$RUTO_INVOCATION_DIR` to find the original directory.
+
+## Maintain a Rutofile
+
+- `ruto --init` creates a two-line example.
+- `ruto --fmt` formats the file in place. Add `--check` to verify formatting without writing.
+- `ruto --lint` checks definitions, cycles and unreachable candidates.
+- `ruto --completions zsh` prints a completion script. Bash and Fish are also supported.
+- `ruto --help` shows all options. `ruto --version` prints the installed version.
+
+After installing completion, type `ruto build test --using ` and press Tab to see the tools that both tasks declare.
+
+## Exit codes
+
+Success returns 0. Ruto reports its own errors with code 2. A failed shell command returns its original exit code, even when that code is 2. Progress and diagnostics go to standard error.

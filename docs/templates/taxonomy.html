@@ -1,0 +1,10 @@
+{% include "header.html" %}
+  <main id="main" class="manual reader">
+    <article class="h-entry">
+      <h1 class="p-name">{{ page.title | e }}</h1>
+      <p class="taxonomy-desc">Browse all terms in this taxonomy:</p>
+      <div class="e-content">{{ content }}</div>
+      <a class="u-url" href="{{ base_url }}{{ page.url }}" hidden>{% if page.title is present %}{{ page.title | e }}{% else %}{{ site.title | e }}{% endif %}</a>
+    </article>
+  </main>
+{% include "footer.html" %}

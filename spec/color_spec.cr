@@ -20,6 +20,21 @@ private def with_terminal(term = "xterm-256color", no_color : String? = nil, &)
 end
 
 describe "terminal colors" do
+  it "keeps JSON machine-readable on a color terminal, including simulation output" do
+    with_terminal do
+      with_temp_dir do |dir|
+        path = File.join(dir, "Rutofile")
+        File.write(path, "build [cc]:\n  echo build")
+        [%w[--json --list], %w[--dry-run --json --tools cc build]].each do |args|
+          terminal = TerminalBuffer.new
+          Ruto::CLI.new(terminal, IO::Memory.new).run(["-f", path] + args).should eq(0)
+          terminal.to_s.should_not contain("\e[")
+          JSON.parse(terminal.to_s)
+        end
+      end
+    end
+  end
+
   it "keeps the same text and column alignment with or without ANSI styling" do
     with_terminal do
       with_temp_dir do |dir|

@@ -50,6 +50,19 @@ describe Ruto::Parser do
     task.commands.should be_empty
   end
 
+  it "rejects late duplicates and OS conflicts across long lists of conditions" do
+    tools = 2000.times.map { |i| "tool#{i}" }.join(", ")
+    source = "run [os:linux, #{tools}, file:build.sh"
+    task = Ruto::Parser.parse("#{source}]:\n  :").first
+    task.tools.size.should eq(2000)
+    task.tools.last.should eq("tool1999")
+    task.files.should eq(["build.sh"])
+    %w[tool0 os:macos file:build.sh].each do |duplicate|
+      error = expect_raises(Ruto::Error) { Ruto::Parser.parse("#{source}, #{duplicate}]:\n  :") }
+      error.message.to_s.should contain("duplicate or conflicting condition '#{duplicate}'")
+    end
+  end
+
   it "attaches only adjacent top-level comments to a declaration" do
     tasks = Ruto::Parser.parse(<<-RUTO)
       # File notes
@@ -107,6 +120,24 @@ describe Ruto::Parser do
     listing = expect_raises(Ruto::Error) { Ruto::Parser.listing(IO::Memory.new(source)) }
     listing.message.should eq(parsing.message)
     listing.message.to_s.should contain("Rutofile:3")
+  end
+
+  it "keeps headers and validates every body without retaining commands for inspection" do
+    source = "# Build\nbuild [cc]: prep\n  ? test -f app\n" + ("  cc main.c\n" * 1000) + "prep:\n  :"
+    tasks = Ruto::Parser.parse(IO::Memory.new(source), "Tasks", include_commands: false)
+    tasks.map(&.name).should eq(%w[build prep])
+    tasks.first.description.should eq("build [cc] (Tasks:2)")
+    tasks.first.doc.should eq("Build")
+    tasks.first.dependencies.should eq(["prep"])
+    tasks.first.check.should be_nil
+    tasks.all?(&.commands.empty?).should be_true
+    ["  ? late", "    wrong", "  bad\0byte", "  bad\xFF", "  next: prep",
+     "next: prep\n  ? check", "next:\n  ? # missing", "next:\n  ? one\n  ? two"].each do |bad|
+      invalid = "#{source}\n#{bad}"
+      full = expect_raises(Ruto::Error) { Ruto::Parser.parse(invalid) }
+      headers = expect_raises(Ruto::Error) { Ruto::Parser.listing(IO::Memory.new(invalid)) }
+      headers.message.should eq(full.message)
+    end
   end
 
   ["build", "foo bar:", "build []:", "x [a b]:", "x [a] [b]:", "x [./tool]:", "x [a:"].each do |header|

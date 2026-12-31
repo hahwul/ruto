@@ -2,8 +2,22 @@ require "./project_file"
 
 module Ruto
   module Completions
-    OPTIONS = %w[--file -f --using --dry-run --list -l --show --doctor --lint --completions --help -h --version -v]
+    OPTIONS = %w[--file -f --using --dry-run --tools --without --tree --all --list -l --json --show --doctor --lint --init --fmt --check --quiet -q --verbose --completions --help -h --version -v]
     SHELLS  = %w[bash zsh fish]
+
+    # A user can type modifiers before the action, as in --json --dry-run.
+    # Keep a suggestion if it fits at least one remaining action.
+    private MODIFIERS = {
+      nil         => %w[--using --quiet -q --verbose],
+      "--dry-run" => %w[--using --tools --without --json],
+      "--tree"    => %w[--using --tools --without --all],
+      "--show"    => %w[--tools --without],
+      "--doctor"  => %w[--tools --without],
+      "--list"    => %w[--json],
+      "--fmt"     => %w[--check],
+    }
+    private NO_TARGET  = %w[--list --lint --init --fmt]
+    private ONE_TARGET = %w[--tree --show --doctor]
 
     def self.script(shell : String) : String
       case shell
@@ -17,62 +31,175 @@ module Ruto
 
     # Shell adapters pass completed words and the current prefix as separate
     # arguments. Never send these words through the execution command parser.
-    def self.suggest(words : Array(String)) : Nil
+    def self.suggest(words : Array(String), docs = false) : Nil
       prefix = words.pop? || ""
       file = nil
       pending = nil
       tool = nil
+      mode = nil
+      targets = Set(String).new
+      flags = Set(String).new
       words.each do |word|
         case pending
         when "-f", "--file"
           file = word
         when "--using"
           tool = word
+        when "--tools", "--without"
+          # A simulation value changes availability, not the list of tasks.
+        when "--completions"
+          return
         else
           case word
-          when "--", "--help", "-h", "--version", "-v", "--lint", "--doctor", "--list", "-l"
+          when "--", "--help", "-h", "--version", "-v"
             return
-          when "--file", "-f", "--using", "--completions"
+          when "-l"
+            mode = "--list"
+          when "--list", "--lint", "--init", "--fmt", "--show", "--tree", "--doctor", "--dry-run"
+            mode = word
+          when "--file", "-f", "--completions"
             pending = word
             next
+          when "--using", "--tools", "--without"
+            flags << word
+            pending = word
+            next
+          when .starts_with?("-f")
+            file = word.lchop("-f")
           when .starts_with?("--file=")
             file = word.lchop("--file=")
           when .starts_with?("--using=")
+            flags << "--using"
             tool = word.lchop("--using=")
+          else
+            if word.starts_with?('-')
+              flags << word.partition('=').first
+            else
+              targets << word
+            end
           end
         end
         pending = nil
       end
 
+      inline = ""
+      if !pending && prefix.starts_with?("--")
+        option, separator, value = prefix.partition('=')
+        if !separator.empty? && option.in?("--using", "--tools", "--without")
+          pending = option
+          inline = "#{option}="
+          prefix = value
+        end
+      end
+      return if pending == "--using" && prefix.includes?(',')
+
       if pending == "--completions"
         SHELLS.each { |shell| puts shell if shell.starts_with?(prefix) }
       elsif prefix.starts_with?('-') && !pending
-        OPTIONS.each { |option| puts option if option.starts_with?(prefix) }
-      elsif !pending || pending == "--using"
+        OPTIONS.each do |option|
+          next unless option.starts_with?(prefix) && option_allowed?(option, mode, flags, targets.size)
+          next if flags.includes?(option) && option != "--without"
+          next if file && option.in?("-f", "--file")
+          puts option
+        end
+      elsif !pending || pending.in?("--using", "--tools", "--without")
+        if pending
+          return unless option_allowed?(pending, mode, flags, targets.size)
+        else
+          return if flags.includes?("--check") || NO_TARGET.includes?(mode)
+          return if ONE_TARGET.includes?(mode) && !targets.empty?
+        end
         ProjectFile.open(file) do |path, label|
-          tasks = File.open(path) { |io| Parser.parse(io, label) }
-          choices = if pending
-                      tasks.compact_map(&.condition)
-                    else
-                      tasks.compact_map { |task| task.name if !tool || task.condition == tool }
-                    end
-          choices.uniq.each { |choice| puts choice if choice.starts_with?(prefix) }
+          File.open(path) do |io|
+            if pending
+              suggest_tools(io, label, prefix, inline, pending == "--using" ? targets : Set(String).new)
+            else
+              suggest_tasks(io, label, prefix, tool, docs)
+            end
+          end
         end
       end
     rescue Error
       # Incomplete or absent project files are normal while editing.
     end
 
+    private def self.option_allowed?(option, mode, flags, target_count) : Bool
+      return true if option.in?("-f", "--file")
+      return true if mode.nil? && flags.empty? && target_count.zero?
+      return false if option == "--using" && flags.includes?("--all")
+      return false if option == "--all" && flags.includes?("--using")
+      return false if option == "--without" && flags.includes?("--tools")
+      return false if option == "--tools" && flags.includes?("--without")
+      if option.in?("-q", "--quiet", "--verbose")
+        return false if flags.any?(&.in?("-q", "--quiet", "--verbose"))
+      end
+      MODIFIERS.any? do |action, allowed|
+        next false if mode && action != mode
+        next false if target_count > 0 && NO_TARGET.includes?(action)
+        next false if target_count > 1 && ONE_TARGET.includes?(action)
+        (allowed.includes?(option) || (!mode && option == action)) && flags.all? { |flag| allowed.includes?(flag) }
+      end
+    end
+
+    # Buffer matches until the entire file has passed syntax validation.
+    private def self.suggest_tasks(io, label, prefix, tool, docs) : Nil
+      choices = {} of String => String?
+      Parser.each_task(io, label, include_commands: false) do |task|
+        next unless task.name.starts_with?(prefix) && (!tool || task.tools.includes?(tool))
+        choices[task.name] ||= task.doc
+      end
+      choices.each do |name, doc|
+        # Never pass terminal control bytes from a project comment.
+        puts docs && doc ? "#{name}\t#{doc.gsub(/[[:cntrl:]]/, ' ')}" : name
+      end
+    end
+
+    private def self.suggest_tools(io, label, prefix, inline, targets : Set(String)) : Nil
+      parts = prefix.split(',')
+      partial = parts.pop
+      choices = Set(String).new
+      # --using pins all named targets, while simulations also affect
+      # prerequisites and must offer tools from the entire project.
+      matches = {} of String => Set(String) unless targets.empty?
+      Parser.each_task(io, label, include_commands: false) do |task|
+        next if matches && !targets.includes?(task.name)
+        task.tools.each do |choice|
+          next unless choice.starts_with?(partial) && !parts.includes?(choice)
+          choices << choice
+          (matches[choice] ||= Set(String).new) << task.name if matches
+        end
+      end
+      choices.each do |name|
+        next if matches && matches[name].size != targets.size
+        puts inline + (parts + [name]).join(',')
+      end
+    end
+
     private BASH = <<-'SCRIPT'
       _ruto() {
-          local word cur="${COMP_WORDS[COMP_CWORD]}" prev="${COMP_WORDS[COMP_CWORD-1]}"
+          local word doc hints="" cur="${COMP_WORDS[COMP_CWORD]}" prev=""
+          local -a words=()
+          # Readline normally splits --using=docker into three words.
+          for word in "${COMP_WORDS[@]:1:COMP_CWORD-1}"; do
+              case "$prev:$word" in
+                  --using:=|--tools:=|--without:=|--file:=) continue ;;
+              esac
+              words+=("$word")
+              prev=$word
+          done
           COMPREPLY=()
           if [[ $prev == -f || $prev == --file ]]; then
               while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -f -- "$cur")
           else
-              while IFS= read -r word; do COMPREPLY+=("$word"); done < <(
-                  command ruto --complete "${COMP_WORDS[@]:1:COMP_CWORD-1}" "$cur" 2>/dev/null
+              while IFS=$'\t' read -r word doc; do
+                  COMPREPLY+=("$word")
+                  [[ -n $doc ]] && hints+=$'\n'"$word  $doc"
+              done < <(
+                  command ruto --complete-docs "${words[@]}" "$cur" 2>/dev/null
               )
+              if [[ -t 2 && -n $hints && ${#COMPREPLY[@]} -gt 1 && ${COMP_TYPE:-63} == 63 ]]; then
+                  printf '%s\n' "$hints" >&2
+              fi
           fi
       }
       complete -F _ruto ruto
@@ -85,17 +212,31 @@ module Ruto
               _files
               return
           fi
-          local suggestions
-          suggestions=$(command ruto --complete "${(@)words[2,CURRENT-1]}" "$PREFIX" 2>/dev/null)
-          [[ -n $suggestions ]] && compadd -- ${(f)suggestions}
+          local word doc annotated=""
+          local -a matches display
+          while IFS=$'\t' read -r word doc; do
+              matches+=("$word")
+              display+=("$word${doc:+  $doc}")
+              [[ -n $doc ]] && annotated=yes
+          done < <(command ruto --complete-docs "${(@)words[2,CURRENT-1]}" "$PREFIX" 2>/dev/null)
+          (( ${#matches} )) || return 1
+          if [[ -n $annotated ]]; then
+              compadd -d display -- "${matches[@]}"
+          else
+              compadd -- "${matches[@]}"
+          fi
       }
-      compdef _ruto ruto
+      if [[ $ZSH_EVAL_CONTEXT == *:file ]]; then
+          compdef _ruto ruto
+      else
+          _ruto "$@"
+      fi
       SCRIPT
 
     private FISH = <<-'SCRIPT'
       function __ruto_complete
           set -l words (commandline -opc)
-          command ruto --complete $words[2..-1] "$(commandline -ct)" 2>/dev/null
+          command ruto --complete-docs $words[2..-1] "$(commandline -ct)" 2>/dev/null
       end
       complete -c ruto -f -a '(__ruto_complete)'
       complete -c ruto -s f -l file -r -F

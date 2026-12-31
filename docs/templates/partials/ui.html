@@ -1,0 +1,37 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" focusable="false"><use href="{{ base_url }}/icons.svg#{{ name | e }}"></use></svg>
+{%- endmacro %}
+
+{% macro brand(path) -%}
+<a class="brand" href="{{ base_url }}{{ path }}" aria-label="Ruto home">
+  <span>{{ ui.icon("arrow-fork") }}</span>Ruto
+</a>
+{%- endmacro %}
+
+{% macro theme() -%}
+<button class="icon-button theme" type="button" aria-label="Toggle color theme" title="Toggle color theme" data-theme-toggle>
+  {{ ui.icon("moon") }}{{ ui.icon("sun") }}
+</button>
+{%- endmacro %}
+
+{% macro search() -%}
+<button type="button" class="search-button" aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog" data-search>
+  {{ ui.icon("search") }} <span>Search docs</span> <kbd>⌘ K</kbd>
+</button>
+{%- endmacro %}
+
+{% macro github() -%}
+<a class="github" href="https://github.com/hahwul/ruto" aria-label="Ruto on GitHub">{{ ui.icon("brand-github") }}<span>GitHub</span>{{ ui.icon("arrow-up-right") }}</a>
+{%- endmacro %}
+
+{% macro start() -%}
+<a class="primary" href="{{ base_url }}/guide/">Get started {{ ui.icon("arrow-right") }}</a>
+{%- endmacro %}
+
+{% macro init() -%}
+<button type="button" class="init copy" aria-label="Copy ruto --init" data-copy="ruto --init"><span aria-hidden="true">$</span><code>ruto --init</code>{{ ui.icon("copy") }}</button>
+{%- endmacro %}
+
+{% macro copy() -%}
+<button class="icon-button copy" type="button" aria-label="Copy code" title="Copy code" data-copy>{{ ui.icon("copy") }}</button>
+{%- endmacro %}

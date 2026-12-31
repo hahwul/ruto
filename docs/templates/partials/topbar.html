@@ -1,0 +1,15 @@
+{% import "partials/ui.html" as ui %}
+<header class="topbar wrap">
+  {{ ui.brand("/signal/" if page.extra.design == "signal" else "/") }}
+  <nav id="main-nav" aria-label="Main navigation">
+    <a href="{{ base_url }}/guide/">Docs</a>
+    <a href="{{ base_url }}/examples/">Examples</a>
+    <a href="{{ base_url }}/cli/">CLI reference</a>
+  </nav>
+  <div class="utilities">
+    {{ ui.search() }}
+    {{ ui.theme() }}
+    {{ ui.github() }}
+    <button class="icon-button menu" type="button" data-menu aria-controls="main-nav" aria-expanded="false" aria-label="Toggle navigation">{{ ui.icon("menu-2") }}{{ ui.icon("x") }}</button>
+  </div>
+</header>

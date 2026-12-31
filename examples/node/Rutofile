@@ -1,0 +1,13 @@
+# Install dependencies with the project's lockfile.
+deps [pnpm, file:pnpm-lock.yaml]:
+    pnpm install --frozen-lockfile
+
+deps [npm, file:package-lock.json]:
+    npm ci
+
+# Run the test script with the matching package manager.
+test [pnpm, file:pnpm-lock.yaml]: deps
+    pnpm test "$@"
+
+test [npm, file:package-lock.json]: deps
+    npm test -- "$@"

@@ -1,0 +1,41 @@
+class Ruto < Formula
+  desc "Run tasks with the first available implementation"
+  homepage "https://github.com/hahwul/ruto"
+  version "__VERSION__"
+  license "MIT"
+
+  on_macos do
+    on_arm do
+      url "https://github.com/hahwul/ruto/releases/download/v__VERSION__/ruto-v__VERSION__-osx-arm64.tar.gz"
+      sha256 "__OSX_ARM64__"
+    end
+    on_intel do
+      url "https://github.com/hahwul/ruto/releases/download/v__VERSION__/ruto-v__VERSION__-osx-x86_64.tar.gz"
+      sha256 "__OSX_X86_64__"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "https://github.com/hahwul/ruto/releases/download/v__VERSION__/ruto-v__VERSION__-linux-arm64.tar.gz"
+      sha256 "__LINUX_ARM64__"
+    end
+    on_intel do
+      url "https://github.com/hahwul/ruto/releases/download/v__VERSION__/ruto-v__VERSION__-linux-x86_64.tar.gz"
+      sha256 "__LINUX_X86_64__"
+    end
+  end
+
+  def install
+    bin.install "ruto"
+    man1.install "ruto.1"
+    bash_completion.install "completions/ruto.bash" => "ruto"
+    zsh_completion.install "completions/_ruto"
+    fish_completion.install "completions/ruto.fish"
+  end
+
+  test do
+    system bin/"ruto", "--init"
+    assert_equal "Hello, Ruto!", shell_output("#{bin}/ruto -q hello").strip
+  end
+end

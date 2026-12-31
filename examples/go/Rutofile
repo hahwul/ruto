@@ -1,0 +1,16 @@
+# Format Go packages.
+fmt [go]:
+    go fmt ./...
+
+# Run package tests.
+test [go]:
+    go test "$@" ./...
+
+# Build all packages locally or use the project's Compose service.
+build [go]:
+    go build ./...
+
+build [docker, file:compose.yaml]:
+    docker compose run --rm build
+
+check: test build

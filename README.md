@@ -15,6 +15,8 @@ hello:
 
 Run `ruto hello` to print `Hello, Ruto!`. Run `ruto` to list tasks and their descriptions. No configuration header is needed. From a subdirectory, the same commands find the nearest project.
 
+You can also run `ruto --init` to create this file in the current directory. It respects your umask on macOS and Linux and leaves existing files untouched.
+
 ## Build and install
 
 Build from a source checkout on macOS or Linux with Crystal 1.22.3 or newer and Shards. Ruto uses only the Crystal standard library.
@@ -32,7 +34,19 @@ install -m 755 bin/ruto "$HOME/.local/bin/ruto"
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-With just the compiler, use `mkdir -p bin && crystal build --release src/ruto.cr -o bin/ruto`. The resulting CLI runs tasks with `/bin/sh`. A project only needs the tools its tasks use.
+To install the CLI, man page and completions together, run `scripts/install.sh` from a checkout. This uses Shards and defaults to `$HOME/.local`. Set `PREFIX` to choose a different prefix. With just the compiler, use `mkdir -p bin && crystal build --release src/ruto.cr -o bin/ruto`.
+
+For a project-local installation, add Ruto under `development_dependencies` in the consuming project's `shard.yml`. This example uses an adjacent checkout.
+
+```yaml
+development_dependencies:
+  ruto:
+    path: ../ruto
+```
+
+Run `shards install` and then `bin/ruto --version`. Ruto's postinstall hook compiles the CLI and [Shards installs its executable](https://github.com/crystal-lang/shards/blob/master/docs/shard.yml.adoc#executables) into the consuming project.
+
+Ruto uses `/bin/sh` on macOS and Linux. The experimental Windows build uses Git for Windows' `bin/sh.exe` or an available `sh.exe`. See [packaging](packaging/README.md) for local archives and package previews. Distribution channels have not been published by this build.
 
 ## One name, two builds
 
@@ -92,16 +106,46 @@ bin/ruto -f examples/hello/Rutofile --show build
 bin/ruto -f examples/hello/Rutofile --dry-run --using docker build
 ```
 
-- `--doctor` lists the declared tools, their paths or missing status, and each task's availability after resolving dependencies. It never runs the tools, contacts services, or installs anything.
+- `--doctor` lists the declared tools, their paths or missing status, and each task's availability after resolving dependencies. `--doctor build` explains problems with one task and suggests available routes. Follow-up inspection commands keep the selected file and simulated tools. Neither command runs the tools, contacts services, or installs anything.
 - `--show build` shows **every** implementation, including alternatives after the winner. It marks the automatic choice, explains blocked candidates, and displays source locations, prerequisites, checks, and commands.
 - `--using docker build` limits selection to `build [docker]`. Remove `--dry-run` to execute that route. If Docker is missing or its prerequisites cannot run, the command exits 2. When several declarations use the same tool, the first complete one wins.
 
-For multiple targets, `--using` applies to every name on the command line. Dependencies keep their usual automatic selection unless also named on the command line. An unguarded declaration never matches `--using`.
+For multiple targets, `--using` applies to every name on the command line. Dependencies keep their usual automatic selection unless also named on the command line. An unguarded declaration never matches `--using`. A candidate requiring several tools must still satisfy all its conditions. Use a single executable name with `--using`. Ruto rejects conflicting `--using` or `--file` values before running tasks.
+
+### Simulate another toolchain
+
+From the hello project, try the following commands even if Docker is absent.
+
+```sh
+ruto --dry-run --tools crystal,docker build
+ruto --dry-run --without shards build
+ruto --tree --tools crystal,shards release
+ruto --tree --all --tools crystal,docker build
+```
+
+`--tools` replaces PATH lookups with an exact set of available tools. The first command chooses Docker because Shards is absent. Use `--tools ''` to model an empty toolchain. `--without` removes tools from the current PATH for planning, so the second command needs Docker on the actual machine to find a route. Both options accept comma-separated names.
+
+Simulation is limited to `--dry-run`, `--tree`, `--show`, and `--doctor`. OS and file conditions still use the real project. Checks remain unknown and no command runs.
+
+The third command shows the local route. Shared prerequisites appear once in the execution plan.
+
+```text
+Simulated tools: crystal, shards
+release
+├── build [crystal]
+│   └── deps [shards]
+└── test [crystal]
+    └── deps [shards] (shared)
+```
+
+`--tree --all` expands every candidate reachable from the requested task. A check mark means the candidate can run. Only candidates in the actual plan carry `(selected)`. A prerequisite on a rejected branch may be available without being selected.
+
+The full tree checks all reachable branches for undefined dependencies and potential cycles, even behind unavailable tools. It reports these errors before printing the tree. Plain `--tree` follows the chosen route and accepts `--using`.
 
 ## Rutofile syntax
 
 ```text
-task_name [executable]: dependency1 dependency2
+task_name [condition1, condition2]: dependency1 dependency2
     ? check_command
     shell_command
     another_shell_command
@@ -110,12 +154,27 @@ task_name [executable]: dependency1 dependency2
 - Save `Rutofile` as UTF-8 with LF or CRLF line endings. A leading byte order mark is optional.
 - Start each header at the left margin. Only the name and colon are required in a header.
 - Task and executable names start with an ASCII letter, digit, or underscore. They may also contain `.`, `+`, and `-` after the first character.
-- Use at most one executable name in brackets. Ruto looks for an executable file on PATH. Shell builtins, aliases, paths, and command arguments cannot serve as conditions.
+- Brackets are optional. All comma-separated conditions inside them must match. Bare executable names require an executable file on PATH. Shell builtins, aliases, and command arguments do not count.
+- Use at most one OS condition from `os:linux`, `os:macos`, and `os:windows`. A `file:PATH` condition checks for a regular file relative to the project directory **before any task runs**. To check an artifact created by a prerequisite, use a `?` check after that prerequisite. Paths accept ASCII letters, digits, underscores, dots, plus signs, hyphens, and directory separators.
 - Put zero or more task names after the colon, separated by whitespace. Include at least one body command unless the task only groups dependencies, as in `check: build test`.
 - Use the same indentation for a task's check and all its commands. Choose spaces or tabs within that body. Mixed or inconsistent indentation and misplaced headers are errors. Ruto removes the indentation and the optional check marker. It preserves quotes, shell operators, internal and trailing whitespace, and `#` inside commands.
 - Consecutive `#` comments at the left margin immediately above a header describe the task. A blank line separates unrelated comments. Both `ruto` and `ruto --list` show the first available description for each name. `ruto --show` keeps descriptions separate by candidate.
 - Blank lines and indented comment lines are ignored. A header can end with a `#` comment. The shell interprets inline comments in commands.
 - Each body line runs in a fresh `/bin/sh -c`. Put commands that share shell state on one line, for example `cd src && pwd`.
+
+For example, the first route needs two tools and a project file.
+
+```text
+build [crystal, shards, file:shard.yml]:
+    shards build
+
+build [docker, file:compose.yaml]:
+    docker compose run --rm build
+```
+
+The [Node.js](examples/node/Rutofile), [Python](examples/python/Rutofile) and [Go](examples/go/Rutofile) examples are templates to copy into an existing project. They demonstrate lockfile, OS, and container choices.
+
+`ruto --fmt` normalizes header spacing, four-space indentation, check markers and LF line endings. It preserves comments and shell text, including trailing command whitespace. It validates syntax before writing. `ruto --fmt --check` leaves the file untouched and returns 2 when formatting is needed.
 
 ## State checks
 
@@ -160,6 +219,17 @@ ruto test -- --example "reads a file"
 
 Ruto supplies each argument separately to the task's check and to every body line. `"$@"` preserves spaces, empty arguments and literal shell characters. Use `"$1"` for the first argument or `"$#"` for the count. Commands that do not reference the arguments stay unchanged. In `ruto fmt test -- --verbose`, only `test` receives `--verbose`, even if the plan reaches it first as a prerequisite.
 
+### Paths from a subdirectory
+
+Commands run in the directory containing the selected Rutofile. Ruto keeps path arguments literal. Each check and command receives `RUTO_INVOCATION_DIR`, the absolute directory where you ran Ruto. To read a file relative to that directory, change directories on the same shell line.
+
+```text
+read:
+    cd "$RUTO_INVOCATION_DIR" && cat "$1"
+```
+
+For example, run `ruto read -- "my notes.txt"` from the folder containing the notes. When the working directory differs, `--dry-run` and `--verbose` show where commands start.
+
 ## Checking the whole file
 
 `ruto --lint` checks every candidate independently of PATH. It reports undefined references, repeated prerequisites, potential cycles across alternatives, and candidates that automatic selection can never reach. For example, a previous unconditional candidate with no prerequisites always wins. Two candidates with the same condition can both be useful when the first one has extra prerequisites.
@@ -197,20 +267,46 @@ If neither build can start because both executables are missing, Ruto exits 2.
 ruto: no runnable candidate for 'build':
   build [crystal] (Rutofile:8): 'crystal' missing or not executable on PATH
   build [docker] (Rutofile:11): 'docker' missing or not executable on PATH
-Check PATH or add an alternative in Rutofile
+Check PATH and executable permissions.
 ```
+
+### Read the plan as JSON
+
+From the hello project, compare the plan with and without Shards.
+
+```sh
+ruto --dry-run --json --tools crystal,shards,docker build
+ruto --dry-run --json --tools crystal,docker build
+```
+
+Both commands write one JSON object to stdout. The first plan contains `deps` and `build`. The second contains just the Docker implementation of `build`. On a planning error Ruto leaves stdout empty, writes diagnostics to stderr and returns 2.
+
+- `targets` preserves the requested task names. `steps` lists unique tasks in execution order.
+- `tools` and `without` contain the simulation inputs. An omitted option is `null`. An empty `tools` array simulates a machine without executables.
+- Each step includes `name`, the candidate fields from `--list --json`, literal `arguments`, the nullable `forced_by` tool, and a readable `reason` and `rejected` list. `check_status` is `"unknown"` for a pending check or `null` for a task without a check.
+
+The output includes literal commands and arguments. Keep private values out of shared logs.
 
 ## CLI
 
 | Command | Action |
 | --- | --- |
 | `ruto`, `ruto -l`, `ruto --list` | List unique names in first-declaration order with descriptions when available |
+| `ruto --list --json` | Export names, descriptions and ordered candidates |
+| `ruto --init` | Create a two-line Rutofile in the current directory or at `-f FILE` |
+| `ruto --fmt [--check]` | Format the project file or check its formatting |
 | `ruto TASK...` | Run one or more tasks and their dependencies |
 | `ruto test -- ARGS...` | Supply positional shell arguments to `test` |
 | `ruto --dry-run TASK...` | Preview the full plan without executing it |
-| `ruto --using TOOL TASK...` | Require an explicit `[TOOL]` condition on each target |
+| `ruto --dry-run --json TASK...` | Export the selected steps, choices and rejection reasons |
+| `ruto --dry-run --tools TOOLS TASK` | Plan with exactly these executable names |
+| `ruto --dry-run --without TOOLS TASK` | Plan as if these tools were missing |
+| `ruto --tree [--all] TASK` | View the chosen tree or all alternatives |
+| `ruto --using TOOL TASK...` | Require TOOL among each target's conditions |
+| `ruto -q TASK`, `ruto --quiet TASK` | Suppress progress while retaining task output and failures |
+| `ruto --verbose TASK` | Trace choices, checks, commands, per-task and total execution times |
 | `ruto --show TASK` | Inspect all candidates and the automatic choice |
-| `ruto --doctor` | Report tool paths and task readiness |
+| `ruto --doctor [TASK]` | Report tool paths and readiness or diagnose one task |
 | `ruto --lint` | Check the whole Rutofile independently of installed tools |
 | `ruto -f FILE`, `ruto --file FILE` | Select a file for listing, inspection, planning or execution |
 | `ruto --completions SHELL` | Print a Bash, Zsh or Fish completion script |
@@ -221,11 +317,13 @@ Ruto searches the current directory and then its parents, stopping at the closes
 
 Task processes inherit stdin, stdout, and stderr. Ruto writes progress and errors to stderr so task output can be piped. It suggests close matches for misspelled tasks, conditions, and options.
 
+`--list --json` returns an array in declaration order. Each entry has `name`, nullable `description`, and `candidates`. Each candidate includes `location`, `description`, `conditions`, `dependencies`, nullable `check`, and `commands`. This output is independent of tool availability and never contains Ruto's ANSI formatting. It includes the literal command text, as does verbose mode.
+
 Ruto automatically colors task names and status messages on compatible terminals. It checks stdout and stderr separately, so redirected output stays plain even when diagnostics use color. Set `NO_COLOR=1` to disable colors, for example `NO_COLOR=1 ruto --list`. Ruto also disables colors when `TERM=dumb`. Shell completion scripts and suggestions always use plain text. Task commands control their own output.
 
 Success returns 0. Ruto returns 2 for invalid arguments, file or syntax errors, undefined tasks, cycles, lint findings, and unavailable execution plans. `--doctor` and `--show` treat missing tools as information and return 2 for invalid definitions they encounter. A failing body command returns its own exit code, including 2 if that was its status. The diagnostic identifies the command's source line. Only run Rutofiles you trust.
 
-During execution Ruto forwards `SIGINT`, `SIGTERM`, and `SIGHUP` to the active shell and waits for it to finish. Cancellation stops the plan, even if the shell handles the signal and exits successfully. Signal exits use 128 plus the signal number, for example 130 for `SIGINT`. Scripts that start their own background processes are responsible for their cleanup.
+On macOS and Linux Ruto forwards `SIGINT`, `SIGTERM`, and `SIGHUP` to the active shell and waits for it to finish. Cancellation stops the plan, even if the shell handles the signal and exits successfully. Signal exits use 128 plus the signal number, for example 130 for `SIGINT`. Scripts that start their own background processes are responsible for their cleanup.
 
 ### Shell completions
 
@@ -247,7 +345,11 @@ source <(ruto --completions zsh)
 ruto --completions fish | source
 ```
 
-Completion reads the current project's names and conditions on demand. Try typing `ruto --using ` followed by Tab. After choosing a tool, Tab suggests only targets that declare it. Completion honors `-f` and never executes tasks.
+Completion reads the current project's names and conditions on demand. Try typing `ruto --using ` followed by Tab. After choosing a tool, Tab suggests only targets that declare it. With targets first, `ruto build test --using ` offers tools declared by both tasks. Simulation options still offer tools used by prerequisites. Zsh and Fish display descriptions alongside matches. Bash prints descriptions when listing multiple matches. Only the task name is inserted. Completion honors `-f` and never executes tasks.
+
+### Editors
+
+The [Tree-sitter grammar](editors/tree-sitter-ruto/) includes highlight and shell injection queries. Run `bin/ruto grammar` with the Tree-sitter CLI installed. The [VS Code extension](editors/vscode/) highlights Rutofiles and offers **Ruto: Run Task** and **Ruto: Preview Task** in trusted workspaces. With Node and `vsce` available, run `bin/ruto vsix` and install `bin/ruto.vsix` via **Extensions: Install from VSIX**.
 
 ## Why Ruto?
 
@@ -263,13 +365,21 @@ shards build
 crystal spec
 ```
 
-Once built, `bin/ruto check` runs these checks through the project's own [Rutofile](Rutofile) and lints both Rutofiles. Use `bin/ruto fmt` to format the code or `bin/ruto test -- spec/parser_spec.cr` to run one spec file. The CLI specs compile a fresh binary and use temporary projects with isolated PATH entries and fake tools. They exercise the installed completion shells and require no Docker daemon or network access.
+Once built, `bin/ruto check` runs these checks through the project's own [Rutofile](Rutofile) and validates every bundled Rutofile. Use `bin/ruto fmt` to format Crystal code, `bin/ruto --fmt` to format the Rutofile itself, or `bin/ruto test -- spec/parser_spec.cr` to run one spec file. The CLI specs compile a fresh binary and use temporary projects with isolated PATH entries and fake tools. They exercise the installed completion shells and require no Docker daemon or network access.
+
+In this checkout the `test` task runs from your directory if its first argument starts with `./` or `../`. For example, from `spec/` run `../bin/ruto test -- ./parser_spec.cr`. Use `bin/ruto docs` from the root to build the site locally with Hwaro.
 
 ### Local benchmarks
 
-Run `bin/ruto bench` to check the project, build the release binary and time it. To compare existing binaries on the same machine, run `crystal run bench/cli.cr -- /path/to/ruto` for each one.
+Run `bin/ruto bench` to check the project, build the release binary and time it. Use `bin/ruto bench -- --rss` to include peak memory. To compare existing binaries on the same machine without rebuilding, run the following command for each one.
 
-The [benchmark](bench/cli.cr) creates temporary projects, checks exit codes, and reports median wall time over nine runs after one warm-up. Each measurement includes process startup and excludes fixture generation. Output goes to the null device. The benchmark covers listing, previewing deep and wide dependency graphs, lint, tool and task diagnostics, missing tools, and executing 100 separate shell lines.
+```sh
+crystal run bench/cli.cr -- --rss /path/to/ruto
+```
+
+The [benchmark](bench/cli.cr) creates temporary projects, checks exit codes, and reports median wall time over nine runs after one warm-up. Measurements include process startup and exclude fixture generation. Output goes to the null device. The optional `--rss` flag measures peak resident memory in a separate run per case using `/usr/bin/time` on macOS or GNU time on Linux.
+
+Cases cover listing and completing large projects, long task bodies, similar candidates, shared blockers, deep and wide dependency graphs, tool diagnostics, and executing 100 separate shell lines.
 
 ## License
 

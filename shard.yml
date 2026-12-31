@@ -9,6 +9,12 @@ targets:
   ruto:
     main: src/ruto.cr
 
+scripts:
+  postinstall: mkdir -p bin && crystal build src/ruto.cr --release --no-debug -o bin/ruto
+
+executables:
+  - ruto
+
 crystal: '>= 1.22.3'
 
 license: MIT

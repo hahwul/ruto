@@ -1,0 +1,27 @@
+name: ruto
+arch: ${GOARCH}
+platform: linux
+version: ${RUTO_VERSION}
+release: 1
+maintainer: hahwul <hahwul@gmail.com>
+description: Run tasks with the first available implementation
+homepage: https://github.com/hahwul/ruto
+license: MIT
+section: devel
+contents:
+  - src: ruto
+    dst: /usr/bin/ruto
+    file_info:
+      mode: 0755
+  - src: LICENSE
+    dst: /usr/share/licenses/ruto/LICENSE
+  - src: README.md
+    dst: /usr/share/doc/ruto/README.md
+  - src: ruto.1
+    dst: /usr/share/man/man1/ruto.1
+  - src: completions/ruto.bash
+    dst: /usr/share/bash-completion/completions/ruto
+  - src: completions/_ruto
+    dst: /usr/share/zsh/site-functions/_ruto
+  - src: completions/ruto.fish
+    dst: /usr/share/fish/vendor_completions.d/ruto.fish

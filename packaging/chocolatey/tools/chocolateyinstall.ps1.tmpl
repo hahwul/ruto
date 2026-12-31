@@ -1,0 +1,7 @@
+$ErrorActionPreference = 'Stop'
+$toolsDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
+if (-not [Environment]::Is64BitOperatingSystem) { throw 'Ruto needs 64-bit Windows.' }
+Get-ChocolateyWebFile -PackageName 'ruto' `
+  -FileFullPath (Join-Path $toolsDir 'ruto.exe') `
+  -Url64bit 'https://github.com/hahwul/ruto/releases/download/v__VERSION__/ruto-v__VERSION__-windows-x86_64.exe' `
+  -Checksum64 '__SHA256__' -ChecksumType64 'sha256'

@@ -1,0 +1,237 @@
+@font-face {
+  font-family: Jersey;
+  src: url(../fonts/jersey.woff2) format("woff2");
+  font-display: swap;
+}
+picture { display: block; width: 100% }
+.wrap { width: min(87.5%, 1264px); margin: auto }
+.topbar {
+  display: flex;
+  align-items: center;
+  height: 80px;
+  gap: clamp(32px, 5.1vw, 82px);
+  font-size: 15px;
+  font-weight: 510;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 2;
+}
+.topbar .brand span { color: var(--signal) }
+.topbar nav, .utilities { display: flex; align-items: center }
+.topbar nav { gap: clamp(22px, 2.5vw, 42px) }
+.topbar nav a:hover, .topbar .github:hover { color: var(--accent) }
+.utilities { margin-left: auto; gap: 16px }
+.topbar .github { padding-left: 21px; border-left: 1px solid var(--line) }
+.topbar .search-button { font-weight: 420; gap: 9px }
+.topbar kbd { margin-left: 15px }
+.junction {
+  display: grid;
+  grid-template-columns: 46% 54%;
+  align-items: center;
+  padding-block: clamp(54px, 5.2vw, 82px) clamp(58px, 5.5vw, 90px);
+}
+.hero-copy { position: relative; z-index: 1 }
+.junction h1 {
+  font-size: min(7.25vw, 105px);
+  font-weight: 640;
+  letter-spacing: -.061em;
+  word-spacing: .01em;
+  line-height: .98;
+  margin-left: -.057em;
+}
+.junction h1 span { color: var(--signal) }
+.junction p {
+  margin-block: 27px 34px;
+  max-width: min(432px, 35vw);
+  font-size: clamp(18px, 1.48vw, 21px);
+  line-height: 1.48;
+  letter-spacing: -.025em;
+}
+.junction .primary, .junction .init { min-height: 52px }
+.junction .primary { gap: 22px }
+[data-theme=light] .junction .primary { background: #d53314 }
+[data-theme=light] .junction .primary:hover { background: var(--accent) }
+.overpass {
+  width: 100%;
+  height: auto;
+  mix-blend-mode: multiply;
+}
+[data-theme=dark] .overpass { mix-blend-mode: screen; filter: invert(1) hue-rotate(180deg) }
+.demo {
+  display: grid;
+  grid-template-columns: 41% 54%;
+  justify-content: space-between;
+  align-items: start;
+  padding: clamp(42px, 4vw, 62px) 0 clamp(64px, 6vw, 94px);
+  border-top: 1px solid var(--line);
+}
+.tools h2 { font-size: clamp(36px, 3vw, 45px) }
+.tools > p { margin: 16px 0 24px; max-width: 370px; font-size: 17px; text-wrap: balance }
+.tools fieldset { display: flex; gap: 9px; flex-wrap: wrap }
+.tools label {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  min-height: 42px;
+  padding: 0 14px;
+  user-select: none;
+}
+.tools label input { position: absolute; opacity: 0; width: 1px; height: 1px }
+.tools label:has(:checked) { background: var(--soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 34%, transparent) }
+.tools label:hover { border-color: var(--accent) }
+.tools label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px }
+.tools label .icon { width: 18px; height: 18px }
+.route { display: flex; gap: 12px; margin: 28px 0 22px }
+.route .icon { margin-top: 3px; color: var(--accent) }
+.route p { margin-top: 3px; line-height: 1.48; font-size: 15px; max-width: 39ch }
+.demo .code-panel { min-width: 0 }
+.demo pre { min-height: 273px }
+#rutofile { padding-inline: 0 }
+#rutofile span { display: inline-block; padding: 0 24px; min-width: 100%; box-sizing: border-box; color: var(--muted) }
+#rutofile [data-branch] { border-left: 3px solid transparent }
+#rutofile[data-result=local] [data-branch=local],
+#rutofile[data-result=docker] [data-branch=docker] {
+  background: color-mix(in srgb, var(--soft) 65%, transparent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+#plan { white-space: pre-wrap; overflow-wrap: anywhere }
+
+/* Signal uses the valley's palette and lettering throughout. */
+[data-design=signal] {
+  --paper: #f7faef;
+  --ink: #14210f;
+  --panel: #eef3e3;
+  --line: #d0d9c0;
+  --body: #374833;
+  --muted: #57624f;
+  --accent: #376511;
+  --soft: #e1edbf;
+  --signal: var(--accent);
+  --radius: 0px;
+}
+[data-design=signal][data-theme=dark] {
+  --paper: #050805;
+  --ink: #f3f6e9;
+  --panel: #0e140c;
+  --line: #2c3726;
+  --body: #ccd5c1;
+  --muted: #aab5a0;
+  --accent: #c1f858;
+  --on-accent: #0a1105;
+  --soft: #243512;
+}
+[data-design=signal] .topbar { font: 450 14px var(--mono); letter-spacing: -.025em }
+[data-design=signal] .brand { font: 40px/.8 Jersey, monospace; letter-spacing: .005em }
+[data-design=signal] .brand .icon { width: 28px }
+.valley { overflow: hidden; text-align: center; position: relative }
+.valley .hero-copy { padding: clamp(48px, 4.6vw, 78px) 18px 0 }
+.valley h1 { font: 400 clamp(72px, 8.6vw, 146px)/.88 Jersey, monospace; letter-spacing: -.013em }
+.valley h1 span, [data-design=signal] h2 span { color: var(--accent) }
+.valley p {
+  font: 400 clamp(15px, 1.16vw, 18px)/1.6 var(--mono);
+  max-width: 51ch;
+  margin: 22px auto 29px;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.valley .actions > * { font-family: var(--mono); min-height: 46px; font-size: 14px }
+.valley .init { background: var(--panel); border-color: var(--muted) }
+.valley .init span { color: var(--accent) }
+.valley .primary { box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 45%, transparent) }
+.landscape {
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  min-width: 820px;
+  height: clamp(405px, 37vw, 720px);
+  margin-top: max(-12vw, -205px);
+  mask-image: linear-gradient(transparent, #000 22%, #000 88%, transparent);
+}
+[data-theme=light] .landscape { filter: invert(1) hue-rotate(175deg) }
+[data-design=signal] .demo {
+  grid-template-columns: 39% 56%;
+  border: none;
+  padding-top: 48px;
+}
+[data-design=signal] .tools h2 { font: 400 54px/1 Jersey, monospace; letter-spacing: normal }
+[data-design=signal] .tools label { font-family: var(--mono) }
+@media (min-width: 1950px) {
+  .landscape { margin-top: -210px; height: 36vw }
+}
+@media (max-width: 1080px) {
+  .wrap { width: 90% }
+  .topbar { gap: 35px }
+  .utilities { gap: 9px }
+  .topbar .github { padding-left: 14px }
+  .junction .actions > * { gap: 10px; padding: 0 14px; min-height: 47px }
+  .tools label { padding-inline: 10px }
+  .tools fieldset { gap: 6px }
+  .demo, [data-design=signal] .demo { grid-template-columns: 43% 53% }
+}
+@media (max-width: 940px) {
+  .topbar .search-button { width: 38px; height: 38px; justify-content: center; border: 0; background: none; color: var(--body) }
+  .topbar .search-button:hover { background: var(--soft) }
+  .topbar .search-button span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  .topbar kbd, .topbar .github :is(span,.icon:last-child) { display: none }
+  .topbar .search-button .icon { width: 20px; height: 20px }
+  .tools label { padding-inline: 8px; gap: 5px; font-size: 13px }
+  .junction p { margin: 20px 0 25px; max-width: 95% }
+  .demo pre { font-size: 13px }
+  .junction .actions { gap: 8px }
+  .junction .actions > * { padding-inline: 12px; gap: 7px; font-size: 14px }
+  .init .icon { margin-left: 1px }
+}
+@media (max-width: 760px) {
+  .wrap { width: calc(100% - 40px) }
+  .topbar { height: 67px; gap: 4px }
+  .topbar nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: -20px;
+    right: -20px;
+    padding: 16px 20px;
+    gap: 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar nav.open { display: grid }
+  .topbar nav a { padding-block: 11px }
+  .utilities { gap: 2px }
+  .topbar .github { border: 0; padding: 8px }
+  .junction { display: flex; flex-direction: column; align-items: flex-start; padding: 47px 0 32px; gap: 36px }
+  .junction h1 { font-size: min(15.8vw, 84px) }
+  .junction p { max-width: 385px; font-size: 17px; margin: 20px 0 24px }
+  .overpass { width: min(100%, 510px); margin-inline: auto }
+  .demo, [data-design=signal] .demo { grid-template-columns: 100%; gap: 30px; padding-block: 38px 52px }
+  .tools > p { font-size: 16px; margin: 13px 0 20px }
+  .tools label { padding-inline: 12px; gap: 7px }
+  .tools fieldset { gap: 8px }
+  .route { margin: 22px 0 16px }
+  .demo pre { min-height: 242px }
+  #rutofile span { padding-inline: 12px }
+  .valley .hero-copy { padding-top: 45px }
+  .valley h1 { font-size: clamp(68px, 17vw, 95px); line-height: .85 }
+  .valley h1 span { display: block }
+  .valley p { font-size: 14px; margin: 18px auto 22px }
+  .valley .actions > * { font-size: 13px; padding: 0 13px }
+  .landscape { min-width: 720px; margin-top: -96px; height: 356px }
+}
+@media (max-width: 360px) {
+  .tools label { padding-inline: 8px; font-size: 12px; gap: 4px }
+  .tools fieldset { gap: 5px }
+  .junction .actions > *, .valley .actions > * { font-size: 13px; padding-inline: 10px; gap: 6px }
+  .demo pre { font-size: 12px }
+  .wrap { width: calc(100% - 32px) }
+  .topbar nav { left: -16px; right: -16px }
+}

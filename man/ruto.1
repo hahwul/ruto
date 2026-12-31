@@ -1,0 +1,124 @@
+.Dd December 31, 2026
+.Dt RUTO 1
+.Os
+.Sh NAME
+.Nm ruto
+.Nd run named tasks using the first available implementation
+.Sh SYNOPSIS
+.Nm
+.Op Fl f Ar file
+.Op Fl Fl list Op Fl Fl json
+.Nm
+.Op Fl f Ar file
+.Op Fl Fl quiet | Fl Fl verbose
+.Op Fl Fl using Ar tool
+.Ar task ...
+.Op Fl Fl Ar args ...
+.Nm
+.Op Fl Fl tools Ar tools | Fl Fl without Ar tools
+.Fl Fl dry-run
+.Op Fl Fl json
+.Ar task ...
+.Nm
+.Fl Fl tree
+.Op Fl Fl all
+.Ar task
+.Nm
+.Fl Fl doctor
+.Op Ar task
+.Sh DESCRIPTION
+.Nm
+looks for the nearest Rutofile in the current directory and its parents.
+Commands and relative paths use that file's directory.
+With no arguments, list unique tasks with descriptions.
+.Pp
+Each task has a name, optional conditions, a colon, and optional dependencies.
+Indent command lines consistently.
+A leading question mark checks whether the task is satisfied after prerequisites
+finish.
+A successful check skips the body.
+Every command uses a separate shell.
+.Bd -literal -offset indent
+# Compile locally or in a container.
+build [crystal, file:app.cr]:
+    crystal build app.cr
+
+build [docker]:
+    docker compose run --rm build
+.Ed
+.Pp
+All conditions must match.
+Use executable names, os:linux, os:macos, os:windows, or file:PATH.
+Definitions are considered in order.
+The entire plan is resolved before execution.
+Each task runs at most once.
+Arguments after two dashes become shell positional parameters on the last
+requested task.
+Use "$@" to forward them.
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl f , Fl Fl file Ar path
+Use an explicit file.
+.It Fl l , Fl Fl list
+List tasks.
+Add --json for structured candidate data.
+.It Fl Fl init
+Create a starter file without overwriting an existing one.
+.It Fl Fl fmt
+Format the file.
+Add --check for a read-only check.
+.It Fl Fl lint
+Check all declarations independently of the environment.
+.It Fl Fl dry-run
+Print the plan without starting shells.
+Add --json for a single object with targets, simulation inputs
+and ordered steps.
+Steps include commands, arguments, pending checks and reasons for selection
+or rejection.
+A planning error leaves standard output empty in JSON mode.
+.It Fl Fl tools Ar names
+Simulate exactly these comma-separated tools during inspection.
+.It Fl Fl without Ar names
+Exclude these tools from the real PATH during inspection.
+.It Fl Fl using Ar tool
+Restrict explicit targets to candidates requiring this single tool.
+.It Fl Fl tree Ar task
+Show a dependency tree.
+Add --all to inspect every alternative.
+Only steps in the chosen plan are marked (selected).
+The full tree checks for undefined dependencies and potential cycles in
+every reachable alternative.
+.It Fl Fl show Ar task
+Inspect candidate bodies, checks, and availability.
+.It Fl Fl doctor Op Ar task
+Report tool availability or diagnose one task.
+.It Fl q , Fl Fl quiet
+Suppress progress, preserving command output and failures.
+.It Fl Fl verbose
+Show choices, shell lines, and elapsed time.
+.It Fl Fl completions Ar shell
+Print completion code for bash, zsh, or fish.
+.It Fl h , Fl Fl help
+Print help.
+.It Fl v , Fl Fl version
+Print the version.
+.El
+.Sh ENVIRONMENT
+.Ev RUTO_INVOCATION_DIR
+is set for each check and command to the absolute directory where the caller
+invoked Ruto.
+Commands start in the directory containing the selected Rutofile.
+To resolve a path from the caller's directory, use
+.Bd -literal -offset indent
+read:
+    cd "$RUTO_INVOCATION_DIR" && cat "$1"
+.Ed
+.Pp
+.Ev NO_COLOR
+disables colors when nonempty.
+.Sh EXIT STATUS
+Zero indicates success.
+Ruto errors return 2.
+Failed commands stop the plan and propagate their exit status without retrying.
+.Sh SEE ALSO
+.Xr sh 1

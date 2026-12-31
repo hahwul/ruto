@@ -1,0 +1,109 @@
+# Deliberately outside .github/workflows and guarded even if copied there.
+# Future use requires a reviewed tag and a verified package-preview run.
+name: Publish Ruto (disabled)
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        type: string
+        description: Verified package-preview run on this tag
+permissions:
+  contents: read
+  actions: read
+jobs:
+  release:
+    if: vars.RUTO_PUBLISH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify run provenance
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          version=$(awk '/^version:/{print $2}' shard.yml)
+          test "$GITHUB_REF" = "refs/tags/v$version"
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '[.head_sha,.conclusion,.path] | join(" ")')
+          test "$state" = "$GITHUB_SHA success .github/workflows/package.yml"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ruto-package-preview
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify assets and create release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*
+  unix:
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ruto-package-preview
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify assets
+        run: cd dist && sha256sum -c SHA256SUMS
+      - uses: actions/checkout@v6
+        with:
+          repository: hahwul/homebrew-ruto
+          token: ${{ secrets.RUTO_PUBLISH_TOKEN }}
+          path: tap
+      - name: Update tap
+        run: |
+          mkdir -p tap/Formula
+          cp dist/ruto.rb tap/Formula/ruto.rb
+          cd tap
+          git config user.name hahwul
+          git config user.email hahwul@gmail.com
+          git add Formula/ruto.rb
+          git diff --cached --quiet || git commit -m "ruto $GITHUB_REF_NAME"
+          git push
+      - name: Update AUR
+        uses: KSXGitHub/github-actions-deploy-aur@abe8ac26b51011c88be58c8809fd2ac674068ea5 # v4.1.2
+        with:
+          pkgname: ruto
+          pkgbuild: dist/PKGBUILD
+          commit_username: hahwul
+          commit_email: hahwul@gmail.com
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+      - name: Upload both snaps
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAP_STORE_LOGIN }}
+        run: |
+          sudo snap install snapcraft --classic
+          for snap in dist/*.snap; do snapcraft upload --release=stable "$snap"; done
+  chocolatey:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ruto-package-preview
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify and submit Chocolatey package
+        shell: pwsh
+        env:
+          CHOCOLATEY_KEY: ${{ secrets.CHOCOLATEY_KEY }}
+        run: |
+          Set-Location dist
+          $pkg = Get-Item *.nupkg
+          $hash = (Get-FileHash $pkg -Algorithm SHA256).Hash.ToLowerInvariant()
+          if (-not ((Get-Content SHA256SUMS) -contains "$hash  $($pkg.Name)")) { throw "Package checksum mismatch" }
+          choco push $pkg.Name --source https://push.chocolatey.org/ --api-key "$env:CHOCOLATEY_KEY"
+          if ($LASTEXITCODE -ne 0) { throw "Chocolatey submission failed" }

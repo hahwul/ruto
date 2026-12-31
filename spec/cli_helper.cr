@@ -42,9 +42,13 @@ class Project
   end
 
   def run(*args, input : String = "", cwd : String = @dir, path : String = @path) : Result
+    run(Array(String).new.concat(args), input: input, cwd: cwd, path: path)
+  end
+
+  def run(args : Array(String), input : String = "", cwd : String = @dir, path : String = @path) : Result
     output = IO::Memory.new
     error = IO::Memory.new
-    status = Process.run(BINARY, Array(String).new.concat(args), chdir: cwd, clear_env: true,
+    status = Process.run(BINARY, args, chdir: cwd, clear_env: true,
       env: {"PATH" => path}, input: IO::Memory.new(input), output: output, error: error)
     Result.new(status.exit_code, output.to_s, error.to_s)
   end

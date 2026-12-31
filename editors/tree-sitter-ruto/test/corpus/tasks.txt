@@ -1,0 +1,27 @@
+===================
+Alternatives
+===================
+# Compile
+build [cc, os:linux, file:app.c]: prep test
+    ? test -x app
+    cc app.c -o app
+build [docker]:
+    docker run build
+---
+(source_file
+  (comment)
+  (task (task_name) (conditions (tool) (os) (file))
+    (dependencies (dependency) (dependency))
+    (check (shell)) (command (shell)))
+  (task (task_name) (conditions (tool)) (command (shell))))
+
+===================
+Groups and shell text
+===================
+all: fmt build
+fmt:
+    printf '%s\n' "a: #b"
+---
+(source_file
+  (task (task_name) (dependencies (dependency) (dependency)))
+  (task (task_name) (command (shell))))

@@ -2,6 +2,8 @@ require "./execution_plan"
 
 module Ruto
   class Resolver
+    HOST_OS = {% if flag?(:darwin) %} "macos" {% elsif flag?(:linux) %} "linux" {% elsif flag?(:win32) %} "windows" {% else %} "unknown" {% end %}
+
     # Resume the current candidate after visiting one of its prerequisites.
     private class Frame
       getter name : String
@@ -22,17 +24,52 @@ module Ruto
     @selected = {} of String => Task
     @unavailable = Set(String).new
     @tools = {} of String => String?
+    getter missing_tools = Set(String).new
+    @missing_file = false
+    @files = {} of String => Bool
     @hints = {} of String => String
 
-    def initialize(tasks : Array(Task), @path : String? = ENV["PATH"]?)
+    def initialize(tasks : Array(Task), @path : String? = ENV["PATH"]?,
+                   @simulate : Set(String)? = nil, @without : Set(String)? = nil, @os : String = HOST_OS,
+                   @file : String? = nil)
       @candidates = tasks.group_by(&.name)
     end
 
-    def resolve(name : String, using_tool : String? = nil, arguments = [] of String) : ExecutionPlan
-      resolve([name], using_tool, arguments)
+    def invocation(*, inspection = false) : String
+      command = Ruto.invocation(@file)
+      if inspection
+        if tools = @simulate
+          command += " " + Process.quote(["--tools", tools.join(',')])
+        elsif excluded = @without
+          command += " " + Process.quote(["--without", excluded.join(',')])
+        end
+      end
+      command
     end
 
-    def resolve(names : Array(String), using_tool : String? = nil, arguments = [] of String) : ExecutionPlan
+    def file_hint : String?
+      "Ruto checks files relative to '#{Dir.current}' before any task runs." if @missing_file
+    end
+
+    private def availability_hint(name : String) : String
+      hints = [] of String
+      if hint = file_hint
+        hints << hint
+      end
+      unless @missing_tools.empty?
+        hints << (simulated? ? "Check the simulated tools and project conditions." : "Check PATH and executable permissions.")
+      end
+      if (pinned = @forced[name]?) && pinned.size < @candidates[name].size
+        hints << "To preview automatic selection without --using, run\n  #{invocation(inspection: true)} --dry-run #{name}"
+      end
+      hints.empty? ? "Add an alternative for #{@os} in #{@file || "Rutofile"}." : hints.join('\n')
+    end
+
+    def resolve(name : String, using_tool : String? = nil, arguments = [] of String, *, explain = true) : ExecutionPlan
+      resolve([name], using_tool, arguments, explain: explain)
+    end
+
+    def resolve(names : Array(String), using_tool : String? = nil, arguments = [] of String, *, explain = true) : ExecutionPlan
       raise Error.new("expected at least one task") if names.empty?
       reset
       # Pin all explicit targets before visiting any dependency.
@@ -40,11 +77,11 @@ module Ruto
       roots.each do |name|
         options = candidates(name)
         if using_tool
-          matching = options.select { |task| task.condition == using_tool }
+          matching = options.select { |task| task.tools.includes?(using_tool) }
           if matching.empty?
-            tools = options.compact_map(&.condition).uniq
+            tools = options.flat_map(&.tools).uniq
             hint = Ruto.suggestion(using_tool, tools)
-            raise Error.new("no [#{using_tool}] candidate for '#{name}'.#{hint} Run 'ruto --show #{name}' to see all candidates")
+            raise Error.new("no [#{using_tool}] candidate for '#{name}'.#{hint} To see all candidates, run\n  #{invocation(inspection: true)} --show #{name}")
           end
           @forced[name] = matching
         end
@@ -54,25 +91,29 @@ module Ruto
       roots.each do |name|
         next if choose(name)
         reasons = rejections(name, reported).join("\n  ")
-        raise Error.new("no runnable candidate for '#{name}':\n  #{reasons}\nCheck PATH or add an alternative in Rutofile")
+        raise Error.new("no runnable candidate for '#{name}':\n  #{reasons}\n#{availability_hint(name)}")
       end
 
       ExecutionPlan.new(roots, @selected) do |task|
-        path = task.condition.try { |tool| @tools[tool] }
         args = task.name == names.last && !arguments.empty? ? arguments : nil
-        Selection.new(task, path, rejections(task.name, reported), args, @forced.has_key?(task.name))
+        forced = @forced.has_key?(task.name) ? using_tool : nil
+        # Normal execution never prints rejected routes. Avoid probing tools
+        # skipped by short-circuit conditions just to build an unused message.
+        rejected = explain ? rejections(task.name, reported) : [] of String
+        Selection.new(task, tool_paths(task), rejected, args, forced)
       end
     end
 
     # Evaluate candidates independently, including those after the first match.
     def each_candidate(name : String, & : Task, Array(String), Bool ->) : Nil
       reset
+      reported = Set(String).new
       candidates(name).each do |task|
         @selected.delete(name)
         @unavailable.delete(name)
         @forced[name] = [task]
         begin
-          blocked = choose(name) ? [] of String : rejections(name, Set(String).new)
+          blocked = choose(name) ? [] of String : rejections(name, reported, under_header: true)
         rescue ex : Error
           yield task, [ex.message.to_s], true
           next
@@ -80,7 +121,43 @@ module Ruto
         yield task, blocked, false
       end
     ensure
-      @forced.clear
+      @forced.delete(name)
+      @selected.delete(name)
+      @unavailable.delete(name)
+    end
+
+    record Route, task : Task, blockers : Array(String), selected : Bool
+
+    # The full tree includes disabled alternatives as well as chosen paths.
+    # Validate the graph first, then use the execution resolver for decisions.
+    def all_routes(root : String) : Hash(String, Array(Route))
+      reset
+      candidates(root)
+      order = Ruto.dependency_order(@candidates, [root]) do |task, path|
+        raise Error.new("#{task.location}: potential circular dependency: #{path}. Remove a dependency from this cycle")
+      end
+      choose(root)
+      needed = Set{root}
+      routes = {} of String => Array(Route)
+      # Parents precede their prerequisites in reverse postorder. Only follow
+      # winners here: a cached, runnable task may belong to a rejected route.
+      order.reverse_each do |name|
+        winner = @selected[name]? if needed.includes?(name)
+        needed.concat(winner.dependencies) if winner
+        routes[name] = @candidates[name].map do |task|
+          blockers = missing_conditions(task)
+          task.dependencies.each do |dependency|
+            require_defined(task, dependency)
+            blockers << "blocked dependency '#{dependency}'" unless choose(dependency)
+          end
+          Route.new(task, blockers, winner == task)
+        end
+      end
+      routes
+    end
+
+    def simulated? : Bool
+      !@simulate.nil? || !@without.nil?
     end
 
     # Share decisions across the inventory. Full plans for every root would
@@ -104,7 +181,13 @@ module Ruto
     end
 
     def executable(tool : String) : String?
-      @tools.fetch(tool) { @tools[tool] = Process.find_executable(tool, @path) }
+      @tools.fetch(tool) do
+        @tools[tool] = if simulated = @simulate
+                         "#{tool} (simulated)" if simulated.includes?(tool)
+                       elsif !@without.try(&.includes?(tool))
+                         Process.find_executable(tool, @path)
+                       end
+      end
     end
 
     private def reset : Nil
@@ -112,13 +195,16 @@ module Ruto
       @unavailable.clear
       @forced.clear
       @tools.clear
+      @missing_tools.clear
+      @missing_file = false
+      @files.clear
       @hints.clear
     end
 
     private def candidates(name : String) : Array(Task)
       @forced[name]? || @candidates[name]? || begin
         hint = Ruto.suggestion(name, @candidates.each_key)
-        raise Error.new("undefined task '#{name}'.#{hint} Run 'ruto' to list available tasks")
+        raise Error.new("undefined task '#{name}'.#{hint} To list available tasks, run\n  #{invocation}")
       end
     end
 
@@ -166,13 +252,17 @@ module Ruto
       raise ex
     end
 
-    private def visit_dependency(task : Task, name : String, stack : Array(Frame), active : Set(String)) : Nil
-      return if @selected.has_key?(name) || @unavailable.includes?(name)
+    private def require_defined(task : Task, name : String) : Nil
       unless @candidates.has_key?(name)
         hint = Ruto.dependency_hint(name, @candidates, @hints)
         raise Error.new("#{task.location}: undefined task '#{name}' required by '#{task.name}'. " \
                         "Define '#{name}:' or correct the dependency.#{hint}")
       end
+    end
+
+    private def visit_dependency(task : Task, name : String, stack : Array(Frame), active : Set(String)) : Nil
+      return if @selected.has_key?(name) || @unavailable.includes?(name)
+      require_defined(task, name)
       unless active.add?(name)
         path = stack.map(&.name).push(name).join(" -> ")
         raise Error.new("#{task.location}: circular dependency: #{path}. Remove a dependency from this cycle")
@@ -180,32 +270,74 @@ module Ruto
       stack << Frame.new(name)
     end
 
+    private def file_available?(path : String) : Bool
+      @files.fetch(path) { @files[path] = File.file?(path) }
+    end
+
+    private def tool_paths(task : Task) : String?
+      return if task.conditions.empty? || task.tools.empty?
+      return @tools[task.tools.first] if task.tools.size == 1
+      task.tools.join(", ") { |tool| @tools[tool].not_nil! }
+    end
+
     private def available?(task : Task) : Bool
-      return true unless tool = task.condition
-      !executable(tool).nil?
+      return true if task.conditions.empty?
+      (!task.os || task.os == @os) && task.tools.all? { |tool| executable(tool) } &&
+        task.files.all? { |path| file_available?(path) }
+    end
+
+    def missing_conditions(task : Task) : Array(String)
+      missing = [] of String
+      return missing if task.conditions.empty?
+      if task.os && task.os != @os
+        missing << "requires #{task.os} (current OS: #{@os})"
+      end
+      task.files.each do |path|
+        next if file_available?(path)
+        @missing_file = true if !task.os || task.os == @os
+        missing << "missing file '#{path}'"
+      end
+      task.tools.each do |tool|
+        next if executable(tool)
+        @missing_tools << tool if !task.os || task.os == @os
+        detail = if @simulate
+                   "missing from simulated tools"
+                 elsif @without.try(&.includes?(tool))
+                   "excluded by --without"
+                 else
+                   "missing or not executable on PATH"
+                 end
+        missing << "'#{tool}' #{detail}"
+      end
+      missing
     end
 
     # Explain a blocked subtree once, without copying every descendant's
     # diagnostic into each of its ancestors during resolution.
-    private def rejections(name : String, reported : Set(String)) : Array(String)
+    private def rejections(name : String, reported : Set(String), *, under_header = false) : Array(String)
       reasons = [] of String
       return reasons if candidates(name).first == @selected[name]?
 
       pending = [{name, 0}]
       while frame = pending.pop?
         key, index = frame
-        next if index.zero? && !reported.add?(key)
+        # Always explain the candidate being inspected, even when an earlier
+        # alternative already reported the same blocked prerequisite.
+        next if index.zero? && key != name && !reported.add?(key)
         task = candidates(key)[index]?
         next unless task && task != @selected[key]?
 
         # Report this candidate's blockers before moving on to its alternatives.
         pending << {key, index + 1}
+        # --show and --doctor already print the candidate and its location.
+        # A nested reason still needs the prerequisite's own source location.
+        prefix = under_header && key == name ? "" : "#{task.description}: "
         if available?(task)
           missing = task.dependencies.select { |dep| @unavailable.includes?(dep) }.uniq
-          reasons << "#{task.description}: requires #{missing.join(", ")}"
+          reasons << "#{prefix}requires #{missing.join(", ")}"
           missing.reverse_each { |dep| pending << {dep, 0} }
         else
-          reasons << "#{task.description}: '#{task.condition}' missing or not executable on PATH"
+          reasons << prefix + missing_conditions(task).join(", ")
         end
       end
       reasons

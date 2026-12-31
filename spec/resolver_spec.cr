@@ -1,6 +1,29 @@
 require "./spec_helper"
 
 describe Ruto::Resolver do
+  it "marks exactly the execution plan in a full tree with overlapping and rejected branches" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      all: first second
+      first [cc]: common setup
+      first [docker]: remote
+      first: common
+      second [cc]: setup
+      second: common
+      setup [pkg]: common
+      remote: common
+      common:
+        :
+      RUTO
+    8.times do |mask|
+      tools = Set(String).new
+      %w[cc pkg docker].each_with_index { |tool, index| tools << tool if mask.bit(index) == 1 }
+      resolver = Ruto::Resolver.new(tasks, simulate: tools)
+      plan = resolver.resolve("all")
+      picked = resolver.all_routes("all").values.flatten.select(&.selected).map(&.task)
+      picked.to_set.should eq(plan.steps.map(&.task).to_set)
+    end
+  end
+
   it "reports a long broken chain once when checking the entire project" do
     input = String.build do |io|
       10_000.times { |i| io.puts "t#{i}: t#{i + 1}" }

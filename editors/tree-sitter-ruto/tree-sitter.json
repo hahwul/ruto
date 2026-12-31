@@ -1,0 +1,18 @@
+{
+  "grammars": [{
+    "name": "ruto",
+    "camelcase": "Ruto",
+    "scope": "source.ruto",
+    "path": ".",
+    "file-types": ["Rutofile", "ruto"],
+    "highlights": "queries/highlights.scm",
+    "injections": "queries/injections.scm"
+  }],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Rutofile syntax for Ruto",
+    "authors": [{"name":"hahwul"}],
+    "links": {"repository":"https://github.com/hahwul/ruto"}
+  }
+}

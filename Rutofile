@@ -20,19 +20,46 @@ build [crystal]:
     mkdir -p bin
     crystal build src/ruto.cr -o bin/ruto "$@"
 
-# Run all specs or pass Crystal Spec arguments after --.
+# Run specs. Use -- ./file.cr for a path in your directory.
 test [crystal]:
-    crystal spec "$@"
+    case "$1" in ./*|../*) cd "${RUTO_INVOCATION_DIR:-.}" || exit 1 ;; esac; crystal spec "$@"
 
-# Check formatting, build, run specs, and lint both Rutofiles.
+# Check formatting, build, run specs, and lint all Rutofiles.
 check: fmt-check build test
     bin/ruto --lint
-    bin/ruto -f examples/hello/Rutofile --lint
+    bin/ruto --fmt --check
+    for file in examples/*/Rutofile; do bin/ruto -f "$file" --lint && bin/ruto -f "$file" --fmt --check || exit 2; done
 
 # Test and build an optimized binary.
 release [crystal]: deps fmt-check test
     shards build --release
 
-# Build a release and measure CLI performance.
+# Benchmark a release. Pass -- --rss to include peak memory.
 bench [crystal]: release
-    crystal run bench/cli.cr
+    crystal run bench/cli.cr -- "$@"
+
+# Build the documentation site locally.
+docs [hwaro]:
+    cd docs && hwaro build "$@"
+
+# Build a local archive without uploading anything.
+package [os:macos, crystal, brew]:
+    scripts/package.sh
+
+package [os:linux, docker]:
+    scripts/package.sh
+    packaging/linux/package.sh
+
+# Check the editor grammar against its corpus and all bundled projects.
+grammar [tree-sitter]:
+    cd editors/tree-sitter-ruto && tree-sitter generate && tree-sitter test && tree-sitter parse -q ../../Rutofile ../../examples/*/Rutofile
+
+# Test the VS Code picker and package a local VSIX.
+vsix [node, vsce]: build
+    node --test editors/vscode/extension.test.js
+    cd editors/vscode && vsce package --no-dependencies --out ../../bin/ruto.vsix
+
+# Validate build recipes and the disabled publishing template.
+package-check [actionlint, shellcheck]:
+    actionlint .github/workflows/package.yml packaging/publish.yml.disabled
+    shellcheck scripts/*.sh packaging/linux/*.sh

@@ -1,28 +1,110 @@
+require "random/secure"
 require "./parser"
 
 module Ruto
   module ProjectFile
+    private STARTER = "hello:\n    echo 'Hello, Ruto!'\n"
+
+    def self.empty_hint(label : String) : String
+      "No tasks defined in #{label}. Add a task like this\n\n#{STARTER}"
+    end
+
+    def self.init(path : String) : Nil
+      # Creating the link is atomic and also rejects dangling symlinks.
+      stage(path, STARTER) { |temp| File.link(temp, path) }
+    rescue File::AlreadyExistsError
+      raise Error.new("#{path} already exists. Choose a new path with -f FILE")
+    rescue ex : IO::Error
+      raise Error.new("cannot create #{path}: #{ex.message}")
+    end
+
+    def self.format(file : String, label : String, check : Bool) : Bool
+      path = File.realpath(file)
+      source = File.read(path)
+      # Validate first. Rebuild headers from parsed data and leave all bytes
+      # after the command prefix alone, including trailing shell whitespace.
+      tasks = Parser.parse(source, label, include_commands: false).each
+      formatted = String.build do |io|
+        io << '\uFEFF' if source.starts_with?('\uFEFF')
+        source.lchop('\uFEFF').each_line do |line|
+          text = line.lstrip(" \t")
+          if text.empty?
+            io.puts
+          elsif line.starts_with?('#')
+            io.puts line
+          elsif text == line
+            task = tasks.next.as(Task)
+            io << task.label << ':'
+            task.dependencies.each { |dep| io << ' ' << dep }
+            if idx = line.index('#')
+              io << "  " << line[idx..]
+            end
+            io.puts
+          else
+            io << "    "
+            if text.starts_with?('?')
+              io << "? "
+              text = text.lchop('?').lstrip(" \t")
+            end
+            io.puts text
+          end
+        end
+      end
+      return false if source == formatted
+      if check
+        command = label == "Rutofile" ? "ruto --fmt" : Process.quote(["ruto", "-f", label, "--fmt"])
+        raise Error.new("#{label} needs formatting. To format it, run\n  #{command}")
+      end
+      stage(path, formatted, File.info(path).permissions.value) do |temp|
+        raise Error.new("#{label} changed while formatting. Try again") unless File.read(path) == source
+        File.rename(temp, path)
+      end
+      true
+    end
+
+    private def self.stage(path, contents, permissions = nil, &)
+      # Create a regular file inside a private directory so the OS applies
+      # the caller's umask on init. Only formatting restores an existing mode.
+      dir = File.join(File.dirname(path), ".ruto-#{Random::Secure.hex(12)}")
+      temp = File.join(dir, "Rutofile")
+      Dir.mkdir(dir, 0o700)
+      begin
+        # Some masks also remove directory traversal for the owner.
+        File.chmod(dir, 0o700)
+        File.write(temp, contents)
+        File.chmod(temp, permissions) if permissions
+        yield temp
+      ensure
+        File.delete?(temp)
+        Dir.delete(dir)
+      end
+    end
+
     # Use the directory containing the actual declaration file for both PATH
     # lookups and commands. Restore the caller's directory on every exit.
     def self.open(file : String?, &)
-      path = file || discover
+      invocation_dir = Dir.current
+      path = file || discover(invocation_dir)
       unless File.info(path).file?
         raise Error.new("#{path} must be a regular file. Run 'ruto' in the project directory")
       end
 
       Dir.cd(File.dirname(path)) do
-        yield File.basename(path), path
+        yield File.basename(path), path, invocation_dir
       end
     rescue File::NotFoundError
+      if file && !File.info?(file, follow_symlinks: false) && Dir.exists?(File.dirname(file))
+        raise Error.new("#{file} not found. Check the path or create a starter with\n  #{Ruto.invocation(file)} --init")
+      end
       raise Error.new("#{path || file || "Rutofile"} not found. Check the file name or pass -f FILE")
     rescue ex : File::Error
       raise Error.new("cannot open #{path || file || "Rutofile"}: #{ex.message}")
     rescue ex : IO::Error
-      raise Error.new("cannot read #{path || file || "Rutofile"}: #{ex.message}")
+      raise Error.new("I/O error while processing #{path || file || "Rutofile"}: #{ex.message}")
     end
 
-    private def self.discover : String
-      dir = start = Dir.current
+    private def self.discover(start : String) : String
+      dir = start
       loop do
         path = File.join(dir, "Rutofile")
         # Stop at the closest entry, even if it is a broken link or directory.
@@ -35,7 +117,7 @@ module Ruto
           dir = parent
         end
       end
-      raise Error.new("Rutofile not found. Create one in this directory or an ancestor, or pass -f FILE")
+      raise Error.new("Rutofile not found. Run 'ruto --init' to create one here or use -f FILE")
     end
   end
 end

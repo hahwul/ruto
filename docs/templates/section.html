@@ -1,0 +1,15 @@
+{% include "header.html" %}
+  <main id="main" class="manual reader">
+    <article class="h-entry">
+      {% if page.title is present %}<h1 class="p-name">{{ page.title | e }}</h1>{% endif %}
+      <div class="e-content">{{ content }}</div>
+      <a class="u-url" href="{{ base_url }}{{ page.url }}" hidden>{% if page.title is present %}{{ page.title | e }}{% else %}{{ site.title | e }}{% endif %}</a>
+    </article>
+    <ul class="section-list h-feed">
+      {% for p in section.pages %}
+      <li class="h-entry"><a class="u-url p-name" href="{{ base_url }}{{ p.url }}">{{ p.title | default(site.title, true) | e }}</a></li>
+      {% endfor %}
+    </ul>
+    {{ pagination }}
+  </main>
+{% include "footer.html" %}

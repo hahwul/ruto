@@ -1,0 +1,35 @@
+{% import "partials/ui.html" as ui %}
+<section class="demo" aria-labelledby="demo-title">
+  <div class="tools">
+    <h2 id="demo-title">{% if page.extra.design == "signal" %}<span aria-hidden="true">$ </span>ruto build{% else %}Try a build{% endif %}</h2>
+    <p>Change the available tools to see which route <code>ruto build</code> takes.</p>
+    <fieldset>
+      <legend class="sr-only">Available tools</legend>
+      <label><input type="checkbox" name="crystal" checked>{{ ui.icon("diamond") }} Crystal</label>
+      <label><input type="checkbox" name="shards" checked>{{ ui.icon("package") }} Shards</label>
+      <label><input type="checkbox" name="docker" checked>{{ ui.icon("brand-docker") }} Docker</label>
+    </fieldset>
+    <div class="route" role="status">
+      {{ ui.icon("arrows-split-2") }}
+      <div><strong>Local build</strong><p>Crystal and Shards are available. Ruto picks the first complete route.</p></div>
+    </div>
+    <a class="inline-link" href="{{ base_url }}/examples/#crystal-or-docker">Explore the example {{ ui.icon("arrow-right") }}</a>
+  </div>
+  <div class="code-panel" data-tabs>
+    <div class="tab-bar">
+      <button type="button" aria-pressed="true" aria-controls="rutofile">{{ ui.icon("file-code") }} Rutofile</button>
+      <button type="button" aria-pressed="false" aria-controls="plan">{{ ui.icon("terminal-2") }} Dry run</button>
+      {{ ui.copy() }}
+    </div>
+    <pre id="rutofile" data-result="local"><code><span data-branch="local"><b>deps</b> [shards]:
+    ? shards check
+    shards install</span>
+
+<span data-branch="local"><b>build</b> [crystal]: deps
+    crystal build src/app.cr -o app</span>
+
+<span data-branch="docker"><b>build</b> [docker]:
+    docker compose run --rm build</span></code></pre>
+    <pre id="plan" hidden><code></code></pre>
+  </div>
+</section>

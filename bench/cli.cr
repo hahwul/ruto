@@ -1,11 +1,32 @@
 # Run from the repository root after building a release binary.
-# An optional first argument selects a different binary for comparisons.
+# Pass an alternate binary for comparisons or --rss for peak memory.
 require "file_utils"
 
+REPORT_RSS  = !!ARGV.delete("--rss")
 BINARY      = File.expand_path(ARGV.first? || "bin/ruto")
 ENVIRONMENT = {"PATH" => "one:two:three:four:five:six:/bin"}
 PREVIEW     = %w[--dry-run start]
 SAMPLES     = 9
+
+# Keep the measurement process out of the wall-time samples. The failed
+# route benchmark also writes diagnostics, so match only the time report.
+def peak_rss(dir, args, expected)
+  options, pattern, units = {% if flag?(:darwin) %}
+                              {["-l"], /^ *(\d+) +maximum resident set size$/m, 1024.0 * 1024}
+                            {% else %}
+                              {["-f", "rss=%M"], /^rss=(\d+)$/m, 1024.0}
+                            {% end %}
+  report = IO::Memory.new
+  status = Process.run("/usr/bin/time", options + [BINARY] + args, chdir: dir,
+    env: ENVIRONMENT, clear_env: true, error: report)
+  match = pattern.match(report.to_s)
+  unless status.exit_code? == expected && match
+    abort "Could not measure RSS. Check /usr/bin/time (GNU time on Linux)."
+  end
+  match[1].to_i64 / units
+end
+
+abort "--rss requires /usr/bin/time" if REPORT_RSS && !File::Info.executable?("/usr/bin/time")
 
 def measure(label, args = PREVIEW, expected = 0, & : IO ->)
   dir = File.tempname("ruto-bench", nil)
@@ -22,7 +43,9 @@ def measure(label, args = PREVIEW, expected = 0, & : IO ->)
       end
       times << elapsed.total_milliseconds unless index.zero?
     end
-    puts "#{label.ljust(32)} %8.2f ms" % times.sort![SAMPLES // 2]
+    result = "#{label.ljust(32)} %8.2f ms" % times.sort![SAMPLES // 2]
+    result += "  %7.2f MiB peak RSS" % peak_rss(dir, args, expected) if REPORT_RSS
+    puts result
   ensure
     FileUtils.rm_rf(dir)
   end
@@ -35,6 +58,25 @@ measure("List 15,000 tasks", [] of String) do |io|
   15_000.times { |i| io.puts "t#{i}:\n    echo abc\n    echo 123" }
 end
 
+measure("List a 100,000-line body", ["--list"]) do |io|
+  io.puts "start:\n    ? echo hi"
+  100_000.times { io.puts "    echo ABC \"a b\" # test" }
+end
+
+measure("Complete 30,000 tasks", ["--complete-docs"]) do |io|
+  30_000.times { |i| io.puts "# Test #{i}\nt#{i}:\n    echo hello\n    echo bye" }
+end
+
+measure("Lint 5,000 similar routes", ["--lint"]) do |io|
+  5000.times { |i| io.puts "start [sh, tool#{i}]:\n    :" }
+end
+
+measure("Show 250 routes sharing a block", %w[--show start]) do |io|
+  250.times { io.puts "start [sh]: t0" }
+  499.times { |i| io.puts "t#{i}: t#{i + 1}" }
+  io.puts "t499 [missing]:\n    :"
+end
+
 measure("5,000 tasks using one tool") do |io|
   io.puts "start: " + 5000.times.map { |i| "t#{i}" }.join(' ')
   5000.times { |i| io.puts "t#{i} [sh]:\n    :" }
@@ -43,6 +85,11 @@ end
 measure("5,000 rejected alternatives") do |io|
   5000.times { io.puts "start [missing]:\n    :" }
   io.puts "start [sh]:\n    :"
+end
+
+measure("5,000 other-OS routes", ["start"]) do |io|
+  5000.times { |i| io.puts "start [os:windows, tool#{i}]:\n    :" }
+  io.puts "start:\n    :"
 end
 
 {"Preview" => PREVIEW, "Lint" => ["--lint"], "Doctor" => ["--doctor"]}.each do |label, args|

@@ -1,6 +1,17 @@
 require "./cli_helper"
 
 describe "project discovery and validation" do
+  it "refuses conflicting selectors instead of silently executing the last choice" do
+    Project.open("run [a]:\n  a\nrun [b]:\n  b") do |project|
+      %w[a b].each { |name| project.tool(name) }
+      File.write(File.join(project.dir, "Other"), "run:\n  b")
+      project.run("--using", "a", "--using=b", "run").code.should eq(2)
+      project.run("-f", "Rutofile", "--file=Other", "run").code.should eq(2)
+      project.run("--using", "a,b", "run").error.should contain("one executable")
+      project.calls.should be_empty
+    end
+  end
+
   it "resolves relative PATH entries and commands from the closest project directory" do
     Project.open("build [tool]:\n  tool root") do |project|
       project.tool("tool")
@@ -14,6 +25,51 @@ describe "project discovery and validation" do
       project.run(cwd: inner).output.should eq("local\n")
       project.run("local", cwd: inner).code.should eq(0)
       File.read(File.join(sub, "output")).should eq("nested\n")
+    end
+  end
+
+  it "keeps the invocation directory for checks and bodies run from the project root" do
+    Project.open(<<-'RUTO') do |project|
+      copy: setup
+        ? test -f "$RUTO_INVOCATION_DIR/$1.done"
+        read -r line < "$RUTO_INVOCATION_DIR/$1" && printf '%s\n' "$line" > collected
+        log "$RUTO_INVOCATION_DIR" "$1"
+      setup:
+        log "$RUTO_INVOCATION_DIR"
+      RUTO
+      project.tool("log")
+      sub = File.join(project.dir, "notes & files")
+      Dir.mkdir(sub)
+      file = "new note.txt"
+      File.write(File.join(sub, file), "copied\n")
+      dir = File.realpath(sub)
+      root = File.realpath(project.dir)
+      preview = project.run("--dry-run", "copy", "--", file, cwd: sub)
+      preview.output.should contain("Working directory: #{root}")
+      project.calls.should be_empty
+      result = project.run("--verbose", "copy", "--", file, cwd: sub)
+      result.code.should eq(0)
+      result.error.should contain("Working directory: #{root}")
+      File.read(File.join(project.dir, "collected")).should eq("copied\n")
+      project.calls.should eq(["log #{dir}", "log #{dir} #{file}"])
+      File.touch(File.join(sub, "#{file}.done"))
+      result = project.run("-f", "../Rutofile", "copy", "--", file, cwd: sub)
+      result.code.should eq(0)
+      result.error.should contain("skipping copy")
+      project.calls.size.should eq(3)
+      project.run("--dry-run", "copy").output.should_not contain("Working directory:")
+      json = project.run("--json", "--dry-run", "copy", "--", file, cwd: sub)
+      JSON.parse(json.output)["steps"].as_a.last["arguments"][0].as_s.should eq(file)
+    end
+  end
+
+  it "uses the caller's directory with a custom file and leaves literal arguments alone" do
+    Project.open do |project|
+      File.write(File.join(project.path, "Custom"), "where:\n  echo \"$RUTO_INVOCATION_DIR\"\n  echo \"$1\"")
+      result = project.run("-f", "tools/Custom", "--quiet", "where", "--", "../a b")
+      result.code.should eq(0)
+      result.error.should be_empty
+      result.output.lines.should eq([File.realpath(project.dir), "../a b"])
     end
   end
 
@@ -36,12 +92,27 @@ describe "project discovery and validation" do
     end
   end
 
+  it "keeps the selected file in follow-up commands, including shell quoting" do
+    Project.open do |project|
+      name = "Project's tasks"
+      File.write(File.join(project.dir, name), "build [cc]:\n  cc")
+      command = Process.quote(["ruto", "-f", name])
+      project.run("-f", name, "typo").error.should contain(command)
+      project.run("-f", name, "--using", "other", "build").error.should contain("#{command} --show build")
+      project.run("-f", name, "--doctor").output.should contain("#{command} --show TASK")
+      project.tool("cc")
+      project.run("-f", name, "--doctor", "build").output.should contain("#{command} --using cc build")
+      project.calls.should be_empty
+    end
+  end
+
   it "stops discovery at a broken link instead of silently using the parent project" do
     Project.open("run:\n  echo wrong") do |project|
       File.symlink("missing", File.join(project.path, "Rutofile"))
       result = project.run("run", cwd: project.path)
       result.code.should eq(2)
       result.error.should contain("Rutofile not found")
+      result.error.should_not contain("--init")
       result.output.should be_empty
     end
   end
@@ -66,6 +137,13 @@ describe "project discovery and validation" do
       result.output.lines.should eq(["fmt    Format the code.", "build  Build the project.", "test"])
       project.run("--list").output.should eq(result.output)
       project.run("-l").output.should eq(result.output)
+    end
+  end
+
+  it "keeps descriptions readable when one task has a very long name" do
+    long = "x" * 512
+    Project.open("# One\na:\n  :\n# Two\nbuild:\n  :\n# Long\n#{long}:\n  :") do |project|
+      project.run.output.lines.should eq(["a      One", "build  Two", "#{long}  Long"])
     end
   end
 
@@ -160,6 +238,38 @@ describe "candidate inspection and selection" do
     end
   end
 
+  it "explains a shared blocker once while identifying every affected candidate" do
+    Project.open(<<-RUTO) do |project|
+      run [cc]: deps
+      run [ld]: deps extra
+      run [missing]:
+        log blocked
+      run:
+        log fallback
+      deps: setup
+      setup [make]:
+        log setup
+      extra [zip]:
+        log extra
+      RUTO
+      %w[cc ld log].each { |tool| project.tool(tool) }
+      %w[--show --doctor].each do |mode|
+        result = project.run(mode, "run")
+        result.code.should eq(0)
+        result.output.lines.count(&.includes?("Status: unavailable")).should eq(3)
+        result.output.lines.count(&.includes?("'make' missing")).should eq(1)
+        result.output.should contain("Reason: requires deps")
+        result.output.should contain("Reason: setup [make] (Rutofile:8)")
+        result.output.should_not contain("Reason: run [")
+        result.output.should contain("requires deps, extra")
+        result.output.should contain("'zip' missing")
+        result.output.should contain("'missing' missing")
+        result.output.should contain("4. run (Rutofile:5)\n   Status: available (selected)")
+      end
+      project.calls.should be_empty
+    end
+  end
+
   it "reports executable paths, missing tools and readiness through prerequisites" do
     Project.open(Project::EXAMPLE) do |project|
       project.tool("crystal")
@@ -201,6 +311,20 @@ describe "candidate inspection and selection" do
       project.calls.should be_empty
       project.run("--using", "docker", "build").code.should eq(0)
       project.calls.should eq(["docker compose run --rm build"])
+    end
+  end
+
+  it "offers a safe unpinned preview in the same project and simulation" do
+    Project.open do |project|
+      name = "Team tasks"
+      File.write(File.join(project.dir, name), Project::EXAMPLE)
+      project.tool("docker")
+      result = project.run("-f", name, "--dry-run", "--without", "crystal", "--using", "crystal", "build")
+      result.code.should eq(2)
+      args = ["-f", name, "--without", "crystal", "--dry-run", "build"]
+      result.error.should contain(Process.quote(["ruto"] + args))
+      project.run(args).output.should contain("build [docker]")
+      project.calls.should be_empty
     end
   end
 

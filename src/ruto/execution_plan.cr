@@ -3,7 +3,21 @@ require "./style"
 
 module Ruto
   record Selection, task : Task, executable : String?, rejected : Array(String),
-    arguments : Array(String)? = nil, forced : Bool = false
+    arguments : Array(String)? = nil, forced : String? = nil do
+    def reason : String
+      details = [] of String
+      details << "forced by --using #{forced}" if forced
+      if task.conditions.empty?
+        details << "no PATH condition"
+      else
+        details << "OS matches #{task.os}" if task.os
+        task.files.each { |file| details << "found file #{file}" }
+        details << "found #{executable}" if executable
+      end
+      details << "dependencies available: #{task.dependencies.join(", ")}" unless task.dependencies.empty?
+      details.join(", ")
+    end
+  end
 
   class ExecutionPlan
     getter steps = [] of Selection
@@ -33,12 +47,7 @@ module Ruto
       steps.each_with_index(1) do |step, number|
         task = step.task
         step.rejected.each { |reason| io.puts "   #{style.warning("rejected")} #{reason}" }
-        reason = step.executable.try { |path| "found #{path}" } || "no PATH condition"
-        reason = "forced by --using #{task.condition}, #{reason}" if step.forced
-        unless task.dependencies.empty?
-          reason += ", dependencies available: #{task.dependencies.join(", ")}"
-        end
-        io.puts "#{number}. #{style.task(task)} - #{reason}"
+        io.puts "#{number}. #{style.task(task)} - #{step.reason}"
         if arguments = step.arguments
           io.puts "   arguments: #{Process.quote(arguments)}"
         end

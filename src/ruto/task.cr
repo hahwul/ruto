@@ -4,9 +4,13 @@ module Ruto
   class Error < Exception
   end
 
-  def self.suggestion(name : String, choices : Enumerable(String)) : String
+  def self.invocation(file : String?) : String
+    file ? Process.quote(["ruto", "-f", file]) : "ruto"
+  end
+
+  def self.suggestion(name : String, choices : Enumerable(String), *, tolerance = nil) : String
     return "" unless (2..128).includes?(name.bytesize)
-    tolerance = name.bytesize < 5 ? 1 : 2
+    tolerance ||= name.bytesize < 5 ? 1 : 2
     match = Levenshtein.find(name, tolerance) do |finder|
       choices.each do |choice|
         finder.test(choice) if (choice.bytesize - name.bytesize).abs <= tolerance
@@ -24,23 +28,69 @@ module Ruto
     end
   end
 
+  # Lint and full-tree inspection follow every declaration, independent of
+  # this host. Return defined names in dependency-first order. Callers report
+  # undefined edges at their referring headers when checking each task.
+  def self.dependency_order(groups : Hash(String, Array(Task)), roots, & : Task, String ->) : Array(String)
+    order = [] of String
+    done = Set(String).new
+    active = Set(String).new
+    roots.each do |root|
+      next if done.includes?(root)
+      active << root
+      stack = [{root, 0, 0}]
+      while frame = stack.pop?
+        name, candidate, index = frame
+        if task = groups[name][candidate]?
+          if dep = task.dependencies[index]?
+            stack << {name, candidate, index + 1}
+            next if done.includes?(dep) || !groups.has_key?(dep)
+            if active.add?(dep)
+              stack << {dep, 0, 0}
+            else
+              path = stack.map(&.first).push(dep).join(" -> ")
+              yield task, path
+            end
+          else
+            stack << {name, candidate + 1, 0}
+          end
+        else
+          active.delete(name)
+          done << name
+          order << name
+        end
+      end
+    end
+    order
+  end
+
   record Command, text : String, location : String
 
   # Each declaration is a separate candidate, including repeated names.
   class Task
     getter name : String
-    getter condition : String?
+    getter conditions : Array(String)
+    getter tools : Array(String) { @conditions.reject(&.includes?(':')) }
+    getter os : String?
+    getter files : Array(String) do
+      @conditions.compact_map { |value| value.lchop("file:") if value.starts_with?("file:") }
+    end
     getter dependencies : Array(String)
     getter location : String
     getter doc : String?
     property check : Command?
-    getter commands = [] of Command
+    getter commands : Array(Command) { [] of Command }
 
-    def initialize(@name, @condition, @dependencies, @location, @doc = nil)
+    def initialize(@name, @conditions, @dependencies, @location, @doc = nil)
+      @os = @conditions.find(&.starts_with?("os:")).try &.lchop("os:")
+    end
+
+    def condition : String?
+      @conditions.size > 1 ? @conditions.join(", ") : @conditions.first?
     end
 
     def label : String
-      condition ? "#{name} [#{condition}]" : name
+      @conditions.empty? ? name : "#{name} [#{condition}]"
     end
 
     def description : String

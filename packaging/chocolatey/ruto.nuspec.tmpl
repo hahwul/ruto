@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>ruto</id>
+    <version>__VERSION__</version>
+    <title>Ruto</title>
+    <authors>hahwul</authors>
+    <projectUrl>https://github.com/hahwul/ruto</projectUrl>
+    <projectSourceUrl>https://github.com/hahwul/ruto</projectSourceUrl>
+    <packageSourceUrl>https://github.com/hahwul/ruto/tree/main/packaging/chocolatey</packageSourceUrl>
+    <licenseUrl>https://github.com/hahwul/ruto/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <docsUrl>https://github.com/hahwul/ruto#readme</docsUrl>
+    <bugTrackerUrl>https://github.com/hahwul/ruto/issues</bugTrackerUrl>
+    <tags>task runner cli crystal development</tags>
+    <summary>One task, many ways.</summary>
+    <description>Ruto selects an available task implementation and resolves prerequisites before execution. On Windows it uses the POSIX shell from Git for Windows.</description>
+    <releaseNotes>https://github.com/hahwul/ruto/releases/tag/v__VERSION__</releaseNotes>
+    <dependencies><dependency id="git.install" /></dependencies>
+  </metadata>
+  <files>
+    <file src="tools\chocolateyinstall.ps1" target="tools" />
+  </files>
+</package>

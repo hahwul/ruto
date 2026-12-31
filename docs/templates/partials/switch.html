@@ -1,0 +1,34 @@
+{% import "partials/ui.html" as ui %}
+<section class="keyboard">
+  <div class="hero-copy">
+    <h1>One task,<br><span>many ways.</span></h1>
+    <p>A task runner that adapts to the tools on your machine. Define each route in one Rutofile.</p>
+    <div class="actions">
+      {{ ui.start() }}
+      <a class="secondary" href="{{ base_url }}/examples/">{{ ui.icon("code") }} Examples</a>
+    </div>
+  </div>
+  <img class="switch-art" src="{{ base_url }}/art/switch.webp" width="1402" height="1122" fetchpriority="high" alt="Exploded view of a mechanical key with a branching arrow on its blue cap.">
+</section>
+<section class="recipe">
+  <h2>Run your first task</h2>
+  <p>Choose a language. Save the example as <code>Rutofile</code>, then run <code>ruto hello</code>.</p>
+  <div class="code-panel" data-tabs>
+    <div class="tab-bar">
+      <button type="button" aria-pressed="true" aria-controls="shell">Shell</button>
+      <button type="button" aria-pressed="false" aria-controls="crystal">Crystal</button>
+      <button type="button" aria-pressed="false" aria-controls="python">Python</button>
+      <button type="button" aria-pressed="false" aria-controls="node">Node.js</button>
+      {{ ui.copy() }}
+    </div>
+    <pre id="shell"><code><b>hello</b>:
+    echo 'Hello, Ruto!'</code></pre>
+    <pre id="crystal" hidden><code><b>hello</b> [crystal]:
+    crystal eval 'puts "Hello, Ruto!"'</code></pre>
+    <pre id="python" hidden><code><b>hello</b> [python3]:
+    python3 -c 'print("Hello, Ruto!")'</code></pre>
+    <pre id="node" hidden><code><b>hello</b> [node]:
+    node -e 'console.log("Hello, Ruto!")'</code></pre>
+  </div>
+  <a class="inline-link" href="{{ base_url }}/rutofile/">Add another route {{ ui.icon("arrow-right") }}</a>
+</section>
