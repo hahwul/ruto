@@ -1,4 +1,4 @@
-.Dd December 31, 2026
+.Dd January 1, 2027
 .Dt RUTO 1
 .Os
 .Sh NAME
@@ -19,6 +19,10 @@
 .Fl Fl dry-run
 .Op Fl Fl json
 .Ar task ...
+.Nm
+.Op Fl Fl tools Ar tools | Fl Fl without Ar tools
+.Op Fl Fl using Ar tool
+.Fl Fl why Ar task
 .Nm
 .Fl Fl tree
 .Op Fl Fl all
@@ -76,6 +80,10 @@ and ordered steps.
 Steps include commands, arguments, pending checks and reasons for selection
 or rejection.
 A planning error leaves standard output empty in JSON mode.
+.It Fl Fl why Ar task
+Explain the first runnable route and show why earlier candidates were rejected.
+Include prerequisite decisions without running checks or commands.
+An unavailable plan exits 2.
 .It Fl Fl tools Ar names
 Simulate exactly these comma-separated tools during inspection.
 .It Fl Fl without Ar names

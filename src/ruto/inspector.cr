@@ -65,6 +65,35 @@ module Ruto
       @style = Style.new(@output)
     end
 
+    def why(name : String, using_tool : String?) : Nil
+      plan = @resolver.resolve(name, using_tool, explain: false)
+      # The single root follows its dependencies in execution order.
+      root = plan.steps.last
+      @output.puts "#{@style.accent(name)} → #{@style.success(root.task.condition || "unconditional")}"
+      reported = Set(String).new
+      explain(root, reported)
+      return if plan.steps.size == 1
+
+      @output.puts "\n#{@style.accent("Prerequisites")}"
+      plan.steps.each do |step|
+        explain(step, reported) unless step.task == root.task
+      end
+    end
+
+    private def explain(step : Selection, reported : Set(String)) : Nil
+      @resolver.each_rejection(step.task.name, reported) do |task, causes, depth|
+        indent = "  " * Math.min(depth + 1, 12)
+        mark = depth.zero? ? "✗" : "↳"
+        @output.puts "#{indent}#{@style.warning(mark)} #{@style.task(task)} - #{causes.join(", ")}"
+      end
+      @output.puts "  #{@style.success("✓")} #{@style.task(step.task)} - #{step.reason}"
+      later = @resolver.untried_count(step.task)
+      if later > 0
+        noun = later == 1 ? "candidate" : "candidates"
+        @output.puts "    Skipped #{later} later #{noun} after the first complete match."
+      end
+    end
+
     def show(name : String, advice = false) : Int32
       invalid = false
       selected = false

@@ -129,6 +129,13 @@ module Ruto
 
     record Route, task : Task, blockers : Array(String), selected : Bool
 
+    # Count only candidates matching the active --using filter, without
+    # evaluating any of the declarations after the winner.
+    def untried_count(winner : Task) : Int32
+      options = candidates(winner.name)
+      options.size - options.index!(winner) - 1
+    end
+
     # The full tree includes disabled alternatives as well as chosen paths.
     # Validate the graph first, then use the execution resolver for decisions.
     def all_routes(root : String) : Hash(String, Array(Route))
@@ -344,15 +351,25 @@ module Ruto
       missing
     end
 
-    # Explain a blocked subtree once, without copying every descendant's
-    # diagnostic into each of its ancestors during resolution.
     private def rejections(name : String, reported : Set(String), *, under_header = false) : Array(String)
       reasons = [] of String
-      return reasons if candidates(name).first == @selected[name]?
+      each_rejection(name, reported) do |task, causes, depth|
+        if under_header
+          causes.each { |cause| reasons << (depth.zero? ? cause : "#{task.description}: #{cause}") }
+        else
+          reasons << "#{task.description}: #{causes.join(", ")}"
+        end
+      end
+      reasons
+    end
 
-      pending = [{name, 0}]
+    # Explain the last resolution without visiting alternatives after the
+    # winner. Keep shared failures compact and preserve the dependency depth.
+    def each_rejection(name : String, reported : Set(String), & : Task, Array(String), Int32 ->) : Nil
+      return if candidates(name).first == @selected[name]?
+      pending = [{name, 0, 0}]
       while frame = pending.pop?
-        key, index = frame
+        key, index, depth = frame
         # Always explain the candidate being inspected, even when an earlier
         # alternative already reported the same blocked prerequisite.
         next if index.zero? && key != name && !reported.add?(key)
@@ -360,19 +377,15 @@ module Ruto
         next unless task && task != @selected[key]?
 
         # Report this candidate's blockers before moving on to its alternatives.
-        pending << {key, index + 1}
-        # --show and --doctor already print the candidate and its location.
-        # A nested reason still needs the prerequisite's own source location.
-        prefix = under_header && key == name ? "" : "#{task.description}: "
+        pending << {key, index + 1, depth}
         if available?(task)
           missing = task.dependencies.select { |dep| @unavailable.includes?(dep) }.uniq
-          reasons << "#{prefix}requires #{missing.join(", ")}"
-          missing.reverse_each { |dep| pending << {dep, 0} }
+          yield task, ["requires #{missing.join(", ")}"], depth
+          missing.reverse_each { |dep| pending << {dep, 0, depth + 1} }
         else
-          reasons << prefix + missing_conditions(task).join(", ")
+          yield task, missing_conditions(task), depth
         end
       end
-      reasons
     end
   end
 end

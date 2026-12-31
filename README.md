@@ -102,11 +102,13 @@ Try these commands from the repository root. They read the example without execu
 
 ```sh
 bin/ruto -f examples/hello/Rutofile --doctor
+bin/ruto -f examples/hello/Rutofile --why build --tools crystal,docker
 bin/ruto -f examples/hello/Rutofile --show build
 bin/ruto -f examples/hello/Rutofile --dry-run --using docker build
 ```
 
 - `--doctor` lists the declared tools and each task's availability. For blocked tasks it shows one cause for each of the first two routes, such as `missing tool 'shards'` or `blocked by 'deps'`. Use `--doctor build` for the full explanation and available routes. Follow-up inspection commands keep the selected file and simulated tools. Neither command runs the tools, contacts services, or installs anything.
+- `--why build` explains the selected route, the candidates rejected before it, and the prerequisites that influenced the decision. It follows normal declaration order and stops at the first complete route. Use `--using TOOL` to explain a pinned choice. An unavailable plan exits 2.
 - `--show build` shows **every** implementation, including alternatives after the winner. It marks the automatic choice, explains blocked candidates, and displays source locations, prerequisites, checks, and commands.
 - `--using docker build` limits selection to `build [docker]`. Remove `--dry-run` to execute that route. If Docker is missing or its prerequisites cannot run, the command exits 2. When several declarations use the same tool, the first complete one wins.
 
@@ -127,7 +129,7 @@ ruto --tree --all --tools crystal,docker build
 
 `--tools` replaces PATH lookups with an exact set of available tools. The first command chooses Docker because Shards is absent. Use `--tools ''` to model an empty toolchain. `--without` removes tools from the current PATH for planning, so the second command needs Docker on the actual machine to find a route. Both options accept comma-separated names.
 
-Simulation is limited to `--dry-run`, `--tree`, `--show`, and `--doctor`. OS and file conditions still use the real project. Checks remain unknown and no command runs.
+Simulation is limited to `--dry-run`, `--why`, `--tree`, `--show`, and `--doctor`. OS and file conditions still use the real project. Checks remain unknown and no command runs.
 
 The third command shows the local route. Shared prerequisites appear once in the execution plan.
 
@@ -143,6 +145,16 @@ release
 `--tree --all` expands every candidate reachable from the requested task. A check mark means the candidate can run. Only candidates in the actual plan carry `(selected)`. A prerequisite on a rejected branch may be available without being selected.
 
 The full tree checks all reachable branches for undefined dependencies and potential cycles, even behind unavailable tools. It reports these errors before printing the tree. Plain `--tree` follows the chosen route and accepts `--using`.
+
+For a shorter explanation, run `ruto --why build --tools crystal,docker` in `examples/hello`. Crystal is present, but its prerequisite needs Shards.
+
+```text
+Simulated tools: crystal, docker
+build → docker
+  ✗ build [crystal] (Rutofile:8) - requires deps
+    ↳ deps [shards] (Rutofile:4) - 'shards' missing from simulated tools
+  ✓ build [docker] (Rutofile:11) - found docker (simulated)
+```
 
 ## Rutofile syntax
 
@@ -303,6 +315,7 @@ The output includes literal commands and arguments. Keep private values out of s
 | `ruto --dry-run --json TASK...` | Export the selected steps, choices and rejection reasons |
 | `ruto --dry-run --tools TOOLS TASK` | Plan with exactly these executable names |
 | `ruto --dry-run --without TOOLS TASK` | Plan as if these tools were missing |
+| `ruto --why TASK` | Explain why this route won without running commands |
 | `ruto --tree [--all] TASK` | View the chosen tree or all alternatives |
 | `ruto --using TOOL TASK...` | Require TOOL among each target's conditions |
 | `ruto -q TASK`, `ruto --quiet TASK` | Suppress progress while retaining task output and failures |

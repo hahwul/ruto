@@ -82,7 +82,7 @@ module Ruto
           end
           return 0
         end
-        include_commands = !@mode.in?(:lint, :tree, :doctor)
+        include_commands = !@mode.in?(:lint, :tree, :doctor, :why)
         tasks = File.open(file) { |io| Parser.parse(io, path, include_commands: include_commands) }
         if tasks.empty? && !@mode.in?(:list, :lint)
           hint = ProjectFile.empty_hint(path)
@@ -110,6 +110,7 @@ module Ruto
             ruto                              List task names and descriptions
             ruto [OPTIONS] TASK... [-- ARGS]  Pass ARGS to the last named task
             ruto --dry-run TASK... [--json]   Preview the complete plan
+            ruto --why TASK                   Explain the selected route
             ruto --tree [--all] TASK          View dependencies or every candidate
             ruto --show TASK                  Inspect every candidate
             ruto --doctor [TASK]              Diagnose the project or one task
@@ -129,6 +130,7 @@ module Ruto
           @using_tool = tool
         end
         opts.on("--dry-run", "Show choices and commands without executing them") { @dry_run = true }
+        opts.on("--why", "Explain the first runnable route and earlier rejections") { mode(:why) }
         opts.on("--tools TOOLS", "Simulate only these comma-separated tools (preview only)") do |s|
           raise Error.new("pass one comma-separated list to --tools") if @simulate
           @simulate = s.empty? ? Set(String).new : tool_list(s)
@@ -205,8 +207,8 @@ module Ruto
       raise Error.new("--all requires --tree") if @all && @mode != :tree
       raise Error.new("--check requires --fmt") if @check && @mode != :fmt
       raise Error.new("choose either --tools or --without") if @simulate && @without
-      if (@simulate || @without) && !@dry_run && !@mode.in?(:tree, :show, :doctor)
-        raise Error.new("simulation requires --dry-run, --tree, --show, or --doctor")
+      if (@simulate || @without) && !@dry_run && !@mode.in?(:tree, :show, :doctor, :why)
+        raise Error.new("simulation requires --dry-run, --why, --tree, --show, or --doctor")
       end
       if @quiet || @verbose
         raise Error.new("choose either --quiet or --verbose") if @quiet && @verbose
@@ -216,7 +218,7 @@ module Ruto
         if @using_tool && @mode.in?(:show, :doctor)
           raise Error.new("Use --dry-run --using TOOL TASK to preview a single route. Omit --using to inspect all candidates")
         end
-        if @dry_run || has_separator || (@using_tool && (@mode != :tree || @all))
+        if @dry_run || has_separator || (@using_tool && (!@mode.in?(:tree, :why) || @all))
           raise Error.new("incompatible execution options. Run 'ruto --help' for usage")
         end
         case @mode
@@ -224,8 +226,8 @@ module Ruto
           raise Error.new("Usage: ruto --tree [--all] TASK") unless @targets.size == 1
         when :doctor
           raise Error.new("Usage: ruto --doctor [TASK]") if @targets.size > 1
-        when :show
-          raise Error.new("Usage: ruto --show TASK") unless @targets.size == 1
+        when :show, :why
+          raise Error.new("Usage: ruto --#{@mode} TASK") unless @targets.size == 1
         when :completions
           raise Error.new("Usage: ruto --completions SHELL") unless @targets.size == 1
         when :list, :help
@@ -274,6 +276,8 @@ module Ruto
       end
       resolver = Resolver.new(tasks, simulate: @simulate, without: @without, file: @file)
       case @mode
+      when :why
+        Inspector.new(resolver, @output).why(@targets.first, @using_tool)
       when :show
         return Inspector.new(resolver, @output).show(@targets.first)
       when :doctor

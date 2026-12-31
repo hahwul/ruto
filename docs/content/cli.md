@@ -8,6 +8,7 @@ Run `ruto` to list tasks. Run `ruto build test` to plan both tasks together. Onl
 ## Inspect a project
 
 - `ruto --list --json` prints machine-readable task definitions.
+- `ruto --why build` explains the first runnable choice, earlier rejections and their dependencies. It stops at the winner and never starts a shell.
 - `ruto --show build` shows all candidates and their commands.
 - `ruto --doctor` lists tools and task availability. Blocked tasks show a cause for each of the first two routes, such as `missing tool 'shards'` or `blocked by 'deps'`.
 - `ruto --doctor build` explains missing conditions and suggests available routes.
@@ -16,6 +17,8 @@ Run `ruto` to list tasks. Run `ruto build test` to plan both tasks together. Onl
 ## Preview a plan
 
 ```sh
+ruto --why build --tools crystal,docker
+ruto --why build --using docker
 ruto --dry-run build
 ruto --dry-run --json --tools crystal,docker build
 ruto --dry-run --using docker build

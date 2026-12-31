@@ -50,7 +50,7 @@ describe "terminal colors" do
           RUTO
         Dir.cd(dir) do
           [[] of String, %w[-l], %w[--list], %w[--show build], %w[--doctor],
-           %w[--dry-run build], %w[--help], %w[--version], %w[--lint]].each do |args|
+           %w[--dry-run build], %w[--why build], %w[--help], %w[--version], %w[--lint]].each do |args|
             terminal = TerminalBuffer.new
             pipe = IO::Memory.new
             Ruto::CLI.new(terminal, IO::Memory.new).run(args).should eq(0)
