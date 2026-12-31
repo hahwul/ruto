@@ -3,15 +3,21 @@ require "./parser"
 
 module Ruto
   module ProjectFile
+    private DEFAULT = "Rutofile"
     private STARTER = "hello:\n    echo 'Hello, Ruto!'\n"
 
     def self.empty_hint(label : String) : String
       "No tasks defined in #{label}. Add a task like this\n\n#{STARTER}"
     end
 
-    def self.init(path : String) : Nil
+    def self.init(file : String?) : String
+      path = file || DEFAULT
+      if !file && (existing = local_name("."))
+        raise Error.new("#{existing} already exists. Choose a new path with -f FILE")
+      end
       # Creating the link is atomic and also rejects dangling symlinks.
       stage(path, STARTER) { |temp| File.link(temp, path) }
+      path
     rescue File::AlreadyExistsError
       raise Error.new("#{path} already exists. Choose a new path with -f FILE")
     rescue ex : IO::Error
@@ -52,7 +58,7 @@ module Ruto
       end
       return false if source == formatted
       if check
-        command = label == "Rutofile" ? "ruto --fmt" : Process.quote(["ruto", "-f", label, "--fmt"])
+        command = label == DEFAULT ? "ruto --fmt" : Process.quote(["ruto", "-f", label, "--fmt"])
         raise Error.new("#{label} needs formatting. To format it, run\n  #{command}")
       end
       stage(path, formatted, File.info(path).permissions.value) do |temp|
@@ -66,7 +72,7 @@ module Ruto
       # Create a regular file inside a private directory so the OS applies
       # the caller's umask on init. Only formatting restores an existing mode.
       dir = File.join(File.dirname(path), ".ruto-#{Random::Secure.hex(12)}")
-      temp = File.join(dir, "Rutofile")
+      temp = File.join(dir, DEFAULT)
       Dir.mkdir(dir, 0o700)
       begin
         # Some masks also remove directory traversal for the owner.
@@ -96,28 +102,50 @@ module Ruto
       if file && !File.info?(file, follow_symlinks: false) && Dir.exists?(File.dirname(file))
         raise Error.new("#{file} not found. Check the path or create a starter with\n  #{Ruto.invocation(file)} --init")
       end
-      raise Error.new("#{path || file || "Rutofile"} not found. Check the file name or pass -f FILE")
+      raise Error.new("#{path || file || DEFAULT} not found. Check the file name or pass -f FILE")
     rescue ex : File::Error
-      raise Error.new("cannot open #{path || file || "Rutofile"}: #{ex.message}")
+      raise Error.new("cannot open #{path || file || DEFAULT}: #{ex.message}")
     rescue ex : IO::Error
-      raise Error.new("I/O error while processing #{path || file || "Rutofile"}: #{ex.message}")
+      raise Error.new("I/O error while processing #{path || file || DEFAULT}: #{ex.message}")
     end
 
     private def self.discover(start : String) : String
       dir = start
       loop do
-        path = File.join(dir, "Rutofile")
-        # Stop at the closest entry, even if it is a broken link or directory.
-        begin
-          File.info(path, follow_symlinks: false)
-          return dir == start ? "Rutofile" : path
-        rescue File::NotFoundError
-          parent = File.dirname(dir)
-          break if parent == dir
-          dir = parent
+        if name = local_name(dir)
+          return dir == start ? name : File.join(dir, name)
         end
+        parent = File.dirname(dir)
+        break if parent == dir
+        dir = parent
       end
       raise Error.new("Rutofile not found. Run 'ruto --init' to create one here or use -f FILE")
+    end
+
+    # Match entries before validating them so a broken link or directory
+    # never causes a task from an ancestor to run instead.
+    private def self.local_name(dir : String) : String?
+      path = File.join(dir, DEFAULT)
+      if entry = File.info?(path, follow_symlinks: false)
+        {% if flag?(:darwin) %}
+          # Recover the spelling on case-insensitive volumes without scanning
+          # the directory. A symlink's target can have an unrelated name.
+          return File.basename(File.realpath(path)) unless entry.symlink?
+        {% else %}
+          return DEFAULT
+        {% end %}
+      end
+
+      matches = [] of String
+      Dir.each_child(dir) do |name|
+        next unless name.bytesize == DEFAULT.bytesize
+        return DEFAULT if name == DEFAULT
+        matches << name if name.compare(DEFAULT, case_insensitive: true, options: :ascii) == 0
+      end
+      if matches.size > 1
+        raise Error.new("multiple Rutofiles in #{dir}: #{matches.sort.join(", ")}. Choose one with -f FILE")
+      end
+      matches.first?
     end
   end
 end

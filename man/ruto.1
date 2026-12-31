@@ -35,6 +35,14 @@
 .Sh DESCRIPTION
 .Nm
 looks for the nearest Rutofile in the current directory and its parents.
+The entire file name must match
+.Pa Rutofile
+regardless of case.
+If several spellings exist in one directory, the exact spelling
+.Pa Rutofile
+wins.
+If several match without an exact spelling, choose one with
+.Fl f Ar path .
 Commands and relative paths use that file's directory.
 With no arguments, list unique tasks with descriptions.
 .Pp
@@ -64,12 +72,13 @@ Use "$@" to forward them.
 .Sh OPTIONS
 .Bl -tag -width Ds
 .It Fl f , Fl Fl file Ar path
-Use an explicit file.
+Bypass discovery and read Ruto syntax from the given file.
 .It Fl l , Fl Fl list
 List tasks.
 Add --json for structured candidate data.
 .It Fl Fl init
 Create a starter file without overwriting an existing one.
+By default, refuse to create a second Rutofile under a different capitalization.
 .It Fl Fl fmt
 Format the file.
 Add --check for a read-only check.

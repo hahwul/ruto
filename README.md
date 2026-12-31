@@ -15,7 +15,7 @@ hello:
 
 Run `ruto hello` to print `Hello, Ruto!`. Run `ruto` to list tasks and their descriptions. No configuration header is needed. From a subdirectory, the same commands find the nearest project.
 
-You can also run `ruto --init` to create this file in the current directory. It respects your umask on macOS and Linux and leaves existing files untouched.
+You can also run `ruto --init` to create `Rutofile` in the current directory. It respects your umask on macOS and Linux and refuses to create a second file if any spelling of `Rutofile` already exists.
 
 ## Build and install
 
@@ -361,7 +361,13 @@ Times vary by machine. Each row measures the task's own check and commands. Shar
 | `ruto -h`, `ruto --help` | Show usage |
 | `ruto -v`, `ruto --version` | Print the installed version |
 
-Ruto searches the current directory and then its parents, stopping at the closest `Rutofile`. It must be a regular file or a symlink to one. An invalid entry stops the search. `-f FILE` uses the supplied path relative to the caller's directory, or an absolute path, and disables discovery. Commands and relative PATH entries use the directory containing the chosen file. Help, version, and completion script generation work without a project.
+### Finding a Rutofile
+
+Ruto looks in the current directory and then its parents. It matches the entire name `Rutofile` regardless of case. A nearby `rutofile` or `RuToFiLe` takes priority over a parent's `Rutofile`. Files such as `rutofile.yml`, `Rutofile.yaml` and `.rutofile` are ignored.
+
+If a directory contains several spellings, the exact name `Rutofile` wins. Without that exact name, Ruto asks you to choose with `-f FILE`. A directory or broken symlink in place of the selected file stops the search.
+
+Use `-f FILE` to bypass discovery and read a relative or absolute path. The file must use Ruto syntax regardless of its extension. Commands and relative PATH entries use the directory containing the chosen file. Help, version, and completion script generation work without a project.
 
 Task processes inherit stdin, stdout, and stderr. Ruto writes progress and errors to stderr so task output can be piped. It suggests close matches for misspelled tasks, conditions, and options.
 

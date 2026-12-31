@@ -1,6 +1,78 @@
 require "./cli_helper"
 
 describe "project discovery and validation" do
+  it "finds the nearest extensionless Rutofile in any case and preserves its spelling" do
+    Project.open("parent:\n    echo parent") do |project|
+      nested = File.join(project.path, "nested")
+      Dir.mkdir(nested)
+      %w[rutofile RUTOFILE rUtOfIle].each do |name|
+        file = File.join(project.path, name)
+        File.write(file, "run:\n  echo local\n")
+        project.run(cwd: nested).output.should eq("run\n")
+        project.run("--show", "run", cwd: nested).output.should contain("/#{name}:1")
+        project.run("--complete", "ru", cwd: nested).output.should eq("run\n")
+        project.run("run", cwd: nested).output.should eq("local\n")
+        result = project.run("--init", cwd: project.path)
+        result.code.should eq(2)
+        result.error.should contain("#{name} already exists")
+        project.run("--fmt", cwd: nested).code.should eq(0)
+        File.read(file).should eq("run:\n    echo local\n")
+        Dir.children(project.path).sort.should eq([name, "nested"].sort)
+        File.delete(file)
+      end
+    end
+  end
+
+  it "ignores extensions and hidden names during discovery but accepts explicit DSL paths" do
+    Project.open("parent:\n    :") do |project|
+      %w[rutofile.yml Rutofile.yaml Rutofile.ruto .rutofile rutofile.old].each do |name|
+        File.write(File.join(project.path, name), "local:\n    :")
+      end
+      project.run(cwd: project.path).output.should eq("parent\n")
+      project.run("-f", "rutofile.yml", cwd: project.path).output.should eq("local\n")
+      project.run("--init", cwd: project.path).code.should eq(0)
+      Dir.children(project.path).should contain("Rutofile")
+    end
+  end
+
+  it "requires an explicit choice between alternate spellings unless Rutofile exists" do
+    Project.open("run:\n    echo parent") do |project|
+      dir = project.path
+      File.write(File.join(dir, "rutofile"), "run:\n    echo lower")
+      # Only case-sensitive volumes can hold more than one spelling.
+      unless File.exists?(File.join(dir, "RUTOFILE"))
+        File.write(File.join(dir, "RUTOFILE"), "run:\n    echo upper")
+        result = project.run("run", cwd: dir)
+        result.code.should eq(2)
+        result.error.should contain("RUTOFILE, rutofile")
+        result.error.should contain("-f FILE")
+        result.output.should be_empty
+        project.run("--init", cwd: dir).code.should eq(2)
+        project.run("-f", "RUTOFILE", "run", cwd: dir).output.should eq("upper\n")
+        project.run("-f", "Rutofile", "run", cwd: dir).code.should eq(2)
+        File.write(File.join(dir, "Rutofile"), "run:\n    echo canonical")
+        project.run("run", cwd: dir).output.should eq("canonical\n")
+      end
+      project.run("-f", "rutofile", "run", cwd: dir).output.should eq("lower\n")
+    end
+  end
+
+  it "does not skip a differently cased directory or broken link to run a parent task" do
+    Project.open("run:\n    echo parent") do |project|
+      path = File.join(project.path, "rUtoFile")
+      Dir.mkdir(path)
+      result = project.run("run", cwd: project.path)
+      result.code.should eq(2)
+      result.error.should contain("rUtoFile must be a regular file")
+      Dir.delete(path)
+      File.symlink("missing", path)
+      result = project.run("run", cwd: project.path)
+      result.code.should eq(2)
+      result.error.should contain("rUtoFile not found")
+      result.output.should be_empty
+    end
+  end
+
   it "refuses conflicting selectors instead of silently executing the last choice" do
     Project.open("run [a]:\n  a\nrun [b]:\n  b") do |project|
       %w[a b].each { |name| project.tool(name) }

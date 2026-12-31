@@ -47,8 +47,7 @@ module Ruto
       options = parse(args)
       case @mode
       when :init
-        path = @file || "Rutofile"
-        ProjectFile.init(path)
+        path = ProjectFile.init(@file)
         @output.puts "Created #{path}. Try running\n  #{Ruto.invocation(@file)} hello"
         return 0
       when :help

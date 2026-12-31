@@ -19,7 +19,7 @@ Add the `export` line to your shell profile to keep Ruto on your path. If you pr
 
 ## Create a task
 
-In an empty project directory, run `ruto --init`. It creates a file named `Rutofile` with two lines. If the file exists, Ruto leaves it untouched.
+In an empty project directory, run `ruto --init`. It creates a file named `Rutofile` with two lines. If a file with that name already exists in any capitalization, Ruto leaves it untouched.
 
 ```text
 hello:
@@ -56,3 +56,9 @@ ruto --dry-run --without python3 hello
 Ruto checks declarations in order. When Python is missing, it chooses the plain shell version. If Python starts and fails, Ruto returns that exit code.
 
 Only run Rutofiles you trust. A state check can execute any shell command.
+
+## File names
+
+Ruto recognizes `Rutofile`, `rutofile`, `RUTOFILE` and mixed case. Automatic discovery only matches the extensionless name. If several spellings coexist in a directory, `Rutofile` wins. If several match without that exact spelling, choose one with `ruto -f rutofile hello`.
+
+For a custom name, use `ruto -f tasks.ruto hello`. The file always uses Ruto syntax. Ruto does not parse YAML.
