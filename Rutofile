@@ -1,0 +1,38 @@
+# Format Crystal sources.
+fmt [crystal]:
+    crystal tool format "$@"
+
+# Check formatting without writing changes.
+fmt-check [crystal]:
+    crystal tool format --check
+
+# Check the project's Shards installation.
+deps [shards]:
+    ? shards check
+    shards install
+
+# Build bin/ruto with Shards or the standalone compiler.
+build [crystal]: deps
+    shards build "$@"
+
+# Build with the Crystal compiler alone.
+build [crystal]:
+    mkdir -p bin
+    crystal build src/ruto.cr -o bin/ruto "$@"
+
+# Run all specs or pass Crystal Spec arguments after --.
+test [crystal]:
+    crystal spec "$@"
+
+# Check formatting, build, run specs, and lint both Rutofiles.
+check: fmt-check build test
+    bin/ruto --lint
+    bin/ruto -f examples/hello/Rutofile --lint
+
+# Test and build an optimized binary.
+release [crystal]: deps fmt-check test
+    shards build --release
+
+# Build a release and measure CLI performance.
+bench [crystal]: release
+    crystal run bench/cli.cr

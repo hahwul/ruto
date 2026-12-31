@@ -1,0 +1,98 @@
+require "./spec_helper"
+
+private class TerminalBuffer < IO::Memory
+  def tty? : Bool
+    true
+  end
+end
+
+private def with_terminal(term = "xterm-256color", no_color : String? = nil, &)
+  old_term = ENV["TERM"]?
+  old_no_color = ENV["NO_COLOR"]?
+  begin
+    ENV["TERM"] = term
+    ENV["NO_COLOR"] = no_color
+    yield
+  ensure
+    ENV["TERM"] = old_term
+    ENV["NO_COLOR"] = old_no_color
+  end
+end
+
+describe "terminal colors" do
+  it "keeps the same text and column alignment with or without ANSI styling" do
+    with_terminal do
+      with_temp_dir do |dir|
+        File.write(File.join(dir, "Rutofile"), <<-RUTO)
+          # Build a local artifact.
+          build [ruto_missing_executable]:
+            echo local
+          build:
+            ? test -f result
+            echo fallback
+          # Run the full suite.
+          test-all: build
+          RUTO
+        Dir.cd(dir) do
+          [[] of String, %w[-l], %w[--list], %w[--show build], %w[--doctor],
+           %w[--dry-run build], %w[--help], %w[--version], %w[--lint]].each do |args|
+            terminal = TerminalBuffer.new
+            pipe = IO::Memory.new
+            Ruto::CLI.new(terminal, IO::Memory.new).run(args).should eq(0)
+            Ruto::CLI.new(pipe, TerminalBuffer.new).run(args).should eq(0)
+            terminal.to_s.should contain("\e[")
+            pipe.to_s.should_not contain("\e[")
+            terminal.to_s.gsub(/\e\[[0-9;]*m/, "").should eq(pipe.to_s)
+          end
+        end
+      end
+    end
+  end
+
+  it "enables error colors independently of stdout" do
+    with_terminal do
+      terminal = TerminalBuffer.new
+      pipe = IO::Memory.new
+      Ruto::CLI.new(IO::Memory.new, terminal).run(["--invalid"]).should eq(2)
+      Ruto::CLI.new(TerminalBuffer.new, pipe).run(["--invalid"]).should eq(2)
+      terminal.to_s.should contain("\e[31")
+      pipe.to_s.should_not contain("\e[")
+      terminal.to_s.gsub(/\e\[[0-9;]*m/, "").should eq(pipe.to_s)
+    end
+  end
+
+  it "colors state checks and command failures without changing the exit status" do
+    with_terminal do
+      tasks = Ruto::Parser.parse("skip:\n  ? true\n  exit 1\nrun: skip\n  ? false\n  exit 17")
+      plan = Ruto::Resolver.new(tasks).resolve("run")
+      log = TerminalBuffer.new
+      Ruto::Executor.run(plan, log).should eq(17)
+      log.to_s.should contain("\e[32mcheck passed")
+      log.to_s.should contain("\e[33mcheck exited 1")
+      log.to_s.should match(/\e\[31[0-9;]*mfailed with exit code 17/)
+    end
+  end
+
+  it "respects TERM=dumb and nonempty NO_COLOR on both streams" do
+    [{"dumb", nil}, {"xterm-256color", "1"}, {"xterm", "0"}].each do |term, no_color|
+      with_terminal(term, no_color) do
+        output = TerminalBuffer.new
+        error = TerminalBuffer.new
+        Ruto::CLI.new(output, error).run(["--version"]).should eq(0)
+        Ruto::CLI.new(output, error).run(["--invalid"]).should eq(2)
+        output.to_s.should_not contain("\e[")
+        error.to_s.should_not contain("\e[")
+      end
+    end
+  end
+
+  it "never colors shell completion scripts even on a terminal" do
+    with_terminal do
+      Ruto::Completions::SHELLS.each do |shell|
+        output = TerminalBuffer.new
+        Ruto::CLI.new(output, IO::Memory.new).run(["--completions", shell]).should eq(0)
+        output.to_s.should eq(Ruto::Completions.script(shell) + "\n")
+      end
+    end
+  end
+end

@@ -1,0 +1,14 @@
+name: ruto
+version: 0.1.0
+description: "One task, many ways. A task runner that selects commands by environment."
+
+authors:
+  - hahwul <hahwul@gmail.com>
+
+targets:
+  ruto:
+    main: src/ruto.cr
+
+crystal: '>= 1.22.3'
+
+license: MIT

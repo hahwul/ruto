@@ -1,0 +1,7 @@
+services:
+  build:
+    image: crystallang/crystal:latest
+    working_dir: /work
+    volumes:
+      - .:/work
+    command: ["crystal", "build", "src/app.cr", "-o", "app"]

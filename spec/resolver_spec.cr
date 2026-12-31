@@ -1,0 +1,216 @@
+require "./spec_helper"
+
+describe Ruto::Resolver do
+  it "reports a long broken chain once when checking the entire project" do
+    input = String.build do |io|
+      10_000.times { |i| io.puts "t#{i}: t#{i + 1}" }
+      io.puts "t10000: t0\nanother: t42"
+    end
+    errors = [] of String
+    resolver = Ruto::Resolver.new(Ruto::Parser.parse(input))
+    resolver.each_status do |_, task, error|
+      task.should be_nil
+      errors << error.not_nil!
+    end
+    errors.size.should eq(10_002)
+    errors.first.should contain("t10000 -> t0")
+    errors[1].should eq("see 't0'")
+    errors.last.should contain("invalid dependency 't42'")
+    expect_raises(Ruto::Error, /circular dependency/) { resolver.resolve("t0") }
+  end
+
+  it "plans a 25,000-task chain without relying on the process stack" do
+    source = String.build do |io|
+      24_999.times { |i| io << "t#{i}: t#{i + 1}\n" }
+      io << "t24999:\n  echo done\n"
+    end
+    steps = Ruto::Resolver.new(Ruto::Parser.parse(source)).resolve("t0").steps
+    steps.size.should eq(25_000)
+    steps.each_with_index { |step, i| step.task.name.should eq("t#{24_999 - i}") }
+  end
+
+  it "reports a deep cycle with the complete path" do
+    source = String.build do |io|
+      19_999.times { |i| io << "t#{i}: t#{i + 1}\n" }
+      io << "t19999: t1\n"
+    end
+    error = expect_raises(Ruto::Error) do
+      Ruto::Resolver.new(Ruto::Parser.parse(source)).resolve("t0")
+    end
+    message = error.message.to_s
+    message.should start_with("Rutofile:20000: circular dependency: t0 -> t1 -> t2 -> ")
+    message.should contain("t19998 -> t19999 -> t1.")
+    message.count('>').should eq(20_000)
+  end
+
+  it "can reject a deep unavailable route and keep only the fallback" do
+    source = String.build do |io|
+      10_000.times { |i| io << "t#{i}: t#{i + 1}\n" }
+      io << "t10000 [missing]:\n  echo blocked\nt0:\n  echo fallback\n"
+    end
+    plan = Ruto::Resolver.new(Ruto::Parser.parse(source), nil).resolve("t0")
+    plan.steps.size.should eq(1)
+    plan.steps.first.task.commands.first.text.should eq("echo fallback")
+    plan.steps.first.rejected.size.should eq(10_001)
+    plan.steps.first.rejected.last.should contain("t10000 [missing]")
+  end
+
+  it "refreshes both present and missing executables between resolutions" do
+    with_temp_dir do |dir|
+      tool = File.join(dir, "optional")
+      tasks = Ruto::Parser.parse("build [optional]:\n  local\nbuild:\n  fallback")
+      resolver = Ruto::Resolver.new(tasks, dir)
+      resolver.resolve("build").steps.first.executable.should be_nil
+      File.write(tool, "#!/bin/sh\n", perm: 0o700)
+      resolver.resolve("build").steps.first.executable.should eq(tool)
+      File.chmod(tool, 0o600)
+      resolver.resolve("build").steps.first.executable.should be_nil
+    end
+  end
+
+  it "stops at the first runnable candidate, even when it has no condition" do
+    tasks = Ruto::Parser.parse("x:\n  first\nx [sh]:\n  second\nx:\n  third")
+    step = Ruto::Resolver.new(tasks, "/bin").resolve("x").steps.first
+    step.task.commands.first.text.should eq("first")
+    step.rejected.should be_empty
+  end
+
+  it "requires an executable file on PATH and accepts a symlink to one" do
+    with_temp_dir do |dir|
+      Dir.mkdir(File.join(dir, "folder"))
+      File.write(File.join(dir, "plain"), "data", perm: 0o600)
+      File.symlink("/bin/sh", File.join(dir, "link"))
+      tasks = Ruto::Parser.parse(<<-RUTO)
+        run [folder]:
+            echo directory
+        run [plain]:
+            echo file
+        run [link]:
+            echo executable
+        RUTO
+      result = Ruto::Resolver.new(tasks, dir).resolve("run").steps.first
+      result.task.condition.should eq("link")
+      result.executable.should eq(File.join(dir, "link"))
+      result.rejected.size.should eq(2)
+    end
+  end
+
+  it "skips a non-executable match and uses the first runnable file on PATH" do
+    with_temp_dir do |dir|
+      paths = ["not executable", "first match", "second match"].map do |name|
+        path = File.join(dir, name)
+        Dir.mkdir(path)
+        File.write(File.join(path, "tool"), "#!/bin/sh\n", perm: name == "not executable" ? 0o600 : 0o700)
+        path
+      end
+      tasks = Ruto::Parser.parse("build [tool]:\n    tool")
+      plan = Ruto::Resolver.new(tasks, paths.join(':')).resolve("build")
+      plan.steps.first.executable.should eq(File.join(paths[1], "tool"))
+    end
+  end
+
+  it "groups rejection reasons by candidate in declaration order" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      run: first
+      run: second
+      run:
+          echo fallback
+      first [x]:
+          echo x
+      second [y]:
+          echo y
+      RUTO
+    step = Ruto::Resolver.new(tasks, nil).resolve("run").steps.first
+    step.rejected.map(&.split.first).should eq(%w[run first run second])
+  end
+
+  it "discards runnable prerequisites of rejected candidates at any depth" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      build: prepare compile
+          echo local
+      prepare:
+          ? echo check
+          echo prepare
+      compile: toolchain
+      toolchain [missing]:
+          echo toolchain
+      build: remote
+          echo remote
+      remote [other]:
+          echo other
+      remote:
+          echo fallback
+      RUTO
+    plan = Ruto::Resolver.new(tasks, nil).resolve("build")
+    plan.steps.map(&.task.name).should eq(%w[remote build])
+    plan.steps.first.rejected.first.should contain("other")
+    plan.steps.last.rejected.should eq([
+      "build (Rutofile:1): requires compile",
+      "compile (Rutofile:6): requires toolchain",
+      "toolchain [missing] (Rutofile:7): 'missing' missing or not executable on PATH",
+    ])
+    plan.steps.last.task.commands.first.text.should eq("echo remote")
+  end
+
+  it "visits shared dependencies once in left-to-right, depth-first order" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      all: b a b
+      a: shared
+          echo a
+      b: setup shared
+          echo b
+      shared:
+          echo shared
+      setup:
+          echo setup
+      RUTO
+    plan = Ruto::Resolver.new(tasks).resolve("all")
+    plan.steps.map(&.task.name).should eq(%w[setup shared b a all])
+  end
+
+  it "keeps a shared prerequisite at the position required by the winning route" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      build: shared missing
+      build: second shared
+      shared:
+          echo shared
+      missing [no]:
+          echo no
+      second:
+          echo second
+      RUTO
+    plan = Ruto::Resolver.new(tasks, nil).resolve("build")
+    plan.steps.map(&.task.name).should eq(%w[second shared build])
+  end
+
+  it "includes the path and referring line for a cycle" do
+    tasks = Ruto::Parser.parse("start: a\na: b\nb: a")
+    expect_raises(Ruto::Error, /Rutofile:3: circular dependency: start -> a -> b -> a/) do
+      Ruto::Resolver.new(tasks).resolve("start")
+    end
+  end
+
+  it "identifies all unavailable dependencies without repeating a shared failure" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      all: a b
+      a: common
+      b: common
+      common [first]:
+          echo first
+      common [second]:
+          echo second
+      RUTO
+    error = expect_raises(Ruto::Error) { Ruto::Resolver.new(tasks, nil).resolve("all") }
+    lines = error.message.to_s.lines
+    lines.should contain("  all (Rutofile:1): requires a, b")
+    lines.count(&.includes?("common [first]")).should eq(1)
+    lines.count(&.includes?("common [second]")).should eq(1)
+  end
+
+  it "reports an undefined dependency at the header that references it" do
+    tasks = Ruto::Parser.parse("a: b\nb: absent")
+    expect_raises(Ruto::Error, /Rutofile:2: undefined task 'absent' required by 'b'/) do
+      Ruto::Resolver.new(tasks).resolve("a")
+    end
+  end
+end

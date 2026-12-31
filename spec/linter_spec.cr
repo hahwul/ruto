@@ -1,0 +1,72 @@
+require "./spec_helper"
+
+describe Ruto::Linter do
+  it "checks dependencies of every alternative, including unreachable ones" do
+    tasks = Ruto::Parser.parse(<<-RUTO, "tasks.ruto")
+      build:
+        echo ok
+      build [missing]: bundl bundl
+      bundle:
+        echo bundle
+      RUTO
+    issues = Ruto::Linter.new(tasks).issues
+    issues.size.should eq(3)
+    issues[0].should contain("tasks.ruto:3: undefined task 'bundl'")
+    issues[0].should contain("Did you mean 'bundle'?")
+    issues[1].should contain("duplicate dependency 'bundl'")
+    issues[2].should contain("unreachable candidate 'build [missing]'")
+    issues[2].should contain("tasks.ruto:1")
+  end
+
+  it "distinguishes shadowed candidates from viable alternatives for the same tool" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      deps [shards]:
+        shards install
+      build [crystal]: deps
+      build [docker]: deps
+      build [crystal]:
+        crystal build src/app.cr
+      build [crystal]: deps extra
+      extra:
+        echo extra
+      RUTO
+    issues = Ruto::Linter.new(tasks).issues
+    issues.size.should eq(1)
+    issues.first.should contain("Rutofile:7: unreachable candidate")
+    issues.first.should contain("Rutofile:3")
+  end
+
+  it "finds potential cycles across declarations regardless of PATH" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      build [cc]:
+        cc main.c
+      build [alternate]: deps
+      deps [missing]: build
+      other: other
+      RUTO
+    issues = Ruto::Linter.new(tasks).issues
+    issues.size.should eq(2)
+    issues.first.should contain("Rutofile:4: potential circular dependency: build -> deps -> build")
+    issues.last.should contain("other -> other")
+  end
+
+  it "walks long chains and shared dependencies iteratively" do
+    input = String.build do |io|
+      10_000.times { |i| io.puts "task#{i}: task#{i + 1} shared" }
+      io.puts "task10000: shared\nshared:\n  :"
+    end
+    Ruto::Linter.new(Ruto::Parser.parse(input)).issues.should be_empty
+  end
+
+  it "keeps reporting every broken reference in a large batch of typos" do
+    source = String.build do |io|
+      1000.times { |i| io.puts "task#{i}: mask#{i}" }
+      io.puts "last: mask0"
+    end
+    issues = Ruto::Linter.new(Ruto::Parser.parse(source)).issues
+    issues.size.should eq(1001)
+    issues.first.should contain("Did you mean 'task0'?")
+    issues[-2].should contain("undefined task 'mask999'")
+    issues.last.should contain("Did you mean 'task0'?")
+  end
+end

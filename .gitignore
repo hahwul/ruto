@@ -1,0 +1,11 @@
+/docs/
+/lib/
+/bin/
+/.shards/
+*.dwarf
+*.dSYM/
+.DS_Store
+/examples/hello/app
+/examples/hello/dist/
+/examples/hello/lib/
+/examples/hello/.shards/

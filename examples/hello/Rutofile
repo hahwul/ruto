@@ -1,0 +1,18 @@
+fmt:
+    crystal tool format
+
+deps [shards]:
+    ? shards check
+    shards install
+
+build [crystal]: deps
+    crystal build src/app.cr -o app
+
+build [docker]:
+    docker compose run --rm build
+
+test [crystal]: deps
+    crystal spec
+
+release: build test
+    ./scripts/release.sh

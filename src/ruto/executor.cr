@@ -1,0 +1,109 @@
+require "./execution_plan"
+
+module Ruto
+  class Executor
+    private SIGNALS = {Signal::INT, Signal::TERM, Signal::HUP}
+
+    @child : Process?
+    @cancelled : Signal?
+
+    def initialize(@log : IO = STDERR)
+      @style = Style.new(@log)
+    end
+
+    def self.run(plan : ExecutionPlan, log : IO = STDERR) : Int32
+      executor = new(log)
+      previous = SIGNALS.map(&.trap_handler?)
+      begin
+        SIGNALS.each { |signal| signal.trap { |received| executor.cancel(received) } }
+        executor.run(plan)
+      ensure
+        SIGNALS.each_with_index do |signal, index|
+          if handler = previous[index]
+            signal.trap(&handler)
+          else
+            signal.reset
+          end
+        end
+      end
+    end
+
+    # A caller can signal Ruto directly, without signalling the foreground group.
+    def cancel(signal : Signal) : Nil
+      @cancelled ||= signal
+      @child.try &.signal(signal)
+    rescue ex : RuntimeError
+      # The child may have exited between signal delivery and forwarding.
+      raise ex unless ex.os_error == Errno::ESRCH
+    end
+
+    def run(plan : ExecutionPlan) : Int32
+      plan.steps.each do |step|
+        task = step.task
+        @log.puts "ruto: #{@style.task(task)}"
+        if check = task.check
+          status = shell(check, step.arguments)
+          # Only a normal nonzero exit means that the body needs to run.
+          unless code = status.exit_code?
+            return failed(task, check, status)
+          end
+          if code.zero?
+            @log.puts "ruto: skipping #{task.name} (#{@style.success("check passed")})"
+            next
+          end
+          @log.puts "ruto: running #{task.name} (#{@style.warning("check exited #{code}")})"
+        end
+
+        task.commands.each do |command|
+          status = shell(command, step.arguments)
+          return failed(task, command, status) unless status.success?
+        end
+      end
+      0
+    end
+
+    private def failed(task : Task, command : Command, status : Process::Status) : Int32
+      signal = status.exit_signal?
+      code = signal ? 128 + signal.value : status.exit_code
+      detail = signal ? " (SIG#{signal})" : ""
+      failure = @style.error("failed with exit code #{code}#{detail}")
+      @log.puts "ruto: #{command.location}: '#{task.label}' #{failure}"
+      code
+    end
+
+    private def shell(command : Command, arguments : Array(String)?) : Process::Status
+      if signal = @cancelled
+        return Process::Status[signal]
+      end
+      # The word following the command becomes $0. Pass all user values
+      # separately as $1... so the shell never parses them as source text.
+      argv = ["-c", command.text]
+      argv.push("/bin/sh").concat(arguments) if arguments
+      child = Process.new("/bin/sh", argv,
+        input: :inherit, output: :inherit, error: :inherit)
+      @child = child
+      # Process.new can yield before we have a child handle to signal.
+      if pending = @cancelled
+        cancel(pending)
+      end
+      status = child.wait
+      # A trap in the shell can return success after the user cancelled.
+      if signal = @cancelled
+        return Process::Status[signal]
+      end
+      status
+    rescue ex : IO::Error
+      if ex.os_error == Errno::E2BIG
+        raise Error.new("#{command.location}: command or environment too large for /bin/sh. " \
+                        "Move the command into a script or reduce the environment")
+      end
+      raise Error.new("#{command.location}: could not run /bin/sh: #{ex.message}")
+    rescue ex : RuntimeError
+      # Crystal reports a failed fork as a RuntimeError carrying errno.
+      raise ex unless ex.os_error
+      raise Error.new("#{command.location}: process error: #{ex.message}")
+    ensure
+      @child = nil
+    end
+  end
+end
