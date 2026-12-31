@@ -1,15 +1,18 @@
 require "json"
 require "./resolver"
+require "./task_list"
 
 module Ruto
   class Inspector
-    def self.list_json(tasks : Array(Task), output : IO) : Nil
+    def self.list_json(list : TaskList, output : IO, group : String? = nil) : Nil
       JSON.build(output) do |json|
         json.array do
-          tasks.group_by(&.name).each do |name, variants|
+          list.candidates.each do |name, variants|
+            next if group && !list.member?(name, group)
             json.object do
               json.field "name", name
-              json.field "description", variants.find(&.doc).try(&.doc)
+              json.field "description", list.descriptions[name]
+              json.field "groups", list.groups_for(name)
               json.field "candidates" do
                 json.array do
                   variants.each do |task|

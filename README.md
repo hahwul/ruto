@@ -190,6 +190,41 @@ The [Node.js](examples/node/Rutofile), [Python](examples/python/Rutofile) and [G
 
 `ruto --fmt` normalizes header spacing, four-space indentation, check markers and LF line endings. It preserves comments and shell text, including trailing command whitespace. It validates syntax before writing. `ruto --fmt --check` leaves the file untouched and returns 2 when formatting is needed.
 
+## Task groups
+
+Add `# @group NAME` to the comment block immediately above a task. Use one line per group. Other lines in the block describe the task.
+
+```text
+# @group Development
+# Build the app.
+build [crystal]:
+    crystal build src/app.cr
+
+build [docker]:
+    docker compose run --rm build
+
+# @group Development
+# @group Quality checks
+# Run the specs.
+test [crystal]:
+    crystal spec
+```
+
+Run `ruto` or `ruto --list` to see the groups.
+
+```text
+[Development]
+  build  Build the app.
+  test   Run the specs.
+
+[Quality checks]
+  test  Run the specs.
+```
+
+Use `ruto --groups` to list group names and `ruto --group "Quality checks"` to see one section. Names are case-sensitive and may contain spaces. A name must be nonempty, cannot start with `-` and cannot contain control characters.
+
+Groups and tasks follow their first declaration. Ungrouped tasks appear first without a heading. When multiple declarations share a task name, Ruto combines their groups and lists the task once per group. Group membership never changes route selection or execution. A file without groups keeps its flat list.
+
 ## State checks
 
 An optional `?` command on the first non-comment body line checks whether the task is already satisfied. Follow it with at least one body command.
@@ -336,8 +371,10 @@ Times vary by machine. Each row measures the task's own check and commands. Shar
 
 | Command | Action |
 | --- | --- |
-| `ruto`, `ruto -l`, `ruto --list` | List unique names in first-declaration order with descriptions when available |
-| `ruto --list --json` | Export names, descriptions and ordered candidates |
+| `ruto`, `ruto -l`, `ruto --list` | List tasks and descriptions by group in declaration order |
+| `ruto --groups [--json]` | List group names, one per line or as a JSON array |
+| `ruto --group NAME [--json]` | List tasks in one group without running them |
+| `ruto --list --json` | Export names, descriptions, groups and ordered candidates |
 | `ruto --init` | Create a two-line Rutofile in the current directory or at `-f FILE` |
 | `ruto --fmt [--check]` | Format the project file or check its formatting |
 | `ruto TASK...` | Run one or more tasks and their dependencies |
@@ -371,7 +408,7 @@ Use `-f FILE` to bypass discovery and read a relative or absolute path. The file
 
 Task processes inherit stdin, stdout, and stderr. Ruto writes progress and errors to stderr so task output can be piped. It suggests close matches for misspelled tasks, conditions, and options.
 
-`--list --json` returns an array in declaration order. Each entry has `name`, nullable `description`, and `candidates`. Each candidate includes `location`, `description`, `conditions`, `dependencies`, nullable `check`, and `commands`. This output is independent of tool availability and never contains Ruto's ANSI formatting. It includes the literal command text, as does verbose mode.
+`--list --json` returns an array in declaration order with one entry per task name. Each entry has `name`, nullable `description`, a `groups` array (empty for ungrouped tasks), and `candidates`. Filtering with `--group NAME` keeps all groups and candidates of each matching task. Each candidate includes `location`, `description`, `conditions`, `dependencies`, nullable `check`, and `commands`. This output is independent of tool availability and never contains Ruto's ANSI formatting. It includes the literal command text, as does verbose mode.
 
 Ruto automatically colors task names and status messages on compatible terminals. It checks stdout and stderr separately, so redirected output stays plain even when diagnostics use color. Set `NO_COLOR=1` to disable colors, for example `NO_COLOR=1 ruto --list`. Ruto also disables colors when `TERM=dumb`. Shell completion scripts and suggestions always use plain text. Task commands control their own output.
 

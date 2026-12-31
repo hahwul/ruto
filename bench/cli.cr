@@ -58,6 +58,10 @@ measure("List 15,000 tasks", [] of String) do |io|
   15_000.times { |i| io.puts "t#{i}:\n    echo abc\n    echo 123" }
 end
 
+measure("List groups across 40,000 tasks", ["--groups"]) do |io|
+  40_000.times { |i| io.puts "# @group Area #{i % 24}\n# Run test #{i}.\ntest-#{i}:\n    echo #{i}" }
+end
+
 measure("List a 100,000-line body", ["--list"]) do |io|
   io.puts "start:\n    ? echo hi"
   100_000.times { io.puts "    echo ABC \"a b\" # test" }

@@ -1,4 +1,5 @@
 require "./task"
+require "./task_list"
 
 module Ruto
   module Parser
@@ -16,11 +17,24 @@ module Ruto
       tasks
     end
 
-    # Keep declaration order and the first description for each name.
-    def self.listing(source : String | IO, filename : String = "Rutofile") : Hash(String, String?)
-      entries = {} of String => String?
-      each_task(source, filename, include_commands: false) { |task| entries[task.name] ||= task.doc }
-      entries
+    def self.listing(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool = false) : TaskList
+      list = TaskList.new
+      each_task(source, filename, include_commands: include_commands) do |task|
+        list.add(task, keep_candidate: include_commands)
+      end
+      list
+    end
+
+    # Group completion and --groups need only the distinct names. Validate
+    # the whole file before returning any of them.
+    def self.group_names(source : String | IO, filename : String = "Rutofile") : Set(String)
+      names = Set(String).new
+      each_task(source, filename, include_commands: false) do |task|
+        if labels = task.groups
+          names.concat(labels)
+        end
+      end
+      names
     end
 
     # Inspection still validates the whole file. Track the position in the
@@ -30,6 +44,7 @@ module Ruto
       body = :empty
       indent = nil
       comments = [] of String
+      groups = nil
       source.each_line.with_index(1) do |line, number|
         if !line.valid_encoding? || line.includes?('\0')
           raise Error.new("#{filename}:#{number}: expected UTF-8 text without NUL bytes")
@@ -38,18 +53,28 @@ module Ruto
         line = line.lchop('\uFEFF') if number == 1
         text = line.lstrip(" \t")
         if line.starts_with?('#')
-          comments << line.lchop('#').strip
+          comment = line.lchop('#').strip
+          if comment == "@group" || comment.starts_with?("@group ") || comment.starts_with?("@group\t")
+            group = comment.lchop("@group").strip
+            if group.empty? || group.starts_with?('-') || group.matches?(/[[:cntrl:]]/)
+              raise Error.new("#{filename}:#{number}: invalid group name. Use '# @group Development' above a task")
+            end
+            (groups ||= [] of String) << group
+          else
+            comments << comment
+          end
           next
         end
         if text.empty? || text.starts_with?('#')
           comments.clear
+          groups = nil
           next
         end
 
         if text == line
           yield finish(current, body) if current
-          doc = comments.empty? ? nil : comments.join(' ').strip.presence
-          current = parse_header(text, "#{filename}:#{number}", doc)
+          doc = comments.size > 1 ? comments.join(' ').strip.presence : comments.first?.try(&.presence)
+          current = parse_header(text, "#{filename}:#{number}", doc, groups)
           body = :empty
           indent = nil
         elsif current
@@ -79,6 +104,7 @@ module Ruto
           raise Error.new("#{filename}:#{number}: unexpected indentation. Start a task at the left margin with 'name:'")
         end
         comments.clear
+        groups = nil
       end
       yield finish(current, body) if current
     end
@@ -90,7 +116,7 @@ module Ruto
       task
     end
 
-    private def self.parse_header(text : String, location : String, doc : String?) : Task
+    private def self.parse_header(text : String, location : String, doc : String?, groups : Array(String)?) : Task
       header = text.partition('#').first
       unless match = HEADER.match(header)
         raise Error.new("#{location}: invalid task header #{header.inspect}. " \
@@ -120,7 +146,7 @@ module Ruto
           raise Error.new("#{location}: invalid dependency '#{name}'. Separate task names with spaces")
         end
       end
-      Task.new(match[1], conditions, dependencies, location, doc)
+      Task.new(match[1], conditions, dependencies, location, doc, groups)
     end
 
     private def self.parse_check(task : Task, text : String, location : String, body : Symbol) : String

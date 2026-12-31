@@ -17,6 +17,7 @@ module Ruto
     @error_prefix : String
     @file : String?
     @using_tool : String?
+    @group : String?
     @mode : Symbol?
     @dry_run = false
     @all = false
@@ -67,24 +68,23 @@ module Ruto
           @output.puts changed ? "Formatted #{path}" : "#{path} is already formatted."
           return 0
         end
-        if @mode == :list && !@json
-          entries = File.open(file) { |io| Parser.listing(io, path) }
-          @error.puts "#{@error_prefix} #{ProjectFile.empty_hint(path)}" if entries.empty?
-          # A single very long name should not pad every other line.
-          width = entries.each_key.max_of? { |name| name.size <= LIST_COLUMN_LIMIT ? name.size : 0 } || 0
-          entries.each do |name, doc|
-            if doc
-              padding = " " * (Math.max(0, width - name.size) + 2)
-              @output.puts "#{@style.accent(name)}#{padding}#{doc}"
-            else
-              @output.puts @style.accent(name)
-            end
+        if @mode == :groups
+          names = File.open(file) { |io| Parser.group_names(io, path) }
+          if @json
+            @output.puts names.to_a.to_json
+          else
+            names.each { |name| @output.puts @style.accent(name) }
           end
+          return 0
+        end
+        if @mode == :list
+          list = File.open(file) { |io| Parser.listing(io, path, include_commands: @json) }
+          print_list(list, path)
           return 0
         end
         include_commands = !@mode.in?(:lint, :tree, :doctor, :why)
         tasks = File.open(file) { |io| Parser.parse(io, path, include_commands: include_commands) }
-        if tasks.empty? && !@mode.in?(:list, :lint) && !(@mode == :doctor && @json && @targets.empty?)
+        if tasks.empty? && @mode != :lint && !(@mode == :doctor && @json && @targets.empty?)
           hint = ProjectFile.empty_hint(path)
           raise Error.new(hint) unless @mode == :doctor && @targets.empty?
           @output.puts hint
@@ -98,6 +98,31 @@ module Ruto
       2
     end
 
+    private def print_list(list : TaskList, path : String) : Nil
+      if (group = @group) && !list.groups.includes?(group)
+        raise Error.new("unknown group '#{group}'.#{Ruto.suggestion(group, list.groups)} " \
+                        "To list groups, run\n  #{Ruto.invocation(@file)} --groups")
+      end
+      return Inspector.list_json(list, @output, @group) if @json
+      @error.puts "#{@error_prefix} #{ProjectFile.empty_hint(path)}" if list.descriptions.empty?
+      first = true
+      list.each_section(@group) do |label, names|
+        @output.puts unless first
+        first = false
+        @output.puts @style.accent("[#{label}]") if label
+        indent = label ? "  " : ""
+        # A single very long name should not pad every other line.
+        width = names.max_of? { |name| name.size <= LIST_COLUMN_LIMIT ? name.size : 0 } || 0
+        names.each do |name|
+          @output << indent << @style.accent(name)
+          if doc = list.descriptions[name]
+            @output << " " * (Math.max(0, width - name.size) + 2) << doc
+          end
+          @output.puts
+        end
+      end
+    end
+
     private def parse(args : Array(String)) : OptionParser
       separator = args.index("--")
       @arguments = args[(separator + 1)..] if separator
@@ -108,6 +133,7 @@ module Ruto
 
           #{@style.accent("Usage:")}
             ruto                              List task names and descriptions
+            ruto --group NAME                 List tasks in one group
             ruto [OPTIONS] TASK... [-- ARGS]  Pass ARGS to the last named task
             ruto --profile TASK...            Run tasks and summarize timings
             ruto --dry-run TASK... [--json]   Preview the complete plan
@@ -145,8 +171,14 @@ module Ruto
         opts.on("-q", "--quiet", "Hide progress but keep task output and errors") { @quiet = true }
         opts.on("--verbose", "Show choices, commands, and elapsed time") { @verbose = true }
         opts.on("--profile", "Report task times and total execution time on stderr") { @profile = true }
-        opts.on("--json", "Print --list, --dry-run or --doctor as JSON") { @json = true }
+        opts.on("--json", "Print listings, --dry-run or --doctor as JSON") { @json = true }
         opts.on("-l", "--list", "List task names and descriptions (default)") { mode(:list) }
+        opts.on("--groups", "List group names in declaration order") { mode(:groups) }
+        opts.on("--group NAME", "Show only tasks in NAME without running them") do |name|
+          raise Error.new("missing group name. Use --group NAME") if name.blank? || name.starts_with?('-')
+          raise Error.new("pass one group with --group NAME") if @group
+          @group = name
+        end
         opts.on("--show", "Show candidate availability, checks, and commands") { mode(:show) }
         opts.on("--doctor", "Report tool and task availability") { mode(:doctor) }
         opts.on("--lint", "Check every candidate independently of PATH") { mode(:lint) }
@@ -206,6 +238,10 @@ module Ruto
     end
 
     private def validate(has_separator : Bool) : Nil
+      if @group
+        raise Error.new("--group only filters the task list. Use ruto --group NAME") if @mode && @mode != :list
+        @mode = :list
+      end
       raise Error.new("--all requires --tree") if @all && @mode != :tree
       raise Error.new("--check requires --fmt") if @check && @mode != :fmt
       raise Error.new("choose either --tools or --without") if @simulate && @without
@@ -233,10 +269,11 @@ module Ruto
           raise Error.new("Usage: ruto --#{@mode} TASK") unless @targets.size == 1
         when :completions
           raise Error.new("Usage: ruto --completions SHELL") unless @targets.size == 1
-        when :list, :help
+        when :list, :groups, :help
           unless @targets.empty?
             command = "#{Ruto.invocation(@file)} --show #{Process.quote([@targets.first])}"
-            raise Error.new("--#{@mode} takes no task names. To inspect a task, run\n  #{command}")
+            action = @group ? "group" : @mode
+            raise Error.new("--#{action} takes no task names. To inspect a task, run\n  #{command}")
           end
         else
           raise Error.new("unexpected arguments. Run 'ruto --help' for usage") unless @targets.empty?
@@ -247,7 +284,7 @@ module Ruto
         end
         @mode = :list
       end
-      raise Error.new("--json requires --list, --dry-run or --doctor") if @json && !@mode.in?(:list, :doctor) && !@dry_run
+      raise Error.new("--json requires --list, --groups, --dry-run or --doctor") if @json && !@mode.in?(:list, :groups, :doctor) && !@dry_run
     end
 
     private def mode(value : Symbol) : Nil
@@ -256,10 +293,6 @@ module Ruto
     end
 
     private def dispatch(tasks : Array(Task), invocation_dir : String) : Int32
-      if @mode == :list
-        Inspector.list_json(tasks, @output)
-        return 0
-      end
       if @mode == :lint
         problems = Linter.new(tasks).issues
         unless problems.empty?

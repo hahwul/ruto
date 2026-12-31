@@ -1,6 +1,27 @@
 require "./cli_helper"
 
 describe "shell completions" do
+  it "offers group names, filters list options and keeps metadata out of task descriptions" do
+    Project.open("# @group Dev tools\n# Build.\nbuild:\n  log run\n# @group Docs\ndocs: build") do |project|
+      project.tool("log")
+      project.run("--complete", "--g").output.lines.should eq(%w[--groups --group])
+      project.run("--complete", "--group", "D").output.lines.should eq(["Dev tools", "Docs"])
+      project.run("--complete", "--list", "--group=Dev").output.should eq("--group=Dev tools\n")
+      project.run("--complete", "--json", "--groups", "").output.should be_empty
+      project.run("--complete", "--groups", "--j").output.should eq("--json\n")
+      project.run("--complete", "--group", "Docs", "--").output.lines.should eq(%w[--file --list --json])
+      project.run("--complete", "--group=Docs", "").output.should be_empty
+      project.run("--complete", "--dry-run", "--g").output.should be_empty
+      project.run("--complete", "build", "--g").output.should be_empty
+      project.run("--complete-docs", "b").output.should eq("build\tBuild.\n")
+      File.write(File.join(project.dir, "Other"), "# @group Other\nx:\n  :")
+      project.run("--complete", "-f", "Other", "--group", "").output.should eq("Other\n")
+      File.write(File.join(project.dir, "Rutofile"), "# @group Dev\nbuild:\n  log body\nbad header")
+      project.run("--complete", "--group", "").output.should be_empty
+      project.calls.should be_empty
+    end
+  end
+
   it "generates a script for each supported shell outside a project" do
     Project.open do |project|
       %w[bash zsh fish].each do |name|
@@ -58,7 +79,7 @@ describe "shell completions" do
     Project.open(Project::EXAMPLE) do |project|
       File.write(File.join(project.dir, "Other"), "ship [zip]:\n  zip")
       project.run("--complete", "-fOther", "").output.lines.should eq(["ship"])
-      %w[--list -l --fmt --lint --init].each do |mode|
+      %w[--list -l --fmt --lint --init --groups].each do |mode|
         project.run("--complete", mode, "").output.should be_empty
       end
       %w[--tree --show --doctor --why].each do |mode|
@@ -116,7 +137,7 @@ describe "shell completions" do
   # capture the words passed to the line editor's compadd builtin.
   if bash_path = Process.find_executable("bash")
     it "handles Bash splitting option values at the equals sign" do
-      Project.open("build [docker]:\n  :\nbundle [cc]:\n  :") do |project|
+      Project.open("# @group Dev tools\nbuild [docker]:\n  :\nbundle [cc]:\n  :") do |project|
         spec = <<-'BASH'
           eval "$(ruto --completions bash)"
           COMP_WORDS=(ruto --using = dock)
@@ -127,12 +148,16 @@ describe "shell completions" do
           COMP_CWORD=4
           _ruto
           printf '%s\n' "${COMPREPLY[@]}"
+          COMP_WORDS=(ruto --group = Dev)
+          COMP_CWORD=3
+          _ruto
+          printf '%s\n' "${COMPREPLY[@]}"
           BASH
         output = IO::Memory.new
         env = {"PATH" => "#{File.dirname(Project::BINARY)}:/usr/bin:/bin", "HOME" => project.dir}
         Process.run(bash_path, ["--noprofile", "--norc", "-c", spec], chdir: project.dir, env: env,
           clear_env: true, output: output, error: :inherit).success?.should be_true
-        output.to_s.lines.should eq(%w[docker build])
+        output.to_s.lines.should eq(["docker", "build", "Dev\\ tools"])
       end
     end
   end

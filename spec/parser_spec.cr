@@ -111,7 +111,7 @@ describe Ruto::Parser do
     task = Ruto::Parser.parse(IO::Memory.new(source)).first
     task.name.should eq("hello")
     task.commands.should eq([Ruto::Command.new("echo '\uFEFFhi'  ", "Rutofile:2")])
-    Ruto::Parser.listing(source).should eq({"hello" => nil})
+    Ruto::Parser.listing(source).descriptions.should eq({"hello" => nil})
   end
 
   it "uses identical diagnostics for listing and running invalid files" do

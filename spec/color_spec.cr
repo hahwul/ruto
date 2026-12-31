@@ -24,8 +24,8 @@ describe "terminal colors" do
     with_terminal do
       with_temp_dir do |dir|
         path = File.join(dir, "Rutofile")
-        File.write(path, "build [cc]:\n  echo build")
-        [%w[--json --list], %w[--dry-run --json --tools cc build],
+        File.write(path, "# @group Dev\nbuild [cc]:\n  echo build")
+        [%w[--json --list], %w[--json --group Dev], %w[--json --groups], %w[--dry-run --json --tools cc build],
          %w[--doctor --json], %w[--json --doctor --tools cc build]].each do |args|
           terminal = TerminalBuffer.new
           Ruto::CLI.new(terminal, IO::Memory.new).run(["-f", path] + args).should eq(0)
@@ -40,6 +40,7 @@ describe "terminal colors" do
     with_terminal do
       with_temp_dir do |dir|
         File.write(File.join(dir, "Rutofile"), <<-RUTO)
+          # @group Dev
           # Build a local artifact.
           build [ruto_missing_executable]:
             echo local
@@ -50,7 +51,7 @@ describe "terminal colors" do
           test-all: build
           RUTO
         Dir.cd(dir) do
-          [[] of String, %w[-l], %w[--list], %w[--show build], %w[--doctor],
+          [[] of String, %w[-l], %w[--list], %w[--groups], %w[--group Dev], %w[--show build], %w[--doctor],
            %w[--dry-run build], %w[--why build], %w[--help], %w[--version], %w[--lint]].each do |args|
             terminal = TerminalBuffer.new
             pipe = IO::Memory.new

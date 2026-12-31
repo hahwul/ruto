@@ -84,10 +84,11 @@ module Ruto
     getter dependencies : Array(String)
     getter location : String
     getter doc : String?
+    getter groups : Array(String)?
     property check : Command?
     getter commands : Array(Command) { [] of Command }
 
-    def initialize(@name, @conditions, @dependencies, @location, @doc = nil)
+    def initialize(@name, @conditions, @dependencies, @location, @doc = nil, @groups = nil)
       @os = @conditions.find(&.starts_with?("os:")).try &.lchop("os:")
     end
 

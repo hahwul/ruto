@@ -15,6 +15,25 @@ deps [shards]:
     shards install
 ```
 
+## Task groups
+
+Put `# @group NAME` in the comment block directly above a task. Repeat the annotation for each group. A blank line ends the block.
+
+```text
+# @group Development
+# @group Quality checks
+# Run the specs.
+test [crystal]:
+    crystal spec
+
+test [docker]:
+    docker compose run --rm test
+```
+
+Run `ruto` to see both sections or `ruto --group "Quality checks"` to filter the list. Group names are case-sensitive. The two implementations of `test` share their groups. Running `ruto test` still selects the first available route.
+
+Ruto lists ungrouped tasks first, then groups in declaration order. Without annotations, the list stays flat.
+
 ## Conditions
 
 Use square brackets to name an executable on `PATH`. Separate conditions with commas. Each one must match. An unguarded task needs only its dependencies.

@@ -2,7 +2,7 @@ require "./project_file"
 
 module Ruto
   module Completions
-    OPTIONS = %w[--file -f --using --dry-run --why --tools --without --tree --all --list -l --json --show --doctor --lint --init --fmt --check --quiet -q --verbose --profile --completions --help -h --version -v]
+    OPTIONS = %w[--file -f --using --dry-run --why --tools --without --tree --all --list -l --groups --group --json --show --doctor --lint --init --fmt --check --quiet -q --verbose --profile --completions --help -h --version -v]
     SHELLS  = %w[bash zsh fish]
 
     # A user can type modifiers before the action, as in --json --dry-run.
@@ -14,10 +14,11 @@ module Ruto
       "--tree"    => %w[--using --tools --without --all],
       "--show"    => %w[--tools --without],
       "--doctor"  => %w[--tools --without --json],
-      "--list"    => %w[--json],
+      "--list"    => %w[--json --group],
+      "--groups"  => %w[--json],
       "--fmt"     => %w[--check],
     }
-    private NO_TARGET  = %w[--list --lint --init --fmt]
+    private NO_TARGET  = %w[--list --groups --lint --init --fmt]
     private ONE_TARGET = %w[--tree --show --doctor --why]
 
     def self.script(shell : String) : String
@@ -46,8 +47,8 @@ module Ruto
           file = word
         when "--using"
           tool = word
-        when "--tools", "--without"
-          # A simulation value changes availability, not the list of tasks.
+        when "--tools", "--without", "--group"
+          # These values aren't task names.
         when "--completions"
           return
         else
@@ -56,12 +57,13 @@ module Ruto
             return
           when "-l"
             mode = "--list"
-          when "--list", "--lint", "--init", "--fmt", "--show", "--tree", "--doctor", "--dry-run", "--why"
+          when "--list", "--groups", "--lint", "--init", "--fmt", "--show", "--tree", "--doctor", "--dry-run", "--why"
             mode = word
           when "--file", "-f", "--completions"
             pending = word
             next
-          when "--using", "--tools", "--without"
+          when "--using", "--tools", "--without", "--group"
+            return if word == "--group" && flags.includes?(word)
             flags << word
             pending = word
             next
@@ -86,7 +88,8 @@ module Ruto
       inline = ""
       if !pending && prefix.starts_with?("--")
         option, separator, value = prefix.partition('=')
-        if !separator.empty? && option.in?("--using", "--tools", "--without")
+        if !separator.empty? && option.in?("--using", "--tools", "--without", "--group")
+          return if option == "--group" && flags.includes?(option)
           pending = option
           inline = "#{option}="
           prefix = value
@@ -103,16 +106,20 @@ module Ruto
           next if file && option.in?("-f", "--file")
           puts option
         end
-      elsif !pending || pending.in?("--using", "--tools", "--without")
+      elsif !pending || pending.in?("--using", "--tools", "--without", "--group")
         if pending
           return unless option_allowed?(pending, mode, flags, targets.size)
         else
-          return if flags.includes?("--check") || NO_TARGET.includes?(mode)
+          return if flags.includes?("--check") || flags.includes?("--group") || NO_TARGET.includes?(mode)
           return if ONE_TARGET.includes?(mode) && !targets.empty?
         end
         ProjectFile.open(file) do |path, label|
           File.open(path) do |io|
-            if pending
+            if pending == "--group"
+              Parser.group_names(io, label).each do |name|
+                puts inline + name if name.starts_with?(prefix)
+              end
+            elsif pending
               suggest_tools(io, label, prefix, inline, pending == "--using" ? targets : Set(String).new)
             else
               suggest_tasks(io, label, prefix, tool, docs)
@@ -183,7 +190,7 @@ module Ruto
           # Readline normally splits --using=docker into three words.
           for word in "${COMP_WORDS[@]:1:COMP_CWORD-1}"; do
               case "$prev:$word" in
-                  --using:=|--tools:=|--without:=|--file:=) continue ;;
+                  --using:=|--tools:=|--without:=|--file:=|--group:=) continue ;;
               esac
               words+=("$word")
               prev=$word
@@ -193,6 +200,9 @@ module Ruto
               while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -f -- "$cur")
           else
               while IFS=$'\t' read -r word doc; do
+                  if [[ $prev == --group || $cur == --group=* ]]; then
+                      printf -v word '%q' "$word"
+                  fi
                   COMPREPLY+=("$word")
                   [[ -n $doc ]] && hints+=$'\n'"$word  $doc"
               done < <(
