@@ -106,11 +106,13 @@ bin/ruto -f examples/hello/Rutofile --show build
 bin/ruto -f examples/hello/Rutofile --dry-run --using docker build
 ```
 
-- `--doctor` lists the declared tools, their paths or missing status, and each task's availability after resolving dependencies. `--doctor build` explains problems with one task and suggests available routes. Follow-up inspection commands keep the selected file and simulated tools. Neither command runs the tools, contacts services, or installs anything.
+- `--doctor` lists the declared tools and each task's availability. For blocked tasks it shows one cause for each of the first two routes, such as `missing tool 'shards'` or `blocked by 'deps'`. Use `--doctor build` for the full explanation and available routes. Follow-up inspection commands keep the selected file and simulated tools. Neither command runs the tools, contacts services, or installs anything.
 - `--show build` shows **every** implementation, including alternatives after the winner. It marks the automatic choice, explains blocked candidates, and displays source locations, prerequisites, checks, and commands.
 - `--using docker build` limits selection to `build [docker]`. Remove `--dry-run` to execute that route. If Docker is missing or its prerequisites cannot run, the command exits 2. When several declarations use the same tool, the first complete one wins.
 
-For multiple targets, `--using` applies to every name on the command line. Dependencies keep their usual automatic selection unless also named on the command line. An unguarded declaration never matches `--using`. A candidate requiring several tools must still satisfy all its conditions. Use a single executable name with `--using`. Ruto rejects conflicting `--using` or `--file` values before running tasks.
+For multiple targets, `--using` applies to every name on the command line. Dependencies keep their usual automatic selection unless also named on the command line. When a blocked target has alternatives excluded by `--using`, Ruto suggests a `--dry-run` for all requested targets with automatic selection. The suggestion omits arguments after `--`.
+
+An unguarded declaration never matches `--using`. A candidate requiring several tools must still satisfy all its conditions. Use a single executable name with `--using`. Ruto rejects conflicting `--using` or `--file` values before running tasks.
 
 ### Simulate another toolchain
 
@@ -323,7 +325,9 @@ Ruto automatically colors task names and status messages on compatible terminals
 
 Success returns 0. Ruto returns 2 for invalid arguments, file or syntax errors, undefined tasks, cycles, lint findings, and unavailable execution plans. `--doctor` and `--show` treat missing tools as information and return 2 for invalid definitions they encounter. A failing body command returns its own exit code, including 2 if that was its status. The diagnostic identifies the command's source line. Only run Rutofiles you trust.
 
-On macOS and Linux Ruto forwards `SIGINT`, `SIGTERM`, and `SIGHUP` to the active shell and waits for it to finish. Cancellation stops the plan, even if the shell handles the signal and exits successfully. Signal exits use 128 plus the signal number, for example 130 for `SIGINT`. Scripts that start their own background processes are responsible for their cleanup.
+On macOS and Linux, Ruto forwards `SIGINT`, `SIGTERM`, and `SIGHUP` and waits for the active shell to finish. With all three standard streams redirected, Ruto gives each command or check its own process group. Sending a signal to Ruto also reaches the pipeline in that group. With a terminal attached, the shell stays in the terminal's foreground group for input and Ctrl+C. A signal sent directly to Ruto in this mode is forwarded to the shell.
+
+Cancellation stops the plan even if the shell handles the signal and exits successfully. Signal exits use 128 plus the signal number, for example 130 for `SIGINT`. Scripts remain responsible for detached jobs and processes that ignore the signal.
 
 ### Shell completions
 

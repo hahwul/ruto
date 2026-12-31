@@ -51,7 +51,7 @@ module Ruto
       "Ruto checks files relative to '#{Dir.current}' before any task runs." if @missing_file
     end
 
-    private def availability_hint(name : String) : String
+    private def availability_hint(roots : Array(String), blocked : Set(String)) : String
       hints = [] of String
       if hint = file_hint
         hints << hint
@@ -59,8 +59,8 @@ module Ruto
       unless @missing_tools.empty?
         hints << (simulated? ? "Check the simulated tools and project conditions." : "Check PATH and executable permissions.")
       end
-      if (pinned = @forced[name]?) && pinned.size < @candidates[name].size
-        hints << "To preview automatic selection without --using, run\n  #{invocation(inspection: true)} --dry-run #{name}"
+      if @forced.any? { |name, pinned| blocked.includes?(name) && pinned.size < @candidates[name].size }
+        hints << "To preview automatic selection without --using, run\n  #{invocation(inspection: true)} --dry-run #{Process.quote(roots)}"
       end
       hints.empty? ? "Add an alternative for #{@os} in #{@file || "Rutofile"}." : hints.join('\n')
     end
@@ -91,7 +91,8 @@ module Ruto
       roots.each do |name|
         next if choose(name)
         reasons = rejections(name, reported).join("\n  ")
-        raise Error.new("no runnable candidate for '#{name}':\n  #{reasons}\n#{availability_hint(name)}")
+        reported << name
+        raise Error.new("no runnable candidate for '#{name}':\n  #{reasons}\n#{availability_hint(roots, reported)}")
       end
 
       ExecutionPlan.new(roots, @selected) do |task|
@@ -162,22 +163,45 @@ module Ruto
 
     # Share decisions across the inventory. Full plans for every root would
     # repeatedly traverse the same dependency chains.
-    def each_status(& : String, Task?, String? ->) : Nil
+    def each_status(& : String, Task?, String?, String? ->) : Nil
       reset
       invalid = {} of String => String
       @candidates.each_key do |name|
         if origin = invalid[name]?
-          yield name, nil, "see '#{origin}'"
+          yield name, nil, "see '#{origin}'", nil
           next
         end
         begin
           task = choose(name, invalid)
         rescue ex : Error
-          yield name, nil, ex.message
+          yield name, nil, ex.message, nil
           next
         end
-        yield name, task, nil
+        yield name, task, nil, task ? nil : blocker_summary(name)
       end
+    end
+
+    # Doctor already resolved this task. Show one local cause per route and
+    # leave the full chain to --show, even when a prerequisite is shared.
+    private def blocker_summary(name : String) : String
+      routes = @candidates[name]
+      return first_blocker(routes.first) if routes.size == 1
+      summary = routes.first(2).map { |task| first_blocker(task) }.uniq.join(" / ")
+      routes.size > 2 ? "#{summary} (+#{routes.size - 2} more)" : summary
+    end
+
+    private def first_blocker(task : Task) : String
+      each_missing_condition(task) do |kind, value|
+        case kind
+        when :os   then return "requires #{value}"
+        when :file then return "missing file '#{value}'"
+        when :tool
+          return "'#{value}' excluded by --without" if @without.try(&.includes?(value))
+          return "missing tool '#{value}'"
+        end
+      end
+      dependency = task.dependencies.find! { |dep| @unavailable.includes?(dep) }
+      "blocked by '#{dependency}'"
     end
 
     def executable(tool : String) : String?
@@ -281,33 +305,41 @@ module Ruto
     end
 
     private def available?(task : Task) : Bool
-      return true if task.conditions.empty?
-      (!task.os || task.os == @os) && task.tools.all? { |tool| executable(tool) } &&
-        task.files.all? { |path| file_available?(path) }
+      each_missing_condition(task) { return false }
+      true
+    end
+
+    # Planning and the inventory can stop on the first failure. Detailed
+    # inspection uses the same tests but collects every missing condition.
+    private def each_missing_condition(task : Task, & : Symbol, String ->) : Nil
+      return if task.conditions.empty?
+      if os = task.os
+        yield :os, os if os != @os
+      end
+      task.tools.each { |tool| yield :tool, tool unless executable(tool) }
+      task.files.each { |file| yield :file, file unless file_available?(file) }
     end
 
     def missing_conditions(task : Task) : Array(String)
       missing = [] of String
-      return missing if task.conditions.empty?
-      if task.os && task.os != @os
-        missing << "requires #{task.os} (current OS: #{@os})"
-      end
-      task.files.each do |path|
-        next if file_available?(path)
-        @missing_file = true if !task.os || task.os == @os
-        missing << "missing file '#{path}'"
-      end
-      task.tools.each do |tool|
-        next if executable(tool)
-        @missing_tools << tool if !task.os || task.os == @os
-        detail = if @simulate
-                   "missing from simulated tools"
-                 elsif @without.try(&.includes?(tool))
-                   "excluded by --without"
-                 else
-                   "missing or not executable on PATH"
-                 end
-        missing << "'#{tool}' #{detail}"
+      each_missing_condition(task) do |kind, value|
+        case kind
+        when :os
+          missing << "requires #{value} (current OS: #{@os})"
+        when :file
+          @missing_file = true if !task.os || task.os == @os
+          missing << "missing file '#{value}'"
+        when :tool
+          @missing_tools << value if !task.os || task.os == @os
+          detail = if @simulate
+                     "missing from simulated tools"
+                   elsif @without.try(&.includes?(value))
+                     "excluded by --without"
+                   else
+                     "missing or not executable on PATH"
+                   end
+          missing << "'#{value}' #{detail}"
+        end
       end
       missing
     end

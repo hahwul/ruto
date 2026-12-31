@@ -122,7 +122,7 @@ module Ruto
       invalid = false
       blocked = false
       statuses = String.build do |io|
-        @resolver.each_status do |name, task, error|
+        @resolver.each_status do |name, task, error, reason|
           io << "  " << @style.accent(name) << "  "
           if error
             invalid = true
@@ -134,7 +134,7 @@ module Ruto
             end
           else
             blocked = true
-            io << @style.warning("unavailable")
+            io << @style.warning("unavailable") << " - " << reason
           end
           io << '\n'
         end

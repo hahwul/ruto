@@ -9,6 +9,7 @@ Run `ruto` to list tasks. Run `ruto build test` to plan both tasks together. Onl
 
 - `ruto --list --json` prints machine-readable task definitions.
 - `ruto --show build` shows all candidates and their commands.
+- `ruto --doctor` lists tools and task availability. Blocked tasks show a cause for each of the first two routes, such as `missing tool 'shards'` or `blocked by 'deps'`.
 - `ruto --doctor build` explains missing conditions and suggests available routes.
 - `ruto --tree --all build` shows every reachable alternative. A check mark means available. Only the steps in the execution plan carry `(selected)`. This view also checks inactive branches for undefined tasks and cycles.
 
@@ -28,7 +29,7 @@ Use `--dry-run --json` in scripts and editors. Read `steps` in execution order, 
 
 ## Run a task
 
-- `ruto --using docker build` restricts the requested task to a matching implementation. Pass one tool name.
+- `ruto --using docker build` restricts the requested task to a matching implementation. Pass one tool name. For multiple targets the restriction applies to every requested task, including those that also serve as dependencies.
 - `ruto -f examples/hello/Rutofile build` reads a specific file.
 - `ruto -q build` hides Ruto progress and keeps command output.
 - `ruto --verbose build` prints choices, commands and timings.
@@ -48,3 +49,5 @@ After installing completion, type `ruto build test --using ` and press Tab to se
 ## Exit codes
 
 Success returns 0. Ruto reports its own errors with code 2. A failed shell command returns its original exit code, even when that code is 2. Progress and diagnostics go to standard error.
+
+On macOS and Linux, cancellation stops the plan. Ctrl+C in a terminal normally returns 130. With all three standard streams redirected, Ruto forwards `SIGINT`, `SIGTERM`, and `SIGHUP` to the active command's process group so pipeline stages receive the signal together. Detached jobs need their own cleanup.

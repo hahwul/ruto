@@ -279,11 +279,31 @@ describe "candidate inspection and selection" do
       result.output.should contain("crystal  available (#{project.path}/crystal)")
       result.output.should contain("shards  missing")
       result.output.should contain("build  available via docker")
-      result.output.should contain("release  unavailable")
+      result.output.should contain("deps  unavailable - missing tool 'shards'")
+      result.output.should contain("test  unavailable - blocked by 'deps'")
+      result.output.should contain("release  unavailable - blocked by 'test'")
       project.tool("shards")
       ready = project.run("--doctor")
       ready.output.should contain("build  available via crystal")
       ready.output.should contain("release  available")
+      project.calls.should be_empty
+    end
+  end
+
+  it "summarizes blocked alternatives without expanding the whole tree in --doctor" do
+    Project.open(<<-RUTO) do |project|
+      build [file:Makefile]:
+          make
+      build [docker]:
+          docker build
+      build [cc]:
+          cc
+      RUTO
+      project.tool("docker")
+      result = project.run("--doctor", "--without", "docker")
+      result.code.should eq(0)
+      result.output.should contain("build  unavailable - missing file 'Makefile' / 'docker' excluded by --without (+1 more)")
+      result.output.should contain("ruto --without docker --show TASK")
       project.calls.should be_empty
     end
   end
@@ -338,6 +358,28 @@ describe "candidate inspection and selection" do
       result.error.should contain("'shards' missing")
       result.error.should_not contain("docker")
       project.run("--using", "docker", "build", "test").error.should contain("no [docker] candidate for 'test'")
+      project.calls.should be_empty
+    end
+  end
+
+  it "keeps all targets when a pinned prerequisite blocks another requested task" do
+    Project.open(<<-RUTO) do |project|
+      release [cc]: build
+          cc release
+      build [cc]: prepare
+          cc build
+      build [docker]:
+          docker build
+      prepare [cmake]:
+          cmake
+      RUTO
+      result = project.run("--dry-run", "--tools", "cc,docker", "--using", "cc", "release", "build", "--", "private-arg")
+      result.code.should eq(2)
+      result.error.should contain("requires prepare")
+      preview = %w[--tools cc,docker --dry-run release build]
+      result.error.should contain(Process.quote(["ruto"] + preview))
+      result.error.should_not contain("private-arg")
+      project.run(preview).output.should contain("build [docker]")
       project.calls.should be_empty
     end
   end

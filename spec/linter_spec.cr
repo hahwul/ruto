@@ -89,6 +89,18 @@ describe Ruto::Linter do
     Ruto::Linter.new(Ruto::Parser.parse(input)).issues.should be_empty
   end
 
+  it "reports each cycle without duplicating the entire chain leading into it" do
+    input = String.build do |io|
+      2_000.times { |i| io.puts "t#{i}: t#{i + 1} t#{i}" }
+      io.puts "t2000: nested\nnested: t2000"
+    end
+    issues = Ruto::Linter.new(Ruto::Parser.parse(input)).issues
+    issues.size.should eq(2_001)
+    issues.first.should eq("Rutofile:2002: potential circular dependency: t2000 -> nested -> t2000")
+    issues[1].should eq("Rutofile:2000: potential circular dependency: t1999 -> t1999")
+    issues.last.should eq("Rutofile:1: potential circular dependency: t0 -> t0")
+  end
+
   it "keeps reporting every broken reference in a large batch of typos" do
     source = String.build do |io|
       1000.times { |i| io.puts "task#{i}: mask#{i}" }

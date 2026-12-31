@@ -34,10 +34,10 @@ module Ruto
   def self.dependency_order(groups : Hash(String, Array(Task)), roots, & : Task, String ->) : Array(String)
     order = [] of String
     done = Set(String).new
-    active = Set(String).new
+    active = {} of String => Int32
     roots.each do |root|
       next if done.includes?(root)
-      active << root
+      active[root] = 0
       stack = [{root, 0, 0}]
       while frame = stack.pop?
         name, candidate, index = frame
@@ -45,11 +45,17 @@ module Ruto
           if dep = task.dependencies[index]?
             stack << {name, candidate, index + 1}
             next if done.includes?(dep) || !groups.has_key?(dep)
-            if active.add?(dep)
-              stack << {dep, 0, 0}
-            else
-              path = stack.map(&.first).push(dep).join(" -> ")
+            if start = active[dep]?
+              # Only the suffix from the repeated task is part of the cycle.
+              # Copying the whole ancestry for every short cycle is quadratic.
+              path = String.build do |io|
+                (start...stack.size).each { |i| io << stack[i].first << " -> " }
+                io << dep
+              end
               yield task, path
+            else
+              active[dep] = stack.size
+              stack << {dep, 0, 0}
             end
           else
             stack << {name, candidate + 1, 0}

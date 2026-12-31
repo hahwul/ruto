@@ -152,6 +152,14 @@ module Ruto
         opts.invalid_option do |flag|
           # Prefer a close Ruto spelling over recommending a real execution
           # for a mistyped preview flag. Short task flags are often unrelated.
+          option = flag.partition('=').first
+          if option == "--dry-run"
+            raise Error.new("--dry-run takes no value. Use --dry-run to preview without executing")
+          end
+          if (option.bytesize >= 4 && "--dry-run".starts_with?(option)) ||
+             !Ruto.suggestion(option, {"--dry-run"}, tolerance: 2).empty?
+            raise Error.new("unknown option '#{option}'. Did you mean '--dry-run'? Run 'ruto --help' for usage")
+          end
           forward = argument_hint(args, flag) unless @mode
           if forward && !flag.starts_with?("--")
             raise Error.new("unknown option '#{flag}'.#{forward}")
@@ -176,6 +184,11 @@ module Ruto
       return unless index && index > 0
       task = args[index - 1]
       return unless Parser.valid_name?(task) && @targets.includes?(task)
+      # Truncating a longer invocation here could drop --dry-run, -f or
+      # --using. Do not guess which later words belong to the task.
+      if index < args.size - 1
+        return " Put Ruto options and task names before '--' and task arguments after it."
+      end
       command = Process.quote(["ruto"] + args[0...index] + ["--", flag])
       " To pass it to '#{task}', use\n  #{command}"
     end

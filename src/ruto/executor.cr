@@ -1,4 +1,5 @@
 require "./execution_plan"
+require "./shell"
 
 module Ruto
   class Executor
@@ -13,7 +14,7 @@ module Ruto
       @style = Style.new(@log)
       # A task may need to interpret a caller-relative path. Keep its argv
       # literal and give every child the original directory without mutating ENV.
-      @environment = {"RUTO_INVOCATION_DIR" => invocation_dir}
+      @shell = Shell.new({"RUTO_INVOCATION_DIR" => invocation_dir})
     end
 
     def self.run(plan : ExecutionPlan, log : IO = STDERR, quiet = false, verbose = false, *, invocation_dir : String = Dir.current) : Int32
@@ -42,7 +43,9 @@ module Ruto
     # A caller can signal Ruto directly, without signalling the foreground group.
     def cancel(signal : Signal) : Nil
       @cancelled ||= signal
-      @child.try &.signal(signal)
+      if child = @child
+        @shell.signal(child, signal)
+      end
     rescue ex : RuntimeError
       # The child may have exited between signal delivery and forwarding.
       raise ex unless ex.os_error == Errno::ESRCH
@@ -104,16 +107,6 @@ module Ruto
       code
     end
 
-    private def shell_path : String
-      {% if flag?(:win32) %}
-        git_shell = File.join(ENV["ProgramFiles"]? || "C:\\Program Files", "Git", "bin", "sh.exe")
-        return git_shell if File.file?(git_shell)
-        Process.find_executable("sh.exe") || raise Error.new("install Git for Windows or add sh.exe to PATH")
-      {% else %}
-        "/bin/sh"
-      {% end %}
-    end
-
     private def shell(command : Command, arguments : Array(String)?) : Process::Status
       if signal = @cancelled
         return Process::Status[signal]
@@ -122,16 +115,16 @@ module Ruto
       # separately as $1... so the shell never parses them as source text.
       argv = ["-c", "--", command.text]
       argv.push("/bin/sh").concat(arguments) if arguments
-      child = Process.new(shell_path, argv, env: @environment,
-        input: :inherit, output: :inherit, error: :inherit)
+      child = @shell.start(argv)
       @child = child
-      # Process.new can yield before we have a child handle to signal.
+      # Shell startup can yield before we have a child handle to signal.
       if pending = @cancelled
         cancel(pending)
       end
       status = child.wait
       # A trap in the shell can return success after the user cancelled.
       if signal = @cancelled
+        @shell.finish_cancellation(child, signal) if status.exit_signal?
         return Process::Status[signal]
       end
       status

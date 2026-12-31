@@ -91,7 +91,8 @@ every reachable alternative.
 .It Fl Fl show Ar task
 Inspect candidate bodies, checks, and availability.
 .It Fl Fl doctor Op Ar task
-Report tool availability or diagnose one task.
+Report tool availability and the first blocker for up to two routes per task.
+Name a task for a detailed diagnosis.
 .It Fl q , Fl Fl quiet
 Suppress progress, preserving command output and failures.
 .It Fl Fl verbose
@@ -120,5 +121,8 @@ disables colors when nonempty.
 Zero indicates success.
 Ruto errors return 2.
 Failed commands stop the plan and propagate their exit status without retrying.
+On macOS and Linux, cancellation returns 128 plus the signal number.
+When all standard streams are redirected, Ruto forwards SIGINT, SIGTERM,
+and SIGHUP to the active shell's process group.
 .Sh SEE ALSO
 .Xr sh 1

@@ -59,13 +59,36 @@ describe "ruto CLI" do
   it "distinguishes a misspelled Ruto option from a task argument" do
     Project.open("build:\n  log build") do |project|
       project.tool("log")
-      typo = project.run("build", "--dry-rn")
-      typo.code.should eq(2)
-      typo.error.should contain("Did you mean '--dry-run'?")
-      typo.error.should_not contain("build -- --dry-rn")
+      %w[--dry-rn --dyr-run --dry-urn --dry --dry-r -dry-run --dryrun=yes].each do |flag|
+        typo = project.run("build", flag)
+        typo.code.should eq(2)
+        typo.error.should contain("Did you mean '--dry-run'?")
+        typo.error.should_not contain("build -- ")
+      end
+      assigned = project.run("build", "--dry-run=false")
+      assigned.code.should eq(2)
+      assigned.error.should contain("--dry-run takes no value")
+      assigned.error.should_not contain("build -- ")
       project.run("--show", "build", "--bad").error.should_not contain("build -- --bad")
       project.run("--help", "build").error.should contain("ruto --show build")
       project.run("build", "-k").error.should contain("ruto build -- -k")
+      project.calls.should be_empty
+    end
+  end
+
+  it "never suggests running a command with later Ruto options dropped" do
+    Project.open("release:\n  log release") do |project|
+      project.tool("log")
+      [%w[--dry-run], %w[--using docker], %w[-f Another], %w[-- private-value]].each do |tail|
+        result = project.run(["release", "--filter"] + tail)
+        result.code.should eq(2)
+        result.error.should contain("Ruto options")
+        result.error.should contain("'--'")
+        result.error.should_not contain("ruto release -- --filter")
+        result.error.should_not contain("private-value")
+      end
+      preview = project.run("--dry-run", "release", "--filter")
+      preview.error.should contain("ruto --dry-run release -- --filter")
       project.calls.should be_empty
     end
   end
@@ -396,6 +419,34 @@ describe "ruto CLI" do
       end
     end
   end
+
+  {% if flag?(:darwin) || flag?(:linux) %}
+    {
+      "command" => "/bin/sh -c 'echo ready; read -r line; echo leaked > late' | /bin/cat",
+      "check"   => "? /bin/sh -c 'echo ready; /bin/cat; :' | /bin/cat",
+    }.each do |kind, line|
+      it "stops the entire #{kind} pipeline when only Ruto receives SIGTERM" do
+        Project.open("run:\n    #{line}\n    echo unexpected") do |project|
+          child = Process.new(Project::BINARY, ["run"], chdir: project.dir, input: :pipe, output: :pipe, error: :pipe)
+          begin
+            child.output.read_timeout = 5.seconds
+            child.error.read_timeout = 5.seconds
+            child.output.gets.should eq("ready")
+            child.signal(Signal::TERM)
+            # Both pipes must close while stdin is still open. A process
+            # forked just after "ready" can hold only stderr open.
+            child.output.gets_to_end.should be_empty
+            child.error.gets_to_end.should contain("SIGTERM")
+          ensure
+            child.input.close
+            status = child.wait
+          end
+          status.exit_code.should eq(143)
+          File.exists?(File.join(project.dir, "late")).should be_false
+        end
+      end
+    end
+  {% end %}
 
   it "does not leave a shell waiting for input when cancelled during startup" do
     with_temp_dir do |dir|
