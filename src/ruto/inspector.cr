@@ -50,11 +50,15 @@ module Ruto
       output.puts
     end
 
-    private def self.task_fields(json : JSON::Builder, task : Task) : Nil
+    protected def self.route_fields(json : JSON::Builder, task : Task) : Nil
       json.field "location", task.location
       json.field "description", task.doc
       json.field "conditions", task.conditions
       json.field "dependencies", task.dependencies
+    end
+
+    private def self.task_fields(json : JSON::Builder, task : Task) : Nil
+      route_fields(json, task)
       json.field "check", task.check.try(&.text)
       json.field "commands" do
         json.array { task.commands.each { |command| json.string(command.text) } }
@@ -96,30 +100,29 @@ module Ruto
 
     def show(name : String, advice = false) : Int32
       invalid = false
-      selected = false
       index = 0
       alternatives = [] of String
       matched = Set(String).new
-      @resolver.each_candidate(name) do |task, blockers, error|
-        invalid ||= error
+      @resolver.each_candidate(name) do |route|
+        task = route.task
+        invalid ||= route.invalid
         index += 1
         @output.puts "#{index}. #{@style.task(task)}"
         @output.puts "   #{task.doc}" if task.doc
         @output.puts "   Requires: #{task.dependencies.join(", ")}" unless task.dependencies.empty?
-        status = if error
+        status = if route.invalid
                    @style.error("invalid")
-                 elsif !blockers.empty?
+                 elsif !route.blockers.empty?
                    @style.warning("unavailable")
-                 elsif !selected && !invalid
-                   selected = true
+                 elsif route.selected
                    @style.success("available (selected)")
                  else
                    @style.success("available")
                  end
         @output.puts "   Status: #{status}"
-        blockers.each { |blocker| @output.puts "   Reason: #{blocker}" }
+        route.blockers.each { |blocker| @output.puts "   Reason: #{blocker}" }
         if advice
-          if blockers.empty?
+          if route.blockers.empty?
             # A tool already required by a viable earlier candidate would
             # pin that candidate instead of the one we are recommending.
             if tool = task.tools.find { |name| !matched.includes?(name) }
@@ -168,8 +171,7 @@ module Ruto
           io << '\n'
         end
       end
-      tools = Set(String).new
-      tasks.each { |task| tools.concat(task.tools) unless task.conditions.empty? }
+      tools = declared_tools(tasks)
       @output.puts @style.accent("Tools") unless tools.empty?
       tools.each do |tool|
         path = @resolver.executable(tool)
@@ -187,6 +189,93 @@ module Ruto
       @output.print statuses
       @output.puts "\nTo inspect unavailable candidates, run\n  #{@resolver.invocation(inspection: true)} --show TASK" if blocked
       invalid ? 2 : 0
+    end
+
+    private def declared_tools(tasks : Array(Task)) : Set(String)
+      tools = Set(String).new
+      tasks.each { |task| tools.concat(task.tools) unless task.conditions.empty? }
+      tools
+    end
+
+    def doctor_json(tasks : Array(Task), target : String?, simulate, without) : Int32
+      # Validate the requested name before writing any JSON. Only a focused
+      # diagnosis inspects candidates after the winner, as in the text report.
+      routes = [] of Resolver::Route
+      @resolver.each_candidate(target) { |route| routes << route } if target
+      invalid = false
+      JSON.build(@output) do |json|
+        json.object do
+          json.field "target", target
+          json.field "simulated", @resolver.simulated?
+          json.field "simulation" do
+            json.object do
+              json.field "tools", simulate.try(&.to_a)
+              json.field "without", without.try(&.to_a)
+            end
+          end
+          json.field "tasks" do
+            json.array do
+              if target
+                winner = routes.find(&.selected).try(&.task)
+                problem = routes.find(&.invalid)
+                invalid = !problem.nil?
+                reason = (problem || routes.first).blockers.first? if invalid || !winner
+                diagnostic(json, target, winner, invalid, reason, routes)
+              else
+                @resolver.each_status do |name, task, error, reason|
+                  invalid ||= !error.nil?
+                  diagnostic(json, name, task, !error.nil?, error || reason)
+                end
+              end
+            end
+          end
+          json.field "tools" do
+            json.array do
+              names = target ? @resolver.inspected_tools : declared_tools(tasks)
+              names.each do |name|
+                path = @resolver.executable(name)
+                json.object do
+                  json.field "name", name
+                  json.field "available", !path.nil?
+                  json.field "path", simulate ? nil : path
+                  json.field "excluded", !!without.try(&.includes?(name))
+                end
+              end
+            end
+          end
+        end
+      end
+      @output.puts
+      invalid ? 2 : 0
+    end
+
+    private def diagnostic(json, name, winner, invalid, reason, routes = nil) : Nil
+      json.object do
+        json.field "name", name
+        json.field "status", invalid ? "invalid" : winner ? "available" : "unavailable"
+        json.field "reason", reason
+        json.field "selected" do
+          if winner
+            json.object { self.class.route_fields(json, winner) }
+          else
+            json.null
+          end
+        end
+        if routes
+          json.field "candidates" do
+            json.array do
+              routes.each do |route|
+                json.object do
+                  self.class.route_fields(json, route.task)
+                  json.field "status", route.status
+                  json.field "selected", route.selected
+                  json.field "blockers", route.blockers
+                end
+              end
+            end
+          end
+        end
+      end
     end
   end
 end

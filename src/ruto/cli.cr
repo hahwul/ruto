@@ -84,7 +84,7 @@ module Ruto
         end
         include_commands = !@mode.in?(:lint, :tree, :doctor, :why)
         tasks = File.open(file) { |io| Parser.parse(io, path, include_commands: include_commands) }
-        if tasks.empty? && !@mode.in?(:list, :lint)
+        if tasks.empty? && !@mode.in?(:list, :lint) && !(@mode == :doctor && @json && @targets.empty?)
           hint = ProjectFile.empty_hint(path)
           raise Error.new(hint) unless @mode == :doctor && @targets.empty?
           @output.puts hint
@@ -113,7 +113,7 @@ module Ruto
             ruto --why TASK                   Explain the selected route
             ruto --tree [--all] TASK          View dependencies or every candidate
             ruto --show TASK                  Inspect every candidate
-            ruto --doctor [TASK]              Diagnose the project or one task
+            ruto --doctor [TASK] [--json]     Diagnose the project or one task
             ruto --completions SHELL          Print a bash, zsh, or fish completion script
 
           #{@style.accent("Options:")}
@@ -143,7 +143,7 @@ module Ruto
         opts.on("--check", "Check formatting with --fmt without writing") { @check = true }
         opts.on("-q", "--quiet", "Hide progress but keep task output and errors") { @quiet = true }
         opts.on("--verbose", "Show choices, commands, and elapsed time") { @verbose = true }
-        opts.on("--json", "Print --list or --dry-run as JSON") { @json = true }
+        opts.on("--json", "Print --list, --dry-run or --doctor as JSON") { @json = true }
         opts.on("-l", "--list", "List task names and descriptions (default)") { mode(:list) }
         opts.on("--show", "Show candidate availability, checks, and commands") { mode(:show) }
         opts.on("--doctor", "Report tool and task availability") { mode(:doctor) }
@@ -244,7 +244,7 @@ module Ruto
         end
         @mode = :list
       end
-      raise Error.new("--json requires --list or --dry-run") if @json && @mode != :list && !@dry_run
+      raise Error.new("--json requires --list, --dry-run or --doctor") if @json && !@mode.in?(:list, :doctor) && !@dry_run
     end
 
     private def mode(value : Symbol) : Nil
@@ -282,6 +282,7 @@ module Ruto
         return Inspector.new(resolver, @output).show(@targets.first)
       when :doctor
         inspector = Inspector.new(resolver, @output)
+        return inspector.doctor_json(tasks, @targets.first?, @simulate, @without) if @json
         return inspector.show(@targets.first, advice: true) unless @targets.empty?
         return inspector.doctor(tasks)
       when :tree

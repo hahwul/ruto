@@ -13,7 +13,7 @@ module Ruto
       "--why"     => %w[--using --tools --without],
       "--tree"    => %w[--using --tools --without --all],
       "--show"    => %w[--tools --without],
-      "--doctor"  => %w[--tools --without],
+      "--doctor"  => %w[--tools --without --json],
       "--list"    => %w[--json],
       "--fmt"     => %w[--check],
     }

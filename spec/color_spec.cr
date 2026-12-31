@@ -25,7 +25,8 @@ describe "terminal colors" do
       with_temp_dir do |dir|
         path = File.join(dir, "Rutofile")
         File.write(path, "build [cc]:\n  echo build")
-        [%w[--json --list], %w[--dry-run --json --tools cc build]].each do |args|
+        [%w[--json --list], %w[--dry-run --json --tools cc build],
+         %w[--doctor --json], %w[--json --doctor --tools cc build]].each do |args|
           terminal = TerminalBuffer.new
           Ruto::CLI.new(terminal, IO::Memory.new).run(["-f", path] + args).should eq(0)
           terminal.to_s.should_not contain("\e[")

@@ -301,6 +301,22 @@ Both commands write one JSON object to stdout. The first plan contains `deps` an
 
 The output includes literal commands and arguments. Keep private values out of shared logs.
 
+### Read diagnostics as JSON
+
+```sh
+ruto --doctor --json
+ruto --doctor build --json --tools crystal,docker
+```
+
+Both forms write one JSON object to stdout without running checks or including shell commands. The report contains these fields.
+
+- `target` is the requested task or `null` for the whole project. `simulated` and `simulation` describe the active `tools` or `without` filter.
+- `tasks` lists each task once with `name`, `status` (`available`, `unavailable` or `invalid`), a nullable `reason`, and the `selected` candidate or `null`. A selection includes `location`, `description`, `conditions` and `dependencies`.
+- For a single task, `tasks[0].candidates` includes every declaration, even those after the winner. Each includes its own `status`, a boolean `selected` flag and an array of `blockers`.
+- `tools` lists declared tools for a project or inspected tools for one task. Each entry has `name`, `available`, `excluded` and `path`. Missing, excluded and fully simulated tools have a `null` path.
+
+Unavailable routes are diagnostic information and exit 0. An invalid dependency or cycle encountered during diagnosis returns the report and exits 2. Argument, input and unknown-target errors leave stdout empty and send the error to stderr.
+
 ## CLI
 
 | Command | Action |
@@ -322,6 +338,7 @@ The output includes literal commands and arguments. Keep private values out of s
 | `ruto --verbose TASK` | Trace choices, checks, commands, per-task and total execution times |
 | `ruto --show TASK` | Inspect all candidates and the automatic choice |
 | `ruto --doctor [TASK]` | Report tool paths and readiness or diagnose one task |
+| `ruto --doctor [TASK] --json` | Export tool and task diagnostics as one JSON object |
 | `ruto --lint` | Check the whole Rutofile independently of installed tools |
 | `ruto -f FILE`, `ruto --file FILE` | Select a file for listing, inspection, planning or execution |
 | `ruto --completions SHELL` | Print a Bash, Zsh or Fish completion script |

@@ -30,6 +30,7 @@
 .Nm
 .Fl Fl doctor
 .Op Ar task
+.Op Fl Fl json
 .Sh DESCRIPTION
 .Nm
 looks for the nearest Rutofile in the current directory and its parents.
@@ -101,6 +102,12 @@ Inspect candidate bodies, checks, and availability.
 .It Fl Fl doctor Op Ar task
 Report tool availability and the first blocker for up to two routes per task.
 Name a task for a detailed diagnosis.
+Add --json to emit one object with tool availability, simulation settings,
+task statuses and selections.
+A single-task report includes all candidates and their blockers.
+Missing tools are informational.
+Invalid dependencies and cycles encountered during diagnosis produce a report
+and exit 2.
 .It Fl q , Fl Fl quiet
 Suppress progress, preserving command output and failures.
 .It Fl Fl verbose

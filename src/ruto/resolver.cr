@@ -105,10 +105,19 @@ module Ruto
       end
     end
 
-    # Evaluate candidates independently, including those after the first match.
-    def each_candidate(name : String, & : Task, Array(String), Bool ->) : Nil
+    record Route, task : Task, blockers : Array(String), selected : Bool, invalid : Bool = false do
+      def status : String
+        return "invalid" if invalid
+        blockers.empty? ? "available" : "unavailable"
+      end
+    end
+
+    # Evaluate every candidate, but a winner or an invalid definition ends
+    # automatic selection. Later candidates remain useful for diagnostics.
+    def each_candidate(name : String, & : Route ->) : Nil
       reset
       reported = Set(String).new
+      decided = false
       candidates(name).each do |task|
         @selected.delete(name)
         @unavailable.delete(name)
@@ -116,10 +125,13 @@ module Ruto
         begin
           blocked = choose(name) ? [] of String : rejections(name, reported, under_header: true)
         rescue ex : Error
-          yield task, [ex.message.to_s], true
+          decided = true
+          yield Route.new(task, [ex.message.to_s], false, invalid: true)
           next
         end
-        yield task, blocked, false
+        selected = !decided && blocked.empty?
+        decided ||= selected
+        yield Route.new(task, blocked, selected)
       end
     ensure
       @forced.delete(name)
@@ -127,7 +139,9 @@ module Ruto
       @unavailable.delete(name)
     end
 
-    record Route, task : Task, blockers : Array(String), selected : Bool
+    def inspected_tools
+      @tools.each_key
+    end
 
     # Count only candidates matching the active --using filter, without
     # evaluating any of the declarations after the winner.

@@ -12,6 +12,7 @@ Run `ruto` to list tasks. Run `ruto build test` to plan both tasks together. Onl
 - `ruto --show build` shows all candidates and their commands.
 - `ruto --doctor` lists tools and task availability. Blocked tasks show a cause for each of the first two routes, such as `missing tool 'shards'` or `blocked by 'deps'`.
 - `ruto --doctor build` explains missing conditions and suggests available routes.
+- `ruto --doctor --json` exports the project inventory. Add a task name to inspect every candidate for that task.
 - `ruto --tree --all build` shows every reachable alternative. A check mark means available. Only the steps in the execution plan carry `(selected)`. This view also checks inactive branches for undefined tasks and cycles.
 
 ## Preview a plan
@@ -29,6 +30,19 @@ ruto --doctor --without shards build
 `--tools` supplies an exact set of executables. `--without` hides named tools. Both work only with inspection commands. Neither changes your system. Dry runs leave state checks unknown. Follow-up inspection commands keep the same simulated environment.
 
 Use `--dry-run --json` in scripts and editors. Read `steps` in execution order, including each task's `conditions`, `dependencies`, `reason` and `rejected` alternatives. A pending check has `check_status` set to `"unknown"`. A planning error leaves stdout empty and exits with code 2.
+
+## Read diagnostic JSON
+
+```sh
+ruto --doctor --json
+ruto --doctor build --json --tools crystal,docker
+```
+
+Each call writes one object to stdout. The `target` field is the requested name or `null`. The `simulated` flag and `simulation` object describe tool filters. Each entry in `tools` has a name, availability, an `excluded` flag and a nullable path.
+
+Read `tasks` for each task's `status`, `reason` and `selected` declaration. For a single target, `tasks[0].candidates` lists every route with its own status, selection flag and `blockers` array. Diagnostic JSON omits shell commands.
+
+An unavailable route is informational. Invalid dependencies and cycles encountered during diagnosis produce a report with exit code 2. An unknown target, unreadable file or syntax error leaves stdout empty.
 
 ## Run a task
 

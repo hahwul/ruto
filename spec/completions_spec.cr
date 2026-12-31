@@ -74,7 +74,7 @@ describe "shell completions" do
       project.run("--complete", "--using", "cc", "--").output.should_not contain("--doctor")
       project.run("--complete", "--tools=cc", "--").output.should_not contain("--lint")
       project.run("--complete", "--json", "--").output.should_not contain("--tree")
-      project.run("--complete", "--json", "--d").output.lines.should eq(["--dry-run"])
+      project.run("--complete", "--json", "--d").output.lines.should eq(%w[--dry-run --doctor])
       project.run("--complete", "--check", "").output.should be_empty
       project.run("--complete", "--verbose", "--q").output.should be_empty
       project.run("--complete", "build", "--", "--").output.should be_empty

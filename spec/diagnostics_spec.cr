@@ -70,3 +70,126 @@ describe "ruto --why" do
     end
   end
 end
+
+describe "ruto --doctor --json" do
+  it "exports the project inventory with real paths, selections and immediate blockers" do
+    Project.open(Project::EXAMPLE) do |project|
+      project.tool("crystal")
+      project.tool("docker")
+      result = project.run("--doctor", "--json")
+      result.code.should eq(0)
+      result.error.should be_empty
+      report = JSON.parse(result.output)
+      report["target"].raw.should be_nil
+      report["simulated"].as_bool.should be_false
+      tools = report["tools"].as_a
+      tools.map(&.["name"].as_s).should eq(%w[shards crystal docker])
+      tools.first["available"].as_bool.should be_false
+      tools.first["path"].raw.should be_nil
+      tools.last["path"].as_s.should eq(File.join(project.path, "docker"))
+      tasks = report["tasks"].as_a
+      tasks.map(&.["name"].as_s).should eq(%w[fmt deps build test release])
+      tasks[1]["status"].as_s.should eq("unavailable")
+      tasks[1]["selected"].raw.should be_nil
+      tasks[1]["reason"].as_s.should eq("missing tool 'shards'")
+      tasks[2]["status"].as_s.should eq("available")
+      tasks[2]["selected"]["conditions"][0].as_s.should eq("docker")
+      tasks[2]["selected"]["location"].as_s.should eq("Rutofile:11")
+      tasks.last["reason"].as_s.should eq("blocked by 'test'")
+      project.calls.should be_empty
+    end
+  end
+
+  it "includes all candidates of one task, without exposing or running commands" do
+    Project.open(<<-RUTO) do |project|
+      build [cc]: prep
+          log private-local
+      build [docker]:
+          ? log private-check
+          log private-container
+      build:
+          log private-fallback
+      prep [make]:
+          log private-prep
+      other [unrelated]:
+          log private-unrelated
+      RUTO
+      project.tool("log")
+      result = project.run("--json", "--tools", "cc,docker", "--doctor", "build")
+      result.code.should eq(0)
+      result.output.should_not contain("private-")
+      report = JSON.parse(result.output)
+      report["target"].as_s.should eq("build")
+      report["simulated"].as_bool.should be_true
+      report["simulation"]["tools"].as_a.map(&.as_s).should eq(%w[cc docker])
+      tools = report["tools"].as_a
+      tools.map(&.["name"].as_s).should eq(%w[cc make docker])
+      tools.all? { |tool| tool["path"].raw.nil? }.should be_true
+      tools.last["available"].as_bool.should be_true
+      report["tasks"].as_a.size.should eq(1)
+      task = report["tasks"][0]
+      task["selected"]["location"].as_s.should eq("Rutofile:3")
+      routes = task["candidates"].as_a
+      routes.map(&.["status"].as_s).should eq(%w[unavailable available available])
+      routes.map(&.["selected"].as_bool).should eq([false, true, false])
+      routes[0]["dependencies"][0].as_s.should eq("prep")
+      routes[0]["blockers"][1].as_s.should contain("'make' missing")
+      project.calls.should be_empty
+    end
+  end
+
+  it "distinguishes exclusions from missing tools and respects an empty simulation" do
+    Project.open("build [cc, file:Makefile]:\n  cc main.c") do |project|
+      project.tool("cc")
+      result = project.run("--doctor", "build", "--json", "--without", "cc")
+      result.code.should eq(0)
+      report = JSON.parse(result.output)
+      report["simulation"]["without"][0].as_s.should eq("cc")
+      report["tools"][0]["excluded"].as_bool.should be_true
+      report["tools"][0]["available"].as_bool.should be_false
+      report["tasks"][0]["candidates"][0]["blockers"].as_a.map(&.as_s).should eq([
+        "'cc' excluded by --without", "missing file 'Makefile'",
+      ])
+      empty = JSON.parse(project.run("--doctor", "--json", "--tools", "").output)
+      empty["simulation"]["tools"].as_a.should be_empty
+      empty["tools"][0]["excluded"].as_bool.should be_false
+      empty["tasks"][0]["status"].as_s.should eq("unavailable")
+      project.calls.should be_empty
+    end
+  end
+
+  it "reports invalid definitions as structured diagnostics with exit 2" do
+    Project.open("bad: missing\nbad:\n  echo unreachable\ncycle: cycle\nok:\n  echo ok") do |project|
+      all = project.run("--doctor", "--json")
+      all.code.should eq(2)
+      all.error.should be_empty
+      tasks = JSON.parse(all.output)["tasks"].as_a
+      tasks.map(&.["status"].as_s).should eq(%w[invalid invalid available])
+      tasks.first["reason"].as_s.should contain("undefined task 'missing'")
+      tasks[1]["reason"].as_s.should contain("cycle -> cycle")
+      focused = project.run("--doctor", "bad", "--json")
+      focused.code.should eq(2)
+      task = JSON.parse(focused.output)["tasks"][0]
+      task["selected"].raw.should be_nil
+      task["candidates"][0]["status"].as_s.should eq("invalid")
+      task["candidates"][1]["selected"].as_bool.should be_false
+    end
+  end
+
+  it "returns empty arrays for an empty project and never writes partial JSON on input errors" do
+    Project.open("# empty") do |project|
+      result = project.run("--doctor", "--json")
+      result.code.should eq(0)
+      report = JSON.parse(result.output)
+      report["tasks"].as_a.should be_empty
+      report["tools"].as_a.should be_empty
+      ["run:\n  echo hi", "not a header"].each do |source|
+        File.write(File.join(project.dir, "Rutofile"), source)
+        failed = project.run("--doctor", "--json", "absent")
+        failed.code.should eq(2)
+        failed.output.should be_empty
+        failed.error.should start_with("ruto: ")
+      end
+    end
+  end
+end
