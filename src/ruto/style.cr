@@ -5,6 +5,8 @@ module Ruto
   # Crystal's global color setting considers both streams together. A pipe
   # on stdout should leave diagnostics on an interactive stderr readable.
   struct Style
+    private GROUP_COLORS = {:magenta, :yellow, :green, :light_blue}
+
     @enabled : Bool
 
     def initialize(io : IO)
@@ -13,6 +15,10 @@ module Ruto
 
     def accent(text : String)
       text.colorize.cyan.bold.toggle(@enabled)
+    end
+
+    def group(text : String, index : Int32)
+      text.colorize(GROUP_COLORS[index % GROUP_COLORS.size]).bold.toggle(@enabled)
     end
 
     def task(task : Task) : String

@@ -73,7 +73,7 @@ module Ruto
           if @json
             @output.puts names.to_a.to_json
           else
-            names.each { |name| @output.puts @style.accent(name) }
+            names.each_with_index { |name, index| @output.puts @style.group(name, index) }
           end
           return 0
         end
@@ -105,11 +105,16 @@ module Ruto
       end
       return Inspector.list_json(list, @output, @group) if @json
       @error.puts "#{@error_prefix} #{ProjectFile.empty_hint(path)}" if list.descriptions.empty?
+      # Filtering should keep the group's color from the full listing.
+      group_index = @group.try { |name| list.groups.index!(name) } || 0
       first = true
       list.each_section(@group) do |label, names|
         @output.puts unless first
         first = false
-        @output.puts @style.accent("[#{label}]") if label
+        if label
+          @output.puts @style.group("[#{label}]", group_index)
+          group_index += 1
+        end
         indent = label ? "  " : ""
         # A single very long name should not pad every other line.
         width = names.max_of? { |name| name.size <= LIST_COLUMN_LIMIT ? name.size : 0 } || 0

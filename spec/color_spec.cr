@@ -20,6 +20,42 @@ private def with_terminal(term = "xterm-256color", no_color : String? = nil, &)
 end
 
 describe "terminal colors" do
+  it "distinguishes group headings from tasks and preserves colors when filtering" do
+    with_temp_dir do |dir|
+      path = File.join(dir, "Rutofile")
+      groups = %w[Development Release Docs Editors Quality]
+      source = String.build do |io|
+        io.puts "plain:\n  :"
+        groups.each_with_index { |group, i| io.puts "# @group #{group}\ntask#{i}:\n  :" }
+      end
+      File.write(path, source)
+      render = ->(args : Array(String)) {
+        output = TerminalBuffer.new
+        Ruto::CLI.new(output, IO::Memory.new).run(["-f", path] + args).should eq(0)
+        output.to_s
+      }
+      with_terminal do
+        listing = render.call(%w[--list])
+        names = render.call(%w[--groups]).lines
+        colors = names.map { |line| line.match(/\A\e\[(\d+)/).not_nil![1] }
+        colors.first(4).uniq.size.should eq(4)
+        colors.last.should eq(colors.first)
+        colors.should_not contain("36")
+        groups.each_with_index do |group, i|
+          heading = names[i].sub(group, "[#{group}]")
+          listing.should contain(heading)
+          section = render.call(["--group", group])
+          section.lines.first.should eq(heading)
+          section.lines.last.should match(/\A  \e\[36[0-9;]*mtask#{i}/)
+        end
+      end
+      with_terminal(no_color: "1") do
+        render.call(%w[--list]).should_not contain("\e[")
+        render.call(%w[--groups]).lines.should eq(groups)
+      end
+    end
+  end
+
   it "keeps JSON machine-readable on a color terminal, including simulation output" do
     with_terminal do
       with_temp_dir do |dir|
