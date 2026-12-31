@@ -2,13 +2,13 @@ require "./project_file"
 
 module Ruto
   module Completions
-    OPTIONS = %w[--file -f --using --dry-run --why --tools --without --tree --all --list -l --json --show --doctor --lint --init --fmt --check --quiet -q --verbose --completions --help -h --version -v]
+    OPTIONS = %w[--file -f --using --dry-run --why --tools --without --tree --all --list -l --json --show --doctor --lint --init --fmt --check --quiet -q --verbose --profile --completions --help -h --version -v]
     SHELLS  = %w[bash zsh fish]
 
     # A user can type modifiers before the action, as in --json --dry-run.
     # Keep a suggestion if it fits at least one remaining action.
     private MODIFIERS = {
-      nil         => %w[--using --quiet -q --verbose],
+      nil         => %w[--using --quiet -q --verbose --profile],
       "--dry-run" => %w[--using --tools --without --json],
       "--why"     => %w[--using --tools --without],
       "--tree"    => %w[--using --tools --without --all],

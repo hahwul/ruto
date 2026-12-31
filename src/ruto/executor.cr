@@ -1,4 +1,5 @@
 require "./execution_plan"
+require "./profile"
 require "./shell"
 
 module Ruto
@@ -9,16 +10,18 @@ module Ruto
 
     @child : Process?
     @cancelled : Signal?
+    @profile : Profile?
 
-    def initialize(@log : IO = STDERR, @quiet = false, @verbose = false, *, invocation_dir : String = Dir.current)
+    def initialize(@log : IO = STDERR, @quiet = false, @verbose = false, *, invocation_dir : String = Dir.current, profile = false)
       @style = Style.new(@log)
+      @profile = Profile.new if profile
       # A task may need to interpret a caller-relative path. Keep its argv
       # literal and give every child the original directory without mutating ENV.
       @shell = Shell.new({"RUTO_INVOCATION_DIR" => invocation_dir})
     end
 
-    def self.run(plan : ExecutionPlan, log : IO = STDERR, quiet = false, verbose = false, *, invocation_dir : String = Dir.current) : Int32
-      executor = new(log, quiet, verbose, invocation_dir: invocation_dir)
+    def self.run(plan : ExecutionPlan, log : IO = STDERR, quiet = false, verbose = false, *, invocation_dir : String = Dir.current, profile = false) : Int32
+      executor = new(log, quiet, verbose, invocation_dir: invocation_dir, profile: profile)
       {% if flag?(:win32) %}
         # Windows delivers console interrupts directly to the foreground
         # process group. Crystal does not implement POSIX traps here.
@@ -52,19 +55,23 @@ module Ruto
     end
 
     def run(plan : ExecutionPlan) : Int32
-      started = Time.instant if @verbose
+      started = Time.instant if @verbose || @profile
       plan.steps.each do |step|
         result = run_step(step)
         return result unless result.zero?
       end
       0
     ensure
-      timing("total", started) if started
+      if started
+        total = Time.instant - started
+        timing("total", total) if @verbose
+        @profile.try &.report(@log, @style, total)
+      end
     end
 
     private def run_step(step : Selection) : Int32
       task = step.task
-      started = Time.instant if @verbose
+      started = Time.instant if @verbose || @profile
       if @verbose
         step.rejected.each { |reason| @log.puts "ruto: #{@style.warning("rejected")} #{reason}" }
         @log.puts "ruto: #{@style.task(task)} - #{step.reason}"
@@ -78,6 +85,7 @@ module Ruto
           return failed(task, check, status)
         end
         if code.zero?
+          outcome = :skipped
           @log.puts "ruto: skipping #{task.name} (#{@style.success("check passed")})" unless @quiet
           return 0
         end
@@ -88,14 +96,18 @@ module Ruto
         status = shell(command, step.arguments)
         return failed(task, command, status) unless status.success?
       end
+      outcome = :completed
       0
     ensure
-      timing(step.task.name, started) if started
+      if started
+        elapsed = Time.instant - started
+        timing(step.task.name, elapsed) if @verbose
+        @profile.try &.record(step.task.name, elapsed, outcome || :failed)
+      end
     end
 
-    private def timing(name, start) : Nil
-      elapsed = (Time.instant - start).total_milliseconds
-      @log.puts "ruto: #{name} took %.2f ms" % elapsed
+    private def timing(name, elapsed : Time::Span) : Nil
+      @log.puts "ruto: #{name} took %.2f ms" % elapsed.total_milliseconds
     end
 
     private def failed(task : Task, command : Command, status : Process::Status) : Int32

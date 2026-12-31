@@ -70,7 +70,7 @@ describe "shell completions" do
       project.run("--complete", "--tree", "--all", "--u").output.should be_empty
       project.run("--complete", "--dry-run", "--tools", "cc", "--w").output.should be_empty
       project.run("--complete", "--dry-run", "--").output.should_not contain("--init")
-      project.run("--complete", "-q", "--").output.lines.should eq(%w[--file --using])
+      project.run("--complete", "-q", "--").output.lines.should eq(%w[--file --using --profile])
       project.run("--complete", "--using", "cc", "--").output.should_not contain("--doctor")
       project.run("--complete", "--tools=cc", "--").output.should_not contain("--lint")
       project.run("--complete", "--json", "--").output.should_not contain("--tree")
@@ -78,6 +78,20 @@ describe "shell completions" do
       project.run("--complete", "--check", "").output.should be_empty
       project.run("--complete", "--verbose", "--q").output.should be_empty
       project.run("--complete", "build", "--", "--").output.should be_empty
+      project.calls.should be_empty
+    end
+  end
+
+  it "keeps explanations, diagnostic JSON and execution profiles in the right modes" do
+    Project.open(Project::EXAMPLE) do |project|
+      project.run("--complete", "--wh").output.should eq("--why\n")
+      project.run("--complete", "--why", "build", "--using", "").output.lines.should eq(%w[crystal docker])
+      project.run("--complete", "--why", "--").output.lines.should eq(%w[--file --using --tools --without])
+      project.run("--complete", "--doctor", "build", "--j").output.should eq("--json\n")
+      project.run("--complete", "--dry-run", "--p").output.should be_empty
+      project.run("--complete", "--profile", "test", "b").output.should eq("build\n")
+      project.run("--complete", "--profile", "--d").output.should be_empty
+      project.run("--complete", "--profile", "--p").output.should be_empty
       project.calls.should be_empty
     end
   end

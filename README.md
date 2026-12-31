@@ -317,6 +317,21 @@ Both forms write one JSON object to stdout without running checks or including s
 
 Unavailable routes are diagnostic information and exit 0. An invalid dependency or cycle encountered during diagnosis returns the report and exits 2. Argument, input and unknown-target errors leave stdout empty and send the error to stderr.
 
+## Profile a run
+
+`ruto --profile release` **executes** the plan and writes a timing summary to stderr. Use `ruto -q --profile release` to hide progress and keep the summary. Task stdout stays available for pipes.
+
+```text
+ruto: profile
+  deps       12.00 ms  ▏  skipped
+  build        4.82 s  ██████████████████
+  test         1.37 s  █████
+  release    80.00 ms  ▏
+  Total        6.28 s
+```
+
+Times vary by machine. Each row measures the task's own check and commands. Shared prerequisites appear once. The longest task fills the bar. Total time covers execution, excluding parsing and planning. A failed step ends the report with its `failed` marker and the total so far. Ruto preserves the exit code and omits tasks that never started.
+
 ## CLI
 
 | Command | Action |
@@ -336,6 +351,7 @@ Unavailable routes are diagnostic information and exit 0. An invalid dependency 
 | `ruto --using TOOL TASK...` | Require TOOL among each target's conditions |
 | `ruto -q TASK`, `ruto --quiet TASK` | Suppress progress while retaining task output and failures |
 | `ruto --verbose TASK` | Trace choices, checks, commands, per-task and total execution times |
+| `ruto --profile TASK...` | Execute the plan and summarize timings on stderr |
 | `ruto --show TASK` | Inspect all candidates and the automatic choice |
 | `ruto --doctor [TASK]` | Report tool paths and readiness or diagnose one task |
 | `ruto --doctor [TASK] --json` | Export tool and task diagnostics as one JSON object |

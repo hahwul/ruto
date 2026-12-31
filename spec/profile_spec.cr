@@ -1,0 +1,101 @@
+require "./cli_helper"
+
+describe Ruto::Profile do
+  it "scales the bars to the longest step, aligns names and labels outcomes" do
+    output = IO::Memory.new
+    profile = Ruto::Profile.new
+    profile.record("deps", 10.microseconds, :skipped)
+    profile.record("build", 2.seconds, :completed)
+    profile.record("test", 1.second, :failed)
+    profile.report(output, Ruto::Style.new(output), 3.seconds)
+    lines = output.to_s.lines
+    lines[0].should eq("ruto: profile")
+    lines[1].should match(/deps\s+0\.01 ms  ▏  skipped/)
+    lines[2].should match(/build\s+2\.00 s  █{18}$/)
+    lines[3].should match(/test\s+1\.00 s  █{9}  failed/)
+    lines[4].should match(/Total\s+3\.00 s$/)
+  end
+
+  it "handles an empty plan and a clock with no measurable elapsed time" do
+    profile = Ruto::Profile.new
+    output = IO::Memory.new
+    profile.report(output, Ruto::Style.new(output), Time::Span.zero)
+    profile.record("group", Time::Span.zero, :completed)
+    profile.report(output, Ruto::Style.new(output), Time::Span.zero)
+    output.to_s.lines.count(&.includes?("Total")).should eq(2)
+    output.to_s.should match(/group\s+0\.00 ms\n/)
+  end
+end
+
+describe "ruto --profile" do
+  it "keeps stdout intact and measures a shared, skipped prerequisite only once" do
+    Project.open(<<-RUTO) do |project|
+      first: deps
+          echo hello
+      last: deps
+          echo "$1"
+      deps:
+          ? log check
+          log unexpected
+      RUTO
+      project.tool("log")
+      result = project.run("-q", "--profile", "first", "last", "--", "hello world")
+      result.code.should eq(0)
+      result.output.should eq("hello\nhello world\n")
+      result.error.should start_with("ruto: profile\n")
+      result.error.lines.skip(1).map(&.split.first).should eq(%w[deps first last Total])
+      result.error.lines[1].should contain("skipped")
+      result.error.should_not contain("hello world")
+      result.error.should_not contain("\e[")
+      project.calls.should eq(["log check"])
+    end
+  end
+
+  it "includes the failed step and stops without retries or unstarted tasks" do
+    Project.open("done:\n  echo done\nbuild [cc]: done\n  ? false\n  cc\nbuild [docker]:\n  docker\nlater:\n  docker later") do |project|
+      project.tool("cc", "exit 17")
+      project.tool("docker")
+      result = project.run("--profile", "build", "later")
+      result.code.should eq(17)
+      result.output.should eq("done\n")
+      result.error.should contain("failed with exit code 17")
+      report = result.error.partition("ruto: profile\n").last
+      report.lines.map(&.split.first).should eq(%w[done build Total])
+      report.lines[1].should end_with("failed")
+      project.calls.should eq(["cc"])
+    end
+  end
+
+  it "respects a forced route and verbose output without running a second time" do
+    Project.open("run [cc]:\n  cc\nrun [docker]:\n  docker") do |project|
+      project.tool("cc")
+      project.tool("docker")
+      result = project.run("--verbose", "--using", "docker", "--profile", "run")
+      result.code.should eq(0)
+      result.error.should contain("forced by --using docker")
+      result.error.should contain("ruto: profile")
+      project.calls.should eq(["docker"])
+      failure = project.run("--profile", "undefined")
+      failure.code.should eq(2)
+      failure.error.should_not contain("ruto: profile")
+    end
+  end
+
+  it "rejects incompatible report modes before running any task" do
+    Project.open("test:\n  log test") do |project|
+      project.tool("log")
+      [
+        %w[--profile], %w[--why], %w[--why test test], %w[--why test -- arg],
+        %w[--why --dry-run test], %w[--why --json test], %w[--profile --why test],
+        %w[--profile --dry-run test], %w[--profile --json test], %w[--profile --doctor test],
+        %w[--profile --tools log test], %w[--doctor --json --using log test],
+      ].each do |args|
+        result = project.run(args)
+        result.code.should eq(2)
+        result.output.should be_empty
+        result.error.should start_with("ruto: ")
+      end
+      project.calls.should be_empty
+    end
+  end
+end

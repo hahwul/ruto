@@ -50,8 +50,11 @@ An unavailable route is informational. Invalid dependencies and cycles encounter
 - `ruto -f examples/hello/Rutofile build` reads a specific file.
 - `ruto -q build` hides Ruto progress and keeps command output.
 - `ruto --verbose build` prints choices, commands and timings.
+- `ruto --profile build` runs the task and summarizes execution time on stderr. Add `-q` to hide progress while keeping the report.
 
 Use `ruto test -- -v` to pass `-v` to the task. Without the separator, `-v` belongs to Ruto. When you start outside the project root, the text preview and verbose output show the working directory. Each command can use `$RUTO_INVOCATION_DIR` to find the original directory.
+
+The profile lists tasks in execution order, with bars relative to the longest task. Each row includes the task's own state check and body. Skipped and failed tasks are marked. A failure preserves the command's exit code and reports only tasks that started. The total excludes parsing and route selection.
 
 ## Maintain a Rutofile
 

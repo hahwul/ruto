@@ -22,6 +22,7 @@ module Ruto
     @all = false
     @quiet = false
     @verbose = false
+    @profile = false
     @json = false
     @check = false
     @simulate : Set(String)?
@@ -109,6 +110,7 @@ module Ruto
           #{@style.accent("Usage:")}
             ruto                              List task names and descriptions
             ruto [OPTIONS] TASK... [-- ARGS]  Pass ARGS to the last named task
+            ruto --profile TASK...            Run tasks and summarize timings
             ruto --dry-run TASK... [--json]   Preview the complete plan
             ruto --why TASK                   Explain the selected route
             ruto --tree [--all] TASK          View dependencies or every candidate
@@ -143,6 +145,7 @@ module Ruto
         opts.on("--check", "Check formatting with --fmt without writing") { @check = true }
         opts.on("-q", "--quiet", "Hide progress but keep task output and errors") { @quiet = true }
         opts.on("--verbose", "Show choices, commands, and elapsed time") { @verbose = true }
+        opts.on("--profile", "Report task times and total execution time on stderr") { @profile = true }
         opts.on("--json", "Print --list, --dry-run or --doctor as JSON") { @json = true }
         opts.on("-l", "--list", "List task names and descriptions (default)") { mode(:list) }
         opts.on("--show", "Show candidate availability, checks, and commands") { mode(:show) }
@@ -210,6 +213,7 @@ module Ruto
       if (@simulate || @without) && !@dry_run && !@mode.in?(:tree, :show, :doctor, :why)
         raise Error.new("simulation requires --dry-run, --why, --tree, --show, or --doctor")
       end
+      raise Error.new("--profile requires execution") if @profile && (@mode || @dry_run)
       if @quiet || @verbose
         raise Error.new("choose either --quiet or --verbose") if @quiet && @verbose
         raise Error.new("--quiet and --verbose require execution") if @mode || @dry_run
@@ -239,7 +243,7 @@ module Ruto
           raise Error.new("unexpected arguments. Run 'ruto --help' for usage") unless @targets.empty?
         end
       elsif @targets.empty?
-        if @dry_run || @using_tool || @quiet || @verbose || has_separator
+        if @dry_run || @using_tool || @quiet || @verbose || @profile || has_separator
           raise Error.new("expected at least one task. Run 'ruto --help' for usage")
         end
         @mode = :list
@@ -294,7 +298,7 @@ module Ruto
         if !@json && (@dry_run || @verbose) && (directory = Dir.current) != invocation_dir
           (@dry_run ? @output : @error).puts "Working directory: #{directory}"
         end
-        return Executor.run(plan, @error, @quiet, @verbose, invocation_dir: invocation_dir) unless @dry_run
+        return Executor.run(plan, @error, @quiet, @verbose, invocation_dir: invocation_dir, profile: @profile) unless @dry_run
         if @json
           Inspector.plan_json(plan, @output, @targets, @simulate, @without)
         else

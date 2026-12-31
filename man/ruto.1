@@ -11,6 +11,7 @@
 .Nm
 .Op Fl f Ar file
 .Op Fl Fl quiet | Fl Fl verbose
+.Op Fl Fl profile
 .Op Fl Fl using Ar tool
 .Ar task ...
 .Op Fl Fl Ar args ...
@@ -112,6 +113,12 @@ and exit 2.
 Suppress progress, preserving command output and failures.
 .It Fl Fl verbose
 Show choices, shell lines, and elapsed time.
+.It Fl Fl profile
+Run the plan and print per-task times and the execution total on standard error.
+Each row includes the task's own check and commands.
+Bars are relative to the longest task.
+The report marks skipped and failed tasks and preserves the exit status.
+Use --quiet to hide progress while keeping the report.
 .It Fl Fl completions Ar shell
 Print completion code for bash, zsh, or fish.
 .It Fl h , Fl Fl help
