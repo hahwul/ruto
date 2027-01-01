@@ -6,6 +6,14 @@ private class SinglePassSource < IO::Memory
   end
 end
 
+private class HeaderObserver
+  getter descriptions = [] of String?
+
+  def line(raw, line, width, header = nil)
+    @descriptions << header.doc if header
+  end
+end
+
 describe Ruto::Parser do
   it "retains every route for an early alias in one pass" do
     source = SinglePassSource.new("prep:\n  :\n# @alias b\nbuild [cc]: prep\n  ? check\n  cc app\nbuild:\n  echo fallback")
@@ -145,6 +153,14 @@ describe Ruto::Parser do
       error = expect_raises(Ruto::Error) { Ruto::Parser.parse("#{source}, #{duplicate}]:\n  :") }
       error.message.to_s.should contain("duplicate or conflicting condition '#{duplicate}'")
     end
+  end
+
+  it "keeps descriptions by default for callers observing raw lines" do
+    observer = HeaderObserver.new
+    Ruto::Parser.each_task("# Build\nbuild:\n  :", "Tasks", include_commands: false, formatter: observer) do |task|
+      task.doc.should eq("Build")
+    end
+    observer.descriptions.should eq(["Build"])
   end
 
   it "can discard descriptions while preserving annotations and validation" do

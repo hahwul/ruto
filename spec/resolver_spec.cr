@@ -133,10 +133,14 @@ describe Ruto::Resolver do
   it "keeps tool and file order independent of condition placement" do
     tasks = Ruto::Parser.parse("go [file:first, cc, file:second, ld]:\n  :")
     resolver = Ruto::Resolver.new(tasks, simulate: Set(String).new)
-    resolver.missing_conditions(tasks.first).should eq([
-      "'cc' missing from simulated tools", "'ld' missing from simulated tools",
-      "missing file 'first'", "missing file 'second'",
-    ])
+    with_temp_dir do |dir|
+      Dir.cd(dir) do
+        resolver.missing_conditions(tasks.first).should eq([
+          "'cc' missing from simulated tools", "'ld' missing from simulated tools",
+          "missing file 'first'", "missing file 'second'",
+        ])
+      end
+    end
     tasks.first.tools.should eq(%w[cc ld])
     tasks.first.files.should eq(%w[first second])
   end

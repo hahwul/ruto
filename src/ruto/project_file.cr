@@ -29,7 +29,7 @@ module Ruto
       if check
         formatter = Formatter.new
         File.open(path) do |io|
-          Parser.each_task(io, label, include_commands: false, formatter: formatter) { }
+          Parser.each_task(io, label, include_commands: false, include_docs: false, formatter: formatter) { }
         end
         return false unless formatter.changed?
         command = label == DEFAULT ? "ruto --fmt" : Process.quote(["ruto", "-f", label, "--fmt"])
@@ -40,7 +40,7 @@ module Ruto
       # disk until the entire source has passed syntax validation.
       source = File.read(path)
       formatted = String.build(source.bytesize) do |io|
-        Parser.each_task(source, label, include_commands: false, formatter: Formatter.new(io)) { }
+        Parser.each_task(source, label, include_commands: false, include_docs: false, formatter: Formatter.new(io)) { }
       end
       return false if source == formatted
       stage(path, formatted, File.info(path).permissions.value) do |temp|

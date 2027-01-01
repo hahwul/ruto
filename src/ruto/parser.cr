@@ -22,7 +22,8 @@ module Ruto
     end
 
     # A task name retains the commands for all candidates of that task only.
-    def self.parse(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool | String = true, include_docs : Bool = true) : Array(Task)
+    def self.parse(source : String | IO, filename : String = "Rutofile", *,
+                   include_commands : Bool | String = true, include_docs : Bool = true) : Array(Task)
       tasks = [] of Task
       aliases = each_task(source, filename, include_commands: include_commands, include_docs: include_docs) { |task| tasks << task }
       # Only a late alias can have earlier bodies that were not retained.
@@ -70,7 +71,8 @@ module Ruto
 
     # Inspection still validates the whole file. Track the position in the
     # body independently so it need not retain any shell text or locations.
-    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String, formatter = nil, include_docs : Bool = formatter.nil?, & : Task ->) : Hash(String, String)
+    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String,
+                       formatter = nil, include_docs : Bool = true, & : Task ->) : Hash(String, String)
       current = nil
       keep_commands = false
       body = :empty
