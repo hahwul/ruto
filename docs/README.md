@@ -5,6 +5,8 @@
 
 # Ruto documentation
 
+[Install the Ruto CLI](https://ruto.hahwul.com/installation/) and [run your first task](https://ruto.hahwul.com/guide/).
+
 Run `hwaro serve` from this directory and open [Ruto](http://127.0.0.1:3000/). The homepage and documentation use Ember, the orange felt octopus. They open in dark mode and share the reader's theme preference.
 
 The public site is [ruto.hahwul.com](https://ruto.hahwul.com/).
@@ -17,7 +19,7 @@ certificate is ready.
 
 The [symbol](static/favicon.svg), [white wordmark](static/logo.svg), [black wordmark](static/logo-light.svg), [mascot](static/art/ember.webp) and [link preview](static/art/ember-card.png) ship with regular builds. The SVGs have transparent backgrounds. Use the white lettering on dark surfaces and the black lettering on light surfaces.
 
-The shared palette and lettering live in `static/styles/ember.css`. The homepage uses `templates/partials/ember.html` and `static/styles/ember-home.css`. Use `toc = true` in the front matter for longer articles. The code block labels come from the Markdown fence names `sh`, `rutofile` and `output`.
+The shared palette and lettering live in `static/styles/ember.css`. The homepage uses `templates/partials/ember.html` and `static/styles/ember-home.css`. Use `toc = true` in the front matter for longer articles.
 
 ## Working on the site
 
@@ -26,8 +28,9 @@ Run `hwaro build` for a local build in `public/`. Use `--base-url` to preview a 
 Code examples are highlighted at build time. `lexers/rutofile.xml` adds task
 headers, tool and file conditions, dependencies and shell bodies to Hwaro's
 built-in language support. `static/assets/css/highlight/ruto.min.css` provides light and dark
-colors. Keep the fence language (`sh`, `rutofile`, `crystal` or `output`) so the
-snippet label and copy button continue to work. Terminal output stays plain.
+colors. Specify the language on each Markdown fence (such as `sh`, `powershell`,
+`yaml`, `rutofile` or `crystal`). [site.js](static/site.js) uses it to label the
+snippet. Use `output` for plain terminal output.
 
 After building, run `hwaro tool check-links --html` to check navigation and
 heading anchors. The Pages workflow runs this check before deployment. Use

@@ -9,6 +9,7 @@
   <nav id="manual-nav" aria-label="Documentation">
     <div class="group">Get started</div>
     <a href="{{ base_url }}/">{{ ui.icon("home") }} Overview</a>
+    <a href="{{ base_url }}/installation/" {% if page.url == "/installation/" %}aria-current="page"{% endif %}>{{ ui.icon("package") }} Installation</a>
     <a href="{{ base_url }}/guide/" {% if page.url == "/guide/" %}aria-current="page"{% endif %}>{{ ui.icon("bolt") }} Quick start</a>
     <a href="{{ base_url }}/examples/" {% if page.url == "/examples/" %}aria-current="page"{% endif %}>{{ ui.icon("code") }} Examples</a>
     <div class="group">Reference</div>

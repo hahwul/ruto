@@ -1,41 +1,29 @@
 +++
 toc = true
 title = "Quick start"
-description = "Install Ruto, compare a local build with Docker and run your first task."
+description = "Install Ruto, run your first task and compare a local build with Docker."
 +++
 
-Two teammates type `ruto build`. One builds locally and the other uses Docker. Try both routes from a single checkout.
+Run a two-line task, then give it a second implementation and see how Ruto chooses between them.
 
 ## Install Ruto
 
-On macOS or Linux, install Crystal 1.22.3 or newer and Shards. From a checkout of [Ruto](https://github.com/hahwul/ruto), run the installer to build the CLI and install the man page and shell completions.
+On macOS or Linux with Homebrew, run the commands below. For Linux packages, Windows, standalone binaries or source builds, follow the [installation guide](/installation/).
 
 ```sh
-scripts/install.sh
-export PATH="$HOME/.local/bin:$PATH"
+brew install hahwul/ruto/ruto
 ruto --version
 ```
 
-Add the `export` line to your shell profile to keep Ruto on your path. If you prefer a local binary, run `shards build --release` and use `bin/ruto` from the repository root.
-
-## Compare two build routes
-
-Stay in the checkout and select the [hello example](https://github.com/hahwul/ruto/blob/main/examples/hello/Rutofile) with `-f`. Each `--tools` list simulates the executables on one machine. You can try this without Docker installed.
-
-```sh
-ruto -f examples/hello/Rutofile --why build --tools crystal,shards,docker
-ruto -f examples/hello/Rutofile --why build --tools crystal,docker
-```
-
-The first command shows `build [crystal]`. The local build comes first and its prerequisite, `deps`, can use Shards.
-
-The second shows `build [docker]`. Crystal is still present, but the `deps` line tells you why the local build was skipped. Look for `'shards' missing from simulated tools`.
-
-`--why` runs no checks or task commands. Omit `--tools` to see which route Ruto would choose on your machine.
-
 ## Create a task
 
-In an empty project directory, run `ruto --init`. It creates a file named `Rutofile` with two lines. If a file with that name already exists in any capitalization, Ruto leaves it untouched.
+In an empty project directory, create your first Rutofile.
+
+```sh
+ruto --init
+```
+
+Ruto writes these two lines to `Rutofile`. If a file with that name already exists in any capitalization, Ruto leaves it untouched.
 
 ```rutofile
 hello:
@@ -72,6 +60,21 @@ ruto --dry-run --without python3 hello
 Ruto checks declarations in order. When Python is missing, it chooses the plain shell version. If Python starts and fails, Ruto returns that exit code.
 
 Only run Rutofiles you trust. A state check can execute any shell command.
+
+## Compare two build routes
+
+To try a larger example, run these commands from the root of a [Ruto checkout](https://github.com/hahwul/ruto). The `-f` option selects the [hello example](https://github.com/hahwul/ruto/blob/main/examples/hello/Rutofile). Each `--tools` list simulates the executables on one machine, so you can try both routes without installing Crystal, Shards or Docker.
+
+```sh
+ruto -f examples/hello/Rutofile --why build --tools crystal,shards,docker
+ruto -f examples/hello/Rutofile --why build --tools crystal,docker
+```
+
+The first command shows `build [crystal]`. The local build comes first and its prerequisite, `deps`, can use Shards.
+
+The second shows `build [docker]`. Crystal is still present, but the `deps` line tells you why the local build was skipped. Look for `'shards' missing from simulated tools`.
+
+`--why` runs no checks or task commands. Omit `--tools` to see which route Ruto would choose on your machine.
 
 ## File names
 
