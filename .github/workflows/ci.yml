@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  crystal:
+    name: Crystal on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: crystal-lang/install-crystal@47f17b5ecff0cc09e96fa95f5220311329bf4bc8 # v1
+        with:
+          crystal: 1.22.3
+      - name: Check formatting
+        run: crystal tool format --check
+      - name: Build and test
+        run: |
+          shards build
+          crystal spec
+      - name: Lint and check bundled Rutofiles
+        run: |
+          bin/ruto --lint
+          bin/ruto --fmt --check
+          for file in examples/*/Rutofile; do
+            bin/ruto -f "$file" --lint
+            bin/ruto -f "$file" --fmt --check
+          done
+
+  tooling:
+    name: Workflows, scripts and editors
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Check workflows
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+      - name: Check shell scripts
+        run: shellcheck scripts/*.sh packaging/linux/*.sh
+      - name: Test VS Code extension
+        run: node --test editors/vscode/extension.test.js
+      - name: Install Tree-sitter CLI
+        run: npm install --global tree-sitter-cli@0.27.0
+      - name: Test Rutofile grammar
+        working-directory: editors/tree-sitter-ruto
+        run: |
+          tree-sitter generate
+          tree-sitter test
+          tree-sitter parse -q ../../Rutofile ../../examples/*/Rutofile

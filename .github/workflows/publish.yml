@@ -1,20 +1,37 @@
-# Deliberately outside .github/workflows and guarded even if copied there.
-# Future use requires a reviewed tag and a verified package-preview run.
-name: Publish Ruto (disabled)
+name: Publish Ruto
 on:
+  workflow_call:
+    inputs:
+      run_id:
+        required: true
+        type: string
+        description: Package workflow run on this version tag
+    secrets:
+      RUTO_PUBLISH_TOKEN:
+        required: true
+      AUR_SSH_PRIVATE_KEY:
+        required: true
+      SNAP_STORE_LOGIN:
+        required: true
+      CHOCOLATEY_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       run_id:
         required: true
         type: string
-        description: Verified package-preview run on this tag
+        description: Successful package workflow run on this version tag
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   release:
-    if: vars.RUTO_PUBLISH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: write
@@ -30,9 +47,18 @@ jobs:
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           version=$(awk '/^version:/{print $2}' shard.yml)
           test "$GITHUB_REF" = "refs/tags/v$version"
-          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '[.head_sha,.conclusion,.path] | join(" ")')
-          test "$state" = "$GITHUB_SHA success .github/workflows/package.yml"
-      - uses: actions/download-artifact@v4
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/package-run.json"
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$GITHUB_REF_NAME" '
+            .head_sha == $sha and .head_branch == $tag and
+            .path == ".github/workflows/package.yml" and
+            (.event == "push" or .event == "workflow_dispatch")
+          ' "$RUNNER_TEMP/package-run.json"
+          if [[ "$RUN_ID" == "$GITHUB_RUN_ID" ]]; then
+            jq -e '.status == "in_progress"' "$RUNNER_TEMP/package-run.json"
+          else
+            jq -e '.status == "completed" and .conclusion == "success"' "$RUNNER_TEMP/package-run.json"
+          fi
+      - uses: actions/download-artifact@v7
         with:
           name: ruto-package-preview
           run-id: ${{ inputs.run_id }}
@@ -44,12 +70,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*
-  unix:
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber ./*
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*
+          fi
+  homebrew:
     needs: release
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: ruto-package-preview
           run-id: ${{ inputs.run_id }}
@@ -72,6 +103,19 @@ jobs:
           git add Formula/ruto.rb
           git diff --cached --quiet || git commit -m "ruto $GITHUB_REF_NAME"
           git push
+  aur:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ruto-package-preview
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify assets
+        run: cd dist && sha256sum -c SHA256SUMS
       - name: Update AUR
         uses: KSXGitHub/github-actions-deploy-aur@abe8ac26b51011c88be58c8809fd2ac674068ea5 # v4.1.2
         with:
@@ -80,6 +124,19 @@ jobs:
           commit_username: hahwul
           commit_email: hahwul@gmail.com
           ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+  snap:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ruto-package-preview
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify assets
+        run: cd dist && sha256sum -c SHA256SUMS
       - name: Upload both snaps
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAP_STORE_LOGIN }}
@@ -89,8 +146,9 @@ jobs:
   chocolatey:
     needs: release
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: ruto-package-preview
           run-id: ${{ inputs.run_id }}

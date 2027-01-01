@@ -1,6 +1,6 @@
 title = "Ruto"
 description = "One task, many ways. Ruto is a task runner that picks the first complete route for your machine."
-base_url = "http://localhost:3000"
+base_url = "https://ruto.hahwul.com"
 
 [templates]
 autoescape = true

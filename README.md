@@ -2,6 +2,9 @@
 
 **One task, many ways.**
 
+[![CI](https://github.com/hahwul/ruto/actions/workflows/ci.yml/badge.svg)](https://github.com/hahwul/ruto/actions/workflows/ci.yml)
+[Documentation](https://ruto.hahwul.com/) · [Releases](https://github.com/hahwul/ruto/releases)
+
 Ruto (루토, *Run + Route*) is a small task runner written in Crystal. Give a task several implementations and keep the command the same on every machine. For example, `ruto build` can use a local compiler when the toolchain is complete and Docker when a prerequisite is missing.
 
 ## Quick start
@@ -46,7 +49,7 @@ development_dependencies:
 
 Run `shards install` and then `bin/ruto --version`. Ruto's postinstall hook compiles the CLI and [Shards installs its executable](https://github.com/crystal-lang/shards/blob/master/docs/shard.yml.adoc#executables) into the consuming project.
 
-Ruto uses `/bin/sh` on macOS and Linux. The experimental Windows build uses Git for Windows' `bin/sh.exe` or an available `sh.exe`. See [packaging](packaging/README.md) for local archives and package previews. Distribution channels have not been published by this build.
+Ruto uses `/bin/sh` on macOS and Linux. The experimental Windows build uses Git for Windows' `bin/sh.exe` or an available `sh.exe`. See [packaging](packaging/README.md) for local archives and the version-tag release workflow, which publishes GitHub Release assets and packages to Homebrew, AUR, Snap and Chocolatey.
 
 ## One name, two builds
 

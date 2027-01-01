@@ -1,28 +1,34 @@
 # Ruto packaging
 
-## Publication is disabled
+## Builds and publication
 
-[Package preview](../.github/workflows/package.yml) runs only with a manual
-`workflow_dispatch`. It has read-only repository permissions and no publishing
-steps or repository secrets. It creates short-lived build artifacts. Pushing
-a branch or tag and creating a GitHub release do not start this workflow.
-A manual run uses hosted runner minutes.
+[Packages](../.github/workflows/package.yml) checks formatting and specs, then
+builds native archives for Linux and macOS on x86_64 and arm64, Linux packages,
+Snaps, and the experimental Windows executable and Chocolatey package. It runs
+for packaging changes on `main` and pull requests, version tags, and manual
+`workflow_dispatch` requests. Build artifacts are retained for 14 days.
 
-The [future publishing template](publish.yml.disabled) is outside GitHub's
-workflow directory. Its release job additionally checks for an explicit
-`RUTO_PUBLISH_ENABLED` repository variable and a version tag. The template
-checks the source revision and the successful package-preview run before
-consuming artifacts. No credential is needed to build locally.
+Pushing a `vVERSION` tag matching `shard.yml` also calls
+[Publish Ruto](../.github/workflows/publish.yml). After all packages and checksums
+are ready, it creates a GitHub Release and independently publishes Homebrew,
+AUR, Snap and Chocolatey packages. Branch and pull request builds only upload
+artifacts. No credential is needed to build locally.
 
-| Destination | Package | Reserved secret for publication |
+To retry publication, run **Publish Ruto** on the version tag and provide the
+successful **Packages** run ID. It verifies the tag, source revision, workflow,
+trigger and checksums before consuming the artifacts. The automatic call uses
+the current run after its build and metadata jobs succeed. Reruns can update
+assets on an existing release.
+
+| Destination | Package | Secret for publication |
 | --- | --- | --- |
 | Snap Store | `ruto`, amd64 and arm64 | `SNAP_STORE_LOGIN` |
 | Arch User Repository | `ruto`, x86_64 and aarch64 | `AUR_SSH_PRIVATE_KEY` |
 | Homebrew | `hahwul/homebrew-ruto`, formula `ruto` | `RUTO_PUBLISH_TOKEN` |
 | Chocolatey | `ruto`, x86_64 | `CHOCOLATEY_KEY` |
 
-Verify the tap repository, package ownership, version, and store approvals
-before any future activation. The Snap uses classic confinement because
+Store ownership and approval are managed separately from these workflows.
+The Snap uses classic confinement because
 tasks launch host executables and use host projects. Name reservation and
 [classic confinement review](https://forum.snapcraft.io/t/process-for-reviewing-classic-confinement-snaps/1460)
 are separate steps. Test the Snap on a disposable Linux machine.

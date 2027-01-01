@@ -72,7 +72,7 @@ vsix [node, vsce]: build
     cd editors/vscode && vsce package --no-dependencies --out ../../bin/ruto.vsix
 
 # @group Release
-# Validate build recipes and the disabled publishing template.
+# Validate workflows and shell build recipes.
 package-check [actionlint, shellcheck]:
-    actionlint .github/workflows/package.yml packaging/publish.yml.disabled
+    actionlint
     shellcheck scripts/*.sh packaging/linux/*.sh

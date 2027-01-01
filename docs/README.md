@@ -7,6 +7,14 @@
 
 Run `hwaro serve` from this directory and open [Ruto](http://127.0.0.1:3000/). The homepage and documentation use Ember, the orange felt octopus from study 22. They open in dark mode and share the reader's theme preference.
 
+The public site is [ruto.hahwul.com](https://ruto.hahwul.com/).
+[Hwaro CI/CD](../.github/workflows/hwaro.yml) builds documentation changes on pull
+requests and deploys changes on `main` to GitHub Pages. It also supports manual
+runs. Production builds use `config.toml` and `static/CNAME`; local `hwaro serve`
+uses the development server address. Point the domain's DNS CNAME to
+`hahwul.github.io` and enable HTTPS in the repository's Pages settings once the
+certificate is ready.
+
 The [symbol](static/favicon.svg), [white wordmark](static/logo.svg), [black wordmark](static/logo-light.svg) [mascot](static/art/ember.webp) and [link preview](static/art/ember-card.png) ship with regular builds. The SVGs have transparent backgrounds. Use the white lettering on dark surfaces and the black lettering on light surfaces.
 
 The shared palette and lettering live in `static/styles/ember.css`. The homepage uses `templates/partials/ember.html` and `static/styles/ember-home.css`. Use `toc = true` in the front matter for longer articles. The code block labels come from the Markdown fence names `sh`, `rutofile` and `output`.
