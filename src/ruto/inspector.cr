@@ -204,7 +204,7 @@ module Ruto
       tools.each do |tool|
         path = @resolver.executable(tool)
         status = if !path
-                   @style.warning("missing")
+                   @style.warning(@resolver.excluded?(tool) ? "excluded by --without" : "missing")
                  elsif @resolver.simulated?
                    @style.success("available")
                  else
@@ -292,7 +292,7 @@ module Ruto
                   json.field "name", name
                   json.field "available", !path.nil?
                   json.field "path", simulate ? nil : path
-                  json.field "excluded", !!without.try(&.includes?(name))
+                  json.field "excluded", @resolver.excluded?(name)
                 end
               end
             end

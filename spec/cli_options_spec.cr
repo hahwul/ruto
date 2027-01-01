@@ -409,6 +409,8 @@ describe "candidate inspection and selection" do
       project.tool("docker")
       result = project.run("--doctor", "--without", "docker")
       result.code.should eq(0)
+      result.output.should contain("docker  excluded by --without\n")
+      result.output.should contain("cc      missing\n")
       result.output.should contain("build  unavailable - missing file 'Makefile' / 'docker' excluded by --without (+1 more)")
       result.output.should contain("ruto --without docker --show TASK")
       project.calls.should be_empty

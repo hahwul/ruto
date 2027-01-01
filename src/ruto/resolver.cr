@@ -258,7 +258,7 @@ module Ruto
         when :os   then return "requires #{value}"
         when :file then return "missing file '#{value}'"
         when :tool
-          return "'#{value}' excluded by --without" if @without.try(&.includes?(value))
+          return "'#{value}' excluded by --without" if excluded?(value)
           return "missing tool '#{value}'"
         end
       end
@@ -266,11 +266,15 @@ module Ruto
       "blocked by '#{dependency}'"
     end
 
+    def excluded?(tool : String) : Bool
+      !!@without.try(&.includes?(tool))
+    end
+
     def executable(tool : String) : String?
       @tools.fetch(tool) do
         @tools[tool] = if simulated = @simulate
                          "#{tool} (simulated)" if simulated.includes?(tool)
-                       elsif !@without.try(&.includes?(tool))
+                       elsif !excluded?(tool)
                          Process.find_executable(tool, @path)
                        end
       end
@@ -396,7 +400,7 @@ module Ruto
           @missing_tools << value if !task.os || task.os == @os
           detail = if @simulate
                      "missing from simulated tools"
-                   elsif @without.try(&.includes?(value))
+                   elsif excluded?(value)
                      "excluded by --without"
                    else
                      "missing or not executable on PATH"
