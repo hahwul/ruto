@@ -76,9 +76,11 @@ end
   end
 end
 
-measure("Show a task beside a large body", %w[--show start]) do |io|
-  io.puts "start: prep\n    echo ready\nprep:"
-  100_000.times { io.puts "    echo ABC \"a b\" # test" }
+{"task" => "start", "alias" => "s"}.each do |label, target|
+  measure("Show #{label} beside a large body", ["--show", target]) do |io|
+    io.puts "# @alias s\nstart: prep\n    echo ready\nprep:"
+    100_000.times { io.puts "    echo ABC \"a b\" # test" }
+  end
 end
 
 measure("Complete 30,000 tasks", ["--complete-docs"]) do |io|

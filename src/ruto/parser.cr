@@ -15,12 +15,14 @@ module Ruto
     def self.parse(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool | String = true) : Array(Task)
       tasks = [] of Task
       aliases = each_task(source, filename, include_commands: include_commands) { |task| tasks << task }
-      # An alias can first appear on the last route. Revisit only alias
-      # inspections so --show still discards unrelated command bodies.
+      # Only a late alias can have earlier bodies that were not retained.
       if include_commands.is_a?(String) && (target = aliases[include_commands]?)
-        source.rewind if source.is_a?(IO)
-        tasks.clear
-        aliases = each_task(source, filename, include_commands: target) { |task| tasks << task }
+        first = tasks.find! { |task| task.name == target }
+        unless first.aliases.try(&.includes?(include_commands))
+          source.rewind if source.is_a?(IO)
+          tasks.clear
+          aliases = each_task(source, filename, include_commands: target) { |task| tasks << task }
+        end
       end
       # Resolve forward references after the last declaration. Formatting
       # uses each_task directly and keeps the spelling from the source.
@@ -113,7 +115,7 @@ module Ruto
           if owner = aliases[current.name]?
             raise Error.new("#{current.location}: task '#{current.name}' conflicts with an alias for '#{owner}'")
           end
-          names << current.name
+          first_declaration = names.add?(current.name)
           pending_aliases.try &.each do |other, line_number|
             if names.includes?(other)
               raise Error.new("#{filename}:#{line_number}: alias '#{other}' conflicts with a task name")
@@ -122,6 +124,8 @@ module Ruto
               raise Error.new("#{filename}:#{line_number}: alias '#{other}' already belongs to '#{owner}'")
             end
             aliases[other] = current.name
+            # A first-route alias is known before reading any of its commands.
+            include_commands = current.name if first_declaration && include_commands == other
           end
           keep_commands = include_commands.is_a?(String) ? include_commands == current.name : include_commands
           body = :empty

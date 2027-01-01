@@ -1,6 +1,27 @@
 require "./spec_helper"
 
+private class SinglePassSource < IO::Memory
+  def rewind : self
+    raise "unexpected second pass"
+  end
+end
+
 describe Ruto::Parser do
+  it "retains every route for an early alias in one pass" do
+    source = SinglePassSource.new("prep:\n  :\n# @alias b\nbuild [cc]: prep\n  ? check\n  cc app\nbuild:\n  echo fallback")
+    tasks = Ruto::Parser.parse(source, include_commands: "b")
+    tasks.first.commands.should be_empty
+    tasks[1].check.not_nil!.text.should eq("check")
+    tasks[1].commands.first.text.should eq("cc app")
+    tasks[2].commands.first.text.should eq("echo fallback")
+  end
+
+  it "recovers earlier bodies when a repeated alias first appears on a later route" do
+    source = "build [cc]:\n  cc app\n# @alias b\nbuild [ld]:\n  ld app\n# @alias b\nbuild:\n  :"
+    tasks = Ruto::Parser.parse(IO::Memory.new(source), include_commands: "b")
+    tasks.map(&.commands.first.text).should eq(["cc app", "ld app", ":"])
+  end
+
   it "accepts a task in two lines without a final newline" do
     tasks = Ruto::Parser.parse("fmt:\n    crystal tool format")
     tasks.size.should eq(1)
