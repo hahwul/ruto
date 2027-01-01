@@ -33,6 +33,14 @@ describe Ruto::Parser do
     task.commands.should eq([Ruto::Command.new("crystal tool format", "Rutofile:2")])
   end
 
+  it "renders header and check locations only from their original source lines" do
+    task = Ruto::Parser.parse("\n# note\nrun:\n  # body\n  ? ok\n  :", "team:build").first
+    task.location.should eq("team:build:3")
+    task.check.not_nil!.location.should eq("team:build:5")
+    task.description.should eq("run (team:build:3)")
+    Ruto::Task.new("x", [] of String, [] of String, "custom").location.should eq("custom")
+  end
+
   it "retains exact command locations across skipped lines and copies" do
     source = "build:\n  :\n" + "  # comment\n" * 1000 + "  exit 17\n"
     command = Ruto::Parser.parse(IO::Memory.new(source), "team:build").first.commands.last

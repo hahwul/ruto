@@ -121,7 +121,7 @@ module Ruto
         if width.zero?
           yield finish(current, body) if current
           doc = comments.size > 1 ? comments.join(' ').strip.presence : comments.first?.try(&.presence)
-          current = parse_header(line, "#{filename}:#{number}", doc, groups, pending_aliases.try(&.keys))
+          current = parse_header(line, filename, number, doc, groups, pending_aliases.try(&.keys))
           if owner = aliases[current.name]?
             raise Error.new("#{current.location}: task '#{current.name}' conflicts with an alias for '#{owner}'")
           end
@@ -153,9 +153,8 @@ module Ruto
                             "Start task headers at the left margin")
           end
           if line.byte_at(width) == '?'.ord
-            location = "#{filename}:#{number}"
-            check = parse_check(current, line.byte_slice(width + 1), location, body)
-            current.check = Command.new(check, location) if keep_commands
+            check = parse_check(current, line.byte_slice(width + 1), filename, number, body)
+            current.check = Command.new(check, filename, number) if keep_commands
             body = :check
           else
             current.commands << Command.new(line.byte_slice(width), filename, number) if keep_commands
@@ -212,10 +211,10 @@ module Ruto
       {name, raw, header.byte_slice(colon + 1)}
     end
 
-    private def self.parse_header(text : String, location : String, doc : String?, groups : Array(String)?, aliases : Array(String)?) : Task
+    private def self.parse_header(text : String, filename : String, number : Int32, doc : String?, groups : Array(String)?, aliases : Array(String)?) : Task
       header = before_comment(text)
       unless parts = header_parts(header)
-        raise Error.new("#{location}: invalid task header #{header.inspect}. " \
+        raise Error.new("#{filename}:#{number}: invalid task header #{header.inspect}. " \
                         "Expected 'name [executable]: dependencies'. Indent shell commands")
       end
 
@@ -227,12 +226,12 @@ module Ruto
           value = item.strip
           unless valid_name?(value) || value.in?("os:linux", "os:macos", "os:windows") ||
                  value.matches?(/\Afile:[a-zA-Z0-9_.+\-][a-zA-Z0-9_.+\/\-]*\z/)
-            raise Error.new("#{location}: invalid task header. Expected 'name [executable]: dependencies'. " \
+            raise Error.new("#{filename}:#{number}: invalid task header. Expected 'name [executable]: dependencies'. " \
                             "Use comma-separated tools, os:linux, os:macos, os:windows, or file:path")
           end
           # All OS values occupy the same slot, unlike tools and files.
           if seen && !seen.add?(value.starts_with?("os:") ? "os:" : value)
-            raise Error.new("#{location}: duplicate or conflicting condition '#{value}'")
+            raise Error.new("#{filename}:#{number}: duplicate or conflicting condition '#{value}'")
           end
           conditions << value
         end
@@ -240,19 +239,19 @@ module Ruto
       dependencies = tail.split
       dependencies.each do |dep|
         unless valid_name?(dep)
-          raise Error.new("#{location}: invalid dependency '#{dep}'. Separate task names with spaces")
+          raise Error.new("#{filename}:#{number}: invalid dependency '#{dep}'. Separate task names with spaces")
         end
       end
-      Task.new(name, conditions, dependencies, location, doc, groups, aliases)
+      Task.new(name, conditions, dependencies, filename, doc, groups, aliases, line: number)
     end
 
-    private def self.parse_check(task : Task, text : String, location : String, body : Symbol) : String
+    private def self.parse_check(task : Task, text : String, filename : String, number : Int32, body : Symbol) : String
       unless body == :empty
-        raise Error.new("#{location}: a '?' check is allowed only once, before the first command of '#{task.name}'")
+        raise Error.new("#{filename}:#{number}: a '?' check is allowed only once, before the first command of '#{task.name}'")
       end
       check = text.lstrip(" \t")
       if check.empty? || check.starts_with?('#')
-        raise Error.new("#{location}: missing check command. Write '? command' before the body")
+        raise Error.new("#{filename}:#{number}: missing check command. Write '? command' before the body")
       end
       check
     end

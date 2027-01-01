@@ -90,8 +90,7 @@ module Ruto
   struct Command
     getter text : String
 
-    # Share the source filename across body lines. Only a failed command
-    # needs its full location. Checks can reuse a location from validation.
+    # Share the source filename across body lines until a command fails.
     def initialize(@text, @location : String, @line : Int32? = nil)
     end
 
@@ -117,15 +116,19 @@ module Ruto
       @conditions.compact_map { |value| value.lchop("file:") if value.starts_with?("file:") }
     end
     getter dependencies : Array(String)
-    getter location : String
     getter doc : String?
     getter groups : Array(String)?
     getter aliases : Array(String)?
     property check : Command?
     getter commands : Array(Command) { Array(Command).new(1) }
 
-    def initialize(@name, @conditions, @dependencies, @location, @doc = nil, @groups = nil, @aliases = nil)
+    def initialize(@name, @conditions, @dependencies, @location : String, @doc = nil, @groups = nil, @aliases = nil, *, @line : Int32? = nil)
       @os = @conditions.find(&.starts_with?("os:")).try &.lchop("os:")
+    end
+
+    # Most CLI modes never need to render a header location.
+    def location : String
+      @line.try { |number| "#{@location}:#{number}" } || @location
     end
 
     def self.by_name(tasks : Array(Task), aliases : Hash(String, String)? = nil) : Hash(String, Array(Task))
