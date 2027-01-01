@@ -11,31 +11,60 @@
 </p>
 
 <p align="center">
+  <a href="#installation">Installation</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="#build-and-install">Installation</a> ·
   <a href="https://ruto.hahwul.com/">Documentation</a> ·
   <a href="https://github.com/hahwul/ruto/releases">Releases</a>
 </p>
 
 Ruto (루토, *Run + Route*) is a small task runner written in Crystal. Give a task several implementations and keep the command the same on every machine. For example, `ruto build` can use a local compiler when the toolchain is complete and Docker when a prerequisite is missing.
 
-## Quick start
+## Installation
 
-Try the same build on two simulated machines without installing Docker. Run these commands from the repository root on macOS or Linux with Crystal 1.22.3 or newer and Shards.
+### Homebrew (macOS and Linux)
 
 ```sh
-shards build
-bin/ruto -f examples/hello/Rutofile --why build --tools crystal,shards,docker
-bin/ruto -f examples/hello/Rutofile --why build --tools crystal,docker
+brew install hahwul/ruto/ruto
+ruto --version
 ```
 
-The first preview shows **`build [crystal]`**. The second leaves Shards out of the simulated tool list and shows **`build [docker]`**. Crystal is still present, but the local build needs `deps`, which requires Shards.
+Without Homebrew, download a [standalone archive](https://ruto.hahwul.com/installation/#standalone-archives) for x86_64 or ARM64. Both options include the CLI, man page and shell completions.
 
-`-f` selects the [hello example](examples/hello/Rutofile). `--tools` sets the exact list of available executables for each preview. `--why` explains the choice without running any task or check.
+### Linux packages
 
-### Create your first task
+On Arch Linux, install [`ruto` from the AUR](https://aur.archlinux.org/packages/ruto) with `yay -S ruto` or `paru -S ruto`.
 
-After [installing Ruto](#build-and-install), run these commands in an empty project directory.
+[GitHub Releases](https://github.com/hahwul/ruto/releases/latest) provides `.deb` (Debian or Ubuntu), `.rpm` (Fedora or RHEL) and `.apk` (Alpine) packages. Snap users can download the `.snap` file only from GitHub Releases. Get `SHA256SUMS` from the same release and [verify and install your package](https://ruto.hahwul.com/installation/#linux-packages).
+
+### Windows (experimental)
+
+On x86_64 Windows, install with [Chocolatey](https://community.chocolatey.org/packages/ruto) from an elevated PowerShell window.
+
+```powershell
+choco install ruto
+```
+
+You can also [download and verify](https://ruto.hahwul.com/installation/#windows) `ruto-v*-windows-x86_64.exe`, rename it to `ruto.exe` and put it on your `PATH`. Tasks need Git for Windows or another `sh.exe` on your `PATH`.
+
+### From source
+
+On macOS or Linux with [Crystal](https://crystal-lang.org/install/) 1.22.3 or newer and Shards, build and install Ruto under `$HOME/.local`.
+
+```sh
+git clone https://github.com/hahwul/ruto.git
+cd ruto
+scripts/install.sh
+export PATH="$HOME/.local/bin:$PATH"
+ruto --version
+```
+
+Add the `export` line to your shell profile to keep Ruto on your `PATH`. To keep the binary in the checkout, run `shards build --release` and use `bin/ruto`.
+
+The [installation guide](https://ruto.hahwul.com/installation/) covers custom prefixes, project-local Shards installs and Docker. To build release packages, see [packaging](packaging/README.md).
+
+## Quick start
+
+In an empty project directory, create and run your first task.
 
 ```sh
 ruto --init
@@ -53,38 +82,18 @@ Run `ruto` to list tasks and their descriptions. From a subdirectory, the same c
 
 `ruto --init` respects your umask on macOS and Linux and refuses to create a second file if any spelling of `Rutofile` already exists in the current directory.
 
-## Build and install
-
-Build from a source checkout on macOS or Linux with Crystal 1.22.3 or newer and Shards. Ruto uses only the Crystal standard library.
-
-```sh
-shards build --release
-bin/ruto --version
-```
-
-To install the binary for your user, run the following commands from the repository root. Add the last line to your shell profile to keep the directory on your PATH.
-
-```sh
-mkdir -p "$HOME/.local/bin"
-install -m 755 bin/ruto "$HOME/.local/bin/ruto"
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-To install the CLI, man page and completions together, run `scripts/install.sh` from a checkout. This uses Shards and defaults to `$HOME/.local`. Set `PREFIX` to choose a different prefix. With just the compiler, use `mkdir -p bin && crystal build --release src/ruto.cr -o bin/ruto`.
-
-For a project-local installation, add Ruto under `development_dependencies` in the consuming project's `shard.yml`. This example uses an adjacent checkout.
-
-```yaml
-development_dependencies:
-  ruto:
-    path: ../ruto
-```
-
-Run `shards install` and then `bin/ruto --version`. Ruto's postinstall hook compiles the CLI and [Shards installs its executable](https://github.com/crystal-lang/shards/blob/master/docs/shard.yml.adoc#executables) into the consuming project.
-
-Ruto uses `/bin/sh` on macOS and Linux. The experimental Windows build uses Git for Windows' `bin/sh.exe` or an available `sh.exe`. Download binaries and packages, including `.snap` files, from [GitHub Releases](https://github.com/hahwul/ruto/releases/latest). See [packaging](packaging/README.md) for local builds and automated publication to Homebrew, AUR and Chocolatey.
-
 ## One name, two builds
+
+From the root of a Ruto checkout, try the same build on two simulated machines. Neither preview needs Crystal, Shards or Docker installed.
+
+```sh
+ruto -f examples/hello/Rutofile --why build --tools crystal,shards,docker
+ruto -f examples/hello/Rutofile --why build --tools crystal,docker
+```
+
+The first preview shows **`build [crystal]`**. The second leaves Shards out of the simulated tool list and shows **`build [docker]`**. Crystal is still present, but the local build needs `deps`, which requires Shards.
+
+`-f` selects the [hello example](examples/hello/Rutofile). `--tools` sets the exact list of available executables for each preview. `--why` explains the choice without running any task or check.
 
 The [hello project](examples/hello/) includes this [Rutofile](examples/hello/Rutofile), a small Crystal app, a spec, a Compose service, and a local release script.
 
@@ -109,12 +118,12 @@ release: build test
     ./scripts/release.sh
 ```
 
-Try the local route from the repository root after building Ruto.
+Try the local route from the repository root with Crystal and Shards installed.
 
 ```sh
 cd examples/hello
-../../bin/ruto --dry-run build
-../../bin/ruto release
+ruto --dry-run build
+ruto release
 ./dist/hello
 ```
 
@@ -137,10 +146,10 @@ The Docker route requires a running Docker engine, Compose, and the `build` serv
 Try these commands from the repository root. They read the example without executing any checks or body commands.
 
 ```sh
-bin/ruto -f examples/hello/Rutofile --doctor
-bin/ruto -f examples/hello/Rutofile --why build --tools crystal,docker
-bin/ruto -f examples/hello/Rutofile --show build
-bin/ruto -f examples/hello/Rutofile --dry-run --using docker build
+ruto -f examples/hello/Rutofile --doctor
+ruto -f examples/hello/Rutofile --why build --tools crystal,docker
+ruto -f examples/hello/Rutofile --show build
+ruto -f examples/hello/Rutofile --dry-run --using docker build
 ```
 
 - `--doctor` lists the declared tools and each task's availability. For blocked tasks it shows one cause for each of the first two routes, such as `missing tool 'shards'` or `blocked by 'deps'`. Use `--doctor build` for the full explanation and available routes. Follow-up inspection commands keep the selected file and simulated tools. Neither command runs the tools, contacts services, or installs anything.
@@ -203,8 +212,8 @@ In the [repository's Rutofile](Rutofile), both builds require Crystal. The first
 
 | Command | First line of `--why` |
 | --- | --- |
-| `bin/ruto --why build --tools crystal,shards` | `ruto │ Selected  build [crystal] #1` |
-| `bin/ruto --why build --tools crystal` | `ruto │ Selected  build [crystal] #2` |
+| `ruto --why build --tools crystal,shards` | `ruto │ Selected  build [crystal] #1` |
+| `ruto --why build --tools crystal` | `ruto │ Selected  build [crystal] #2` |
 
 When candidates share the same conditions, `--why` shows the candidate number from `--show` on the first line and the comment above the declaration on the next line. Give each implementation a short, distinct comment. Without one, the summary shows the file and line number.
 

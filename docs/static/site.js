@@ -62,7 +62,10 @@ function notify(message) {
   find(".notice").textContent = message;
   timer = setTimeout(() => { find(".notice").textContent = ""; }, 2300);
 }
-const codeLabels = { sh: "Shell", bash: "Shell", shell: "Shell", crystal: "Crystal", rutofile: "Rutofile", ruto: "Rutofile", output: "Output" };
+const codeLabels = {
+  sh: "Shell", bash: "Shell", shell: "Shell", powershell: "PowerShell",
+  yaml: "YAML", crystal: "Crystal", rutofile: "Rutofile", ruto: "Rutofile", output: "Output",
+};
 for (const block of all(".reader pre")) {
   const box = document.createElement("div");
   box.className = "snippet";

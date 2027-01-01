@@ -5,6 +5,8 @@
 
 # Ruto documentation
 
+[Install the Ruto CLI](content/installation.md) and [run your first task](content/guide.md).
+
 Run `hwaro serve` from this directory and open [Ruto](http://127.0.0.1:3000/). The homepage and documentation use Ember, the orange felt octopus. They open in dark mode and share the reader's theme preference.
 
 The public site is [ruto.hahwul.com](https://ruto.hahwul.com/).
