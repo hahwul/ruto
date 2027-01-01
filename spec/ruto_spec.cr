@@ -77,6 +77,25 @@ describe "ruto CLI" do
     end
   end
 
+  it "does not suggest executing a task for malformed inspection flags" do
+    Project.open("release:\n  log release \"$@\"") do |project|
+      project.tool("log")
+      %w[--why --show --doctor --tree --list --json].each do |flag|
+        result = project.run("release", "#{flag}=release")
+        result.code.should eq(2)
+        result.error.should contain("#{flag} takes no value")
+        result.error.should_not contain("ruto release --")
+      end
+      typo = project.run("release", "--doctr=release")
+      typo.error.should contain("Did you mean '--doctor'?")
+      typo.error.should_not contain("ruto release --")
+      project.run("release", "--filter=fast").error.should contain("ruto release -- --filter=fast")
+      project.calls.should be_empty
+      project.run("release", "--", "--why=release").code.should eq(0)
+      project.calls.should eq(["log release --why=release"])
+    end
+  end
+
   it "never suggests running a command with later Ruto options dropped" do
     Project.open("release:\n  log release") do |project|
       project.tool("log")

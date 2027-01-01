@@ -223,6 +223,19 @@ module Ruto
           if option == "--dry-run"
             raise Error.new("--dry-run takes no value. Use --dry-run to preview without executing")
           end
+          # OptionParser already consumed valid --name=value options. Never
+          # turn a malformed inspection request into an execution suggestion.
+          if option != flag && Completions::OPTIONS.includes?(option)
+            advice = case option
+                     when "--why", "--tree", "--show", "--doctor"
+                       "Use #{option} TASK to inspect a task"
+                     when "--completions"
+                       "Use --completions SHELL to print a completion script"
+                     else
+                       "Run 'ruto --help' for usage"
+                     end
+            raise UsageError.new("#{option} takes no value", advice)
+          end
           if (option.bytesize >= 4 && "--dry-run".starts_with?(option)) ||
              !Ruto.suggestion(option, {"--dry-run"}, tolerance: 2).empty?
             raise UsageError.new("unknown option '#{option}'", "Run 'ruto --help' for usage", "Did you mean '--dry-run'?")
@@ -231,9 +244,9 @@ module Ruto
           if forward && !flag.starts_with?("--")
             raise UsageError.new("unknown option '#{flag}'", forward[0], command: forward[1])
           end
-          hint = Ruto.suggestion(flag, Completions::OPTIONS, tolerance: forward ? 1 : nil)
+          hint = Ruto.suggestion(option, Completions::OPTIONS, tolerance: forward ? 1 : nil)
           raise UsageError.new("unknown option '#{flag}'", forward[0], command: forward[1]) if hint.empty? && forward
-          raise UsageError.new("unknown option '#{flag}'", "Run 'ruto --help' for usage", hint)
+          raise UsageError.new("unknown option '#{option}'", "Run 'ruto --help' for usage", hint)
         end
         opts.missing_option { |flag| raise UsageError.new("missing value for '#{flag}'", "Run 'ruto --help' for usage") }
       end
