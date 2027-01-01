@@ -268,6 +268,8 @@ ruto test -- --example "reads a file"
 
 Ruto supplies each argument separately to the task's check and to every body line. `"$@"` preserves spaces, empty arguments and literal shell characters. Use `"$1"` for the first argument or `"$#"` for the count. Commands that do not reference the arguments stay unchanged. In `ruto fmt test -- --verbose`, only `test` receives `--verbose`, even if the plan reaches it first as a prerequisite.
 
+Ruto options and task names must be valid UTF-8. On Unix, execution passes the original bytes after `--` to the shell. A dry run also requires those arguments to be valid UTF-8 so it can print them as quoted text or JSON.
+
 ### Paths from a subdirectory
 
 Commands run in the directory containing the selected Rutofile. Ruto keeps path arguments literal. Each check and command receives `RUTO_INVOCATION_DIR`, the absolute directory where you ran Ruto. To read a file relative to that directory, change directories on the same shell line.
