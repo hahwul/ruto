@@ -1,0 +1,51 @@
+:root {
+  --paper: #fff8db;
+  --ink: #122aa1;
+  --body: #192e80;
+  --panel: #fffdf1;
+  --muted: #4c5f9d;
+  --line: #a4aadd;
+  --accent: #122aa1;
+  --soft: #dfe9ff;
+  --radius: 14px;
+}
+:root[data-theme=dark] {
+  --paper: #102579;
+  --ink: #fff8db;
+  --body: #efeeda;
+  --panel: #142d8a;
+  --muted: #c6ccf5;
+  --line: #7189dd;
+  --accent: #ffdc54;
+  --soft: #37458e;
+  --on-accent: #102579;
+}
+.topbar { border-bottom: 2px solid var(--ink); font-weight: 625 }
+.topbar .search-button { background: none; border: none }
+.topbar .github { border: 2px solid; padding: 8px 15px; border-radius: 30px }
+.topbar .github .icon:last-child { display: none }
+.courier { display: grid; grid-template-columns: 51% 46%; align-items: center; gap: 3%; padding-block: clamp(54px, 6vw, 96px) }
+h1, h2 { font: 900 min(7.1vw, 102px)/.99 Fraunces, Georgia, serif; letter-spacing: -.036em }
+h2 { font-size: clamp(32px, 3vw, 46px) }
+h1 em { font-style: normal; position: relative }
+h1 svg { position: absolute; width: 103%; top: 96%; left: 0 }
+.hero-copy p { margin-top: 46px; max-width: 36ch; font-weight: 485 }
+.actions > * { border-radius: 50px; font-weight: 660; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink) }
+.actions .primary { color: #112778; background: #ffda40 }
+.actions .primary:hover { background: #ffe57a }
+.actions .init { background: var(--paper); border-color: var(--ink) }
+.actions > *:active { box-shadow: none; transform: translate(3px, 3px) }
+.courier img { mix-blend-mode: multiply }
+[data-theme=dark] .courier img { filter: invert(1); mix-blend-mode: screen }
+.demo { border-top: 2px dashed var(--ink) }
+.code-panel { border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--ink) }
+.tools label { border-radius: 24px }
+@media (max-width: 940px) {
+  .topbar .github { border: none; padding: 7px }
+}
+@media (max-width: 760px) {
+  .courier { display: block; padding-block: 43px 27px }
+  .courier img { width: min(84%, 395px); margin: 40px auto 0 }
+  h1 { font-size: min(14.2vw, 84px) }
+  .hero-copy p { margin-top: 34px }
+}

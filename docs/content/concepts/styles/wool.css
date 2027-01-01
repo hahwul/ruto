@@ -1,0 +1,31 @@
+[data-theme=light] [data-mark=pearl] img { filter: invert(1) }
+
+/* Original Wool has a pink studio backdrop and a closer crop. */
+:root[data-design=wool] {
+  --paper: #ffcecd; --ink: #50202a; --body: #692736; --muted: #823649; --accent: #a42014;
+  --panel: #fff9f0; --line: #db9d99; --soft: #ffe0d2; --on-accent: #fff;
+  --emphasis: #ce2c15; --shadow: #331621; --terminal: var(--panel);
+}
+:root[data-design=wool][data-theme=dark] {
+  --paper: #411a27; --ink: #ffe4d9; --body: #ffd0c8; --muted: #ffbdba; --accent: #ff9662;
+  --panel: #542132; --line: #8f4a52; --soft: #7d2d36; --on-accent: #321217; --emphasis: var(--accent);
+}
+:where([data-design=wool]) .topbar { border: none; font-size: 16px; font-weight: 620 }
+:where([data-design=wool]) .topbar nav, :where([data-design=wool]) .hero-copy strong { color: inherit }
+:where([data-design=wool]) .wool { padding-block: clamp(50px, 5.1vw, 110px) }
+:where([data-design=wool]) :is(h1, h2) { letter-spacing: -.04em; line-height: .91 }
+:where([data-design=wool]) h1 { font-size: min(6.83vw, 98.5px) }
+:where([data-design=wool]) .wool figure::before { content: none }
+:where([data-design=wool]) .wool img { width: 109%; margin-left: -5%; mask-image: radial-gradient(ellipse 67% 62%, black 65%, transparent 83%) }
+[data-design=wool][data-theme=dark] .wool img { mask-image: none; border-radius: 48% 48% 46% 46% }
+[data-design=wool][data-theme=light] .primary { background: #572132; color: #fff5e0 }
+:where([data-design=wool]) .demo { border: none; padding: 4.5%; border-radius: 42px }
+
+@media (max-width: 940px) {
+  [data-design=wool] .wool { padding-block: 64px }
+}
+@media (max-width: 760px) {
+  [data-design=wool] .wool { padding-block: 29px 41px }
+  [data-design=wool] h1 { font-size: min(15vw, 76px) }
+  [data-design=wool] .demo { padding: 27px 5%; border-radius: 25px }
+}

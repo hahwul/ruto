@@ -1,6 +1,12 @@
 {% import "partials/ui.html" as ui %}
 <header class="topbar wrap">
-  {{ ui.brand("/signal/" if page.extra.design == "signal" else "/") }}
+  {% if study and study != "ember" %}
+  <a class="brand" data-mark="{{ study }}" href="{{ base_url }}/concepts/{{ study }}/" aria-label="Ruto home">
+    <img src="{{ base_url }}/concepts/logos/{{ study }}.svg" width="36" height="36" alt="">Ruto
+  </a>
+  {% else %}
+  {{ ui.brand("/" if page.extra.design == "ember" else "/" ~ page.extra.design ~ "/") }}
+  {% endif %}
   <nav id="main-nav" aria-label="Main navigation">
     <a href="{{ base_url }}/guide/">Docs</a>
     <a href="{{ base_url }}/examples/">Examples</a>

@@ -1,6 +1,9 @@
 +++
 title = "About Ruto"
 description = "Why Ruto keeps one task name across different development environments."
+
+[extra]
+mascot = true
 +++
 
 Ruto takes its name from *run* and *route*. It is an open-source task runner written in Crystal and released under the MIT license.

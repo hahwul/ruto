@@ -41,7 +41,7 @@
   --on-accent: #0a1532;
   --soft: #223560;
 }
-:is([data-design=junction], [data-design=manual]) {
+[data-design=junction] {
   --paper: #fcfbf7;
   --ink: #191a18;
   --body: #464741;
@@ -53,7 +53,7 @@
   --soft: #fce5da;
   --radius: 7px;
 }
-:is([data-design=junction], [data-design=manual])[data-theme=dark] {
+[data-design=junction][data-theme=dark] {
   --paper: #191916;
   --ink: #fcfaf3;
   --body: #d1d0c8;

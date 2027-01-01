@@ -1,27 +1,43 @@
 {% set design = page.extra.design | default("manual", true) %}
+{% set ember_home = design == "ember" or study_layout == "wool" %}
+{% set use_ember = ember_home or design == "manual" %}
 <!doctype html>
-<html lang="en" data-design="{{ design | e }}" data-theme="{% if design == 'signal' %}dark{% else %}light{% endif %}">
+<html lang="en" data-design="{{ design | e }}" data-theme="{% if design == 'manual' or design == 'ember' or design == 'signal' or page.extra.dark %}dark{% else %}light{% endif %}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if design == 'manual' %}{{ page.title | default("Documentation", true) | e }} · Ruto{% elif design == 'compare' %}Ruto · Design preview{% else %}Ruto · One task, many ways.{% endif %}</title>
+  <title>{% if design == 'manual' or study %}{{ page.title | default("Documentation", true) | e }} · Ruto{% elif design == 'compare' %}Ruto · Design preview{% else %}Ruto · One task, many ways.{% endif %}</title>
   <meta name="description" content="{{ page.description | default(site.description, true) | e }}">
-  {% if page.unlisted %}<meta name="robots" content="noindex">{% endif %}
+  {% if page.unlisted or study %}<meta name="robots" content="noindex">{% endif %}
+  {% if study and study != "ember" %}
+  <link rel="icon" type="image/svg+xml" href="{{ base_url }}/concepts/logos/{{ study }}.svg">
+  {% else %}
   <link rel="icon" type="image/svg+xml" href="{{ base_url }}/favicon.svg">
+  {% endif %}
   <link rel="preload" as="font" href="{{ base_url }}/fonts/geist.woff2" type="font/woff2" crossorigin>
+  {% if use_ember %}<link rel="preload" as="font" href="{{ base_url }}/fonts/fredoka.woff2" type="font/woff2" crossorigin>{% endif %}
   {% if design == "signal" %}<link rel="preload" as="font" href="{{ base_url }}/fonts/jersey.woff2" type="font/woff2" crossorigin>{% endif %}
   <script>
-    const root = document.documentElement.dataset;
-    root.themeKey = "ruto:theme:" + (root.design === "manual" ? "junction" : root.design);
+    const preferences = document.documentElement.dataset;
+    preferences.themeKey = "ruto:theme:" + (preferences.design === "manual" ? "ember" : preferences.design);
     try {
-      const saved = localStorage.getItem(root.themeKey);
-      if (saved === "light" || saved === "dark") root.theme = saved;
+      const saved = localStorage.getItem(preferences.themeKey);
+      if (saved === "light" || saved === "dark") preferences.theme = saved;
     } catch {}
   </script>
   <link rel="stylesheet" href="{{ base_url }}/styles/base.css">
-  {% if design == "junction" or design == "signal" %}<link rel="stylesheet" href="{{ base_url }}/styles/landing.css">
+  {% if study or design == "ember" or design == "junction" or design == "signal" %}<link rel="stylesheet" href="{{ base_url }}/styles/landing.css">
   {% elif design == "compare" %}<link rel="stylesheet" href="{{ base_url }}/styles/compare.css">
   {% else %}<link rel="stylesheet" href="{{ base_url }}/styles/manual.css">{% endif %}
+  {% if use_ember %}<link rel="stylesheet" href="{{ base_url }}/styles/ember.css">{% endif %}
+  {% if ember_home %}
+  <link rel="stylesheet" href="{{ base_url }}/styles/ember-home.css">
+  {% if study and study != "ember" %}<link rel="stylesheet" href="{{ base_url }}/concepts/styles/wool.css">{% endif %}
+  {% elif study %}
+  <link rel="stylesheet" href="{{ base_url }}/concepts/styles/brands.css">
+  <link rel="stylesheet" href="{{ base_url }}/concepts/styles/shared.css">
+  <link rel="stylesheet" href="{{ base_url }}/concepts/styles/{{ study_layout }}.css">
+  {% endif %}
   {{ canonical_tag }}
   {{ og_all_tags }}
   {{ auto_includes_css }}

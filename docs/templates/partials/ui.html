@@ -4,7 +4,7 @@
 
 {% macro brand(path) -%}
 <a class="brand" href="{{ base_url }}{{ path }}" aria-label="Ruto home">
-  <span>{{ ui.icon("arrow-fork") }}</span>Ruto
+  {% if path == "/" %}<img src="{{ base_url }}/favicon.svg" width="42" height="42" alt="">{% else %}<span>{{ ui.icon("arrow-fork") }}</span>{% endif %}Ruto
 </a>
 {%- endmacro %}
 

@@ -32,17 +32,45 @@ document.addEventListener("keydown", event => {
   }
 });
 
+// Hwaro supplies the section links, including when scripts are disabled.
+const sections = all(".contents a").map(link => ({
+  link,
+  heading: document.getElementById(decodeURIComponent(link.hash.slice(1))),
+})).filter(section => section.heading);
+if (sections.length) {
+  let active;
+  function markSection() {
+    const atBottom = scrollY > 0 && Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight;
+    // Several anchors can share the last viewport on a short page.
+    const current = atBottom
+      ? sections.find(({ link, heading }) => link.hash === location.hash && heading.getBoundingClientRect().top >= 0) || sections.at(-1)
+      : sections.findLast(({ heading }) => heading.getBoundingClientRect().top <= 100) || sections[0];
+    if (current === active) return;
+    active?.link.removeAttribute("aria-current");
+    current.link.setAttribute("aria-current", "location");
+    active = current;
+  }
+  markSection();
+  window.addEventListener("scroll", markSection, { passive: true });
+  window.addEventListener("resize", markSection);
+  window.addEventListener("hashchange", markSection);
+}
+
 let timer;
 function notify(message) {
   clearTimeout(timer);
   find(".notice").textContent = message;
   timer = setTimeout(() => { find(".notice").textContent = ""; }, 2300);
 }
+const codeLabels = { sh: "Shell", rutofile: "Rutofile", output: "Output" };
 for (const block of all(".reader pre")) {
   const box = document.createElement("div");
   box.className = "snippet";
+  const bar = find("#copy-template").content.cloneNode(true);
+  const format = block.querySelector("code")?.className.replace("language-", "");
+  bar.querySelector("span").textContent = codeLabels[format] || format || "Code";
   block.before(box);
-  box.append(block, find("#copy-template").content.cloneNode(true));
+  box.append(bar, block);
 }
 // Make horizontally scrollable examples reachable with a keyboard.
 const overflow = new ResizeObserver(entries => {

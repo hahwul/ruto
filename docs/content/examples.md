@@ -1,4 +1,5 @@
 +++
+toc = true
 title = "Examples"
 description = "Use a local compiler or Docker, pick a Node.js package manager, and run Python or Go tests."
 +++
@@ -9,7 +10,7 @@ Copy a snippet into a project with the matching tools and files. Run `ruto --dry
 
 In the [hello project](https://github.com/hahwul/ruto/tree/main/examples/hello), the local build needs Crystal and Shards. When either is unavailable, Ruto can select Docker. The Docker command needs a running engine and a Compose service named `build`.
 
-```text
+```rutofile
 deps [shards]:
     ? shards check
     shards install
@@ -30,7 +31,7 @@ ruto --dry-run --tools crystal,docker build
 
 To see why the second environment selects Docker, run `ruto --why build --tools crystal,docker` in the hello project.
 
-```text
+```output
 Simulated tools: crystal, docker
 build → docker
   ✗ build [crystal] (Rutofile:8) - requires deps
@@ -42,7 +43,7 @@ build → docker
 
 Match the installer to the lockfile in the project.
 
-```text
+```rutofile
 deps [pnpm, file:pnpm-lock.yaml]:
     pnpm install --frozen-lockfile
 
@@ -54,7 +55,7 @@ deps [npm, file:package-lock.json]:
 
 Prefer uv when the project has a `pyproject.toml`. Otherwise, run pytest with the active Python interpreter.
 
-```text
+```rutofile
 test [uv, file:pyproject.toml]:
     uv run pytest "$@"
 
@@ -66,7 +67,7 @@ test [python3]:
 
 Group two tasks without adding a shell command to the parent. Run `ruto check` to test, then build.
 
-```text
+```rutofile
 test [go]:
     go test "$@" ./...
 

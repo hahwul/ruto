@@ -1,0 +1,72 @@
+:root {
+  --paper: #fafbf5;
+  --ink: #1d251b;
+  --panel: #eef0e6;
+  --accent: #425f07;
+  --soft: #e0eec4;
+  --line: #cfd0c8;
+  --radius: 4px;
+  font-family: var(--mono);
+  letter-spacing: -.03em;
+}
+:root[data-theme=dark] {
+  --paper: #111310;
+  --ink: #eef1e9;
+  --body: #c2c7bd;
+  --panel: #181a16;
+  --accent: #bdff59;
+  --on-accent: #121808;
+  --muted: #a0a49a;
+  --line: #34382e;
+  --soft: #27361a;
+}
+.topbar { font-size: 14px; font-weight: 440 }
+.topbar, .topbar .github { border: 0 }
+.topbar .search-button { font-size: 13px }
+.topbar nav a::before { content: "./"; color: var(--muted) }
+.topbar .github { padding: 0 }
+.bench { display: grid; grid-template-columns: 46% 49%; align-items: center; justify-content: space-between; padding: clamp(50px, 6.5vw, 108px) 0 }
+.console-title .notation { font-size: 13px }
+.console-title pre { padding: 0; margin: 22px 0 12px; color: var(--accent); font-size: min(1.49vw, 23px); letter-spacing: 0; line-height: 1.06 }
+.console-title pre::selection { color: var(--accent); background: var(--soft) }
+h1, h2 { font-size: clamp(24px, 2.3vw, 36px); letter-spacing: -.04em }
+h1 span { color: var(--accent) }
+.hero-copy p, .tools > p { max-width: 44ch; margin-block: 20px 26px; font-size: 15px; line-height: 1.75; letter-spacing: -.035em }
+.actions > * { min-height: 42px; font-size: 14px; padding-inline: 15px }
+.demo { align-items: stretch; background: var(--panel); position: relative; border: 1px solid var(--line); grid-template-columns: 42% 58%; padding: 0; margin-bottom: 52px }
+.tools { padding: 26px }
+.tools h2 { font-size: 19px; letter-spacing: -.04em }
+.tools h2::before { content: "$ "; color: var(--accent) }
+.tools label { padding: 0 10px; font-size: 13px; min-height: 36px; gap: 6px }
+.tools .inline-link, .route p { font-size: 13px }
+.code-panel { border: 0; border-left: 1px solid var(--line); border-radius: 0; background: var(--paper) }
+.code-panel pre { font-size: 13px }
+@media (min-width: 1060px) {
+  body { display: grid; grid-template-columns: 224px 1fr; max-width: 1800px; margin: auto }
+  .topbar { position: sticky; top: 0; margin: 0; padding: 32px 20px; width: 100%; height: 100dvh; align-items: start; flex-direction: column; gap: 44px; border-right: 1px solid var(--line); background: var(--panel) }
+  .topbar nav { display: grid; width: 100%; gap: 20px }
+  .topbar .utilities { margin: auto 0 0; gap: 14px; display: grid; grid-template-columns: 1fr auto }
+  .topbar .github { grid-row: 2 }
+  .topbar .search-button { grid-column: 1 / -1; background: var(--paper) }
+  .topbar kbd { padding-left: 0; font-size: 11px; margin-left: auto }
+  main { min-width: 0 }
+  .wrap:not(.topbar) { width: 90% }
+}
+@media (max-width: 1059px) {
+  .topbar { gap: 3vw; border-bottom: 1px solid var(--line) }
+  .topbar nav { gap: 2vw }
+  .topbar .github span, .topbar .github .icon:last-child { display: none }
+  .console-title pre { font-size: 1.8vw }
+  .bench { grid-template-columns: 44% 54% }
+  .tools { padding: 20px }
+}
+@media (max-width: 760px) {
+  .bench { display: block; padding: 36px 0 }
+  .console-title pre { font-size: min(4.09vw, 23px); margin: 16px 0 8px }
+  .console-title .notation { font-size: 12px }
+  .hero-copy { margin-top: 32px }
+  .hero-copy p { margin: 15px 0 22px }
+  .demo { grid-template-columns: 100%; gap: 0 }
+  .tools { padding: 22px 15px }
+  .code-panel { border: 0; border-top: 1px solid var(--line) }
+}

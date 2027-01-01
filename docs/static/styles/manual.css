@@ -92,21 +92,71 @@
 .recipe p { margin: 14px 0 23px; font-size: 17px }
 .recipe .inline-link { margin-top: 22px }
 .recipe pre { font-size: 16px; line-height: 1.8 }
-.reader { padding-top: clamp(40px, 5.5vw, 96px) }
-.reader article { max-width: 740px; margin: 0 auto 85px; font-size: 17px; line-height: 1.75 }
-.reader h1 { font-size: clamp(44px, 4vw, 68px); margin: 0 0 24px; letter-spacing: -.06em }
-.reader h1 + p { font-size: 20px; line-height: 1.55 }
-.reader h2 { margin: 1.6em 0 .55em; font-size: 29px; letter-spacing: -.04em; scroll-margin-top: 1.5em }
-.reader article a { color: var(--accent); text-decoration: underline; text-underline-offset: .18em }
-.reader article a:hover { text-decoration-thickness: .12em }
+/* The reading pages use the same palette and type as the Ember homepage. */
+[data-design=manual] .rail .brand { font-size: 32px; gap: .26em }
+[data-design=manual] .rail { --radius: 18px }
+[data-design=manual] .rail .search-button { font-size: 14px; font-weight: 450 }
+[data-design=manual] .rail kbd { padding-left: 4px }
+[data-design=manual] .rail .group { color: var(--muted); font-weight: 580 }
+[data-design=manual] .rail nav a[aria-current] .icon { color: var(--link) }
+.reader {
+  --reading-top: clamp(48px, 5vw, 82px);
+  padding-top: var(--reading-top);
+  display: grid;
+  grid-template-columns: minmax(0, 730px);
+  justify-content: center;
+  align-items: start;
+}
+.reader article { font-size: 17px; line-height: 1.72; overflow-wrap: anywhere; margin-bottom: 68px }
+.reader h1, .reader article h2, .lost h1 { font: 700 clamp(46px, 4.15vw, 65px)/1.08 Fredoka, sans-serif; letter-spacing: -.024em }
+.reader h1 { margin-bottom: 18px }
+.reader h1 + p { font-size: 20px; line-height: 1.56; letter-spacing: -.02em; margin-top: 0 }
+.reader article h2 { margin: 1.54em 0 .5em; font-size: 32px; scroll-margin-top: var(--reading-top) }
+.reader article a {
+  color: var(--ink); text-decoration: underline; text-decoration-color: var(--link);
+  text-underline-offset: .2em; text-decoration-thickness: 1.5px;
+}
+.reader article a:hover { color: var(--link) }
 .reader :is(p, ul) { margin-block: 1em; color: var(--body) }
-.reader ul { padding-inline-start: 24px }
-.reader li { margin-block: .45em }
-.reader article { overflow-wrap: anywhere }
-.reader pre { overflow: auto; color: var(--ink); padding-right: 53px }
-.snippet { position: relative; margin-block: 1.2rem }
-.snippet .copy { position: absolute; background: var(--panel); top: 10px; right: 10px }
-.snippet .copy:hover { background: var(--soft) }
+.reader p { max-width: none }
+.reader strong { color: var(--ink) }
+.reader ul { padding-inline-start: 23px }
+.reader li { margin-block: .72em; padding-inline-start: 4px }
+.reader li::marker { color: var(--muted) }
+.reader :is(p, li) code {
+  display: inline-block; max-width: 100%; line-height: 1.4; font-size: .86em;
+  padding: .1em .32em; border: 1px solid var(--line); border-radius: 6px;
+}
+.reader pre { background: var(--terminal); color: var(--ink); border-radius: 18px; margin-block: 1.35em }
+.snippet { border: 1px solid var(--line); background: var(--panel); border-radius: 18px; margin-block: 1.35em; overflow: hidden }
+.snippet-bar {
+  display: flex; align-items: center; gap: 9px; padding: 4px 10px 4px 22px;
+  font-size: 14px; font-weight: 550; color: var(--body); border-bottom: 1px solid var(--line);
+}
+.snippet-bar .icon { width: 17px; height: 17px }
+.snippet-bar .copy { margin-left: auto }
+.snippet-bar > .icon:nth-child(2), .snippet:has(.language-rutofile) .snippet-bar > .icon:first-child { display: none }
+.snippet:has(.language-rutofile) .snippet-bar > .icon:nth-child(2) { display: block }
+.snippet pre { border: none; border-radius: 0; margin: 0 }
+.reader .end { grid-column: 1 / -1 }
+.contents { display: none }
+@media (min-width: 1200px) {
+  .reader:has(.contents) {
+    grid-template-columns: minmax(0, 730px) clamp(175px, 14vw, 222px);
+    column-gap: clamp(48px, 4.5vw, 85px);
+  }
+  .contents { display: block; position: sticky; top: var(--reading-top); padding-top: 10px; font-size: 14px }
+  .contents h2 { font-size: 15px; letter-spacing: -.02em; font-weight: 600; margin-bottom: 18px }
+  .contents ul { margin: 0; padding: 0; list-style-type: none; border-left: 1px solid var(--line) }
+  .contents li { margin: 0; padding: 0 }
+  .contents a { display: block; margin-left: -1px; padding: 6px 0 6px 16px; color: var(--muted); border-left: 2px solid transparent }
+  .contents a:hover { color: var(--ink) }
+  .contents a[aria-current] { color: var(--ink); font-weight: 540; border-color: var(--ember) }
+}
+.mascot { width: clamp(110px, 12vw, 164px); height: auto; margin: 0 0 18px }
+.lost { min-height: 100svh; display: grid; place-items: center; text-align: center; padding-block: 30px }
+.lost .mascot { width: min(250px, 56vw); margin-inline: auto }
+.lost p { margin-block: 20px 30px }
 @media (min-width: 1720px) {
   .manual { margin-inline: calc(var(--rail) + (100% - var(--rail) - 1420px) / 2) auto }
 }
@@ -150,7 +200,8 @@
   .group { margin-top: 16px }
   .rail nav a:hover { color: var(--accent) }
   .manual { margin-left: 0; padding: 4vw 4vw 0 }
-  .reader h2 { scroll-margin-top: 90px }
+  .lost { min-height: calc(100svh - 70px) }
+  .reader article h2 { scroll-margin-top: 90px }
   .reader article { margin-top: 22px }
   .keyboard h1 { font-size: 7vw }
 }
@@ -181,8 +232,8 @@
   .reader { padding-inline: 22px }
   .reader article { font-size: 16px }
   .reader h1 + p { font-size: 18px }
-  .reader h2 { font-size: 25px }
-  .snippet .copy { inset: 4px 4px auto auto }
+  .reader article h2 { font-size: 27px }
+  .snippet-bar { padding: 2px 6px 2px 16px }
 }
 @media (max-width: 400px) {
   .keyboard { padding-inline: 18px }

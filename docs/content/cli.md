@@ -1,4 +1,5 @@
 +++
+toc = true
 title = "CLI reference"
 description = "List, inspect, simulate and run tasks from the terminal."
 +++

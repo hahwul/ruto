@@ -1,4 +1,5 @@
 +++
+toc = true
 title = "Quick start"
 description = "Build Ruto from source and run your first two-line task."
 +++
@@ -21,7 +22,7 @@ Add the `export` line to your shell profile to keep Ruto on your path. If you pr
 
 In an empty project directory, run `ruto --init`. It creates a file named `Rutofile` with two lines. If a file with that name already exists in any capitalization, Ruto leaves it untouched.
 
-```text
+```rutofile
 hello:
     echo 'Hello, Ruto!'
 ```
@@ -38,7 +39,7 @@ You should see `Hello, Ruto!`. Run `ruto` by itself to see all tasks and their d
 
 Replace the file with two versions of the same task.
 
-```text
+```rutofile
 hello [python3]:
     python3 -c 'print("Hello from Python!")'
 

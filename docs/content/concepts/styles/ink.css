@@ -1,0 +1,39 @@
+:root {
+  --paper: #f9efdf; --panel: #f4e4cc; --ink: #2a2521; --body: #473b31; --muted: #695749;
+  --line: #d4bca3; --accent: #a6301d; --soft: #f5d6bc; --radius: 3px;
+}
+:root[data-theme=dark] { --paper: #211d1b; --panel: #312924; --ink: #fff3df; --body: #e4d4c9; --line: #5b4c43; --accent: #ffac91; --soft: #592b21 }
+.topbar { height: 94px; border: 0; font: 400 17px Charis, Georgia, serif }
+.topbar nav { margin-inline: auto }
+.topbar .utilities { margin-left: 0 }
+.topbar .search-button { font-size: 16px; border: 0; background: transparent }
+.topbar kbd { display: none }
+.ink { width: min(94%, 1660px); margin: auto; isolation: isolate; display: flex; align-items: center; min-height: min(47vw, 830px); background: #fae4c7 }
+.ink img { width: 100%; height: 100%; inset: 0; position: absolute; object-fit: cover; z-index: -1 }
+[data-theme=dark] .ink { background: var(--paper) }
+[data-theme=dark] .ink img { filter: invert(1) grayscale(.6) sepia(.2); mix-blend-mode: screen; opacity: .83 }
+.hero-copy { width: 90%; padding: 5% 0 8% }
+h1, h2 { font-family: Charis, Georgia, serif; font-weight: 400 }
+h1 { line-height: 1.04; font-size: min(5.8vw, 94px); letter-spacing: -.06em; margin-left: -.046em }
+h1 em { color: var(--accent) }
+.hero-copy p { max-width: 32ch; font: 400 clamp(17px, 1.38vw, 22px)/1.6 Charis, Georgia, serif; margin: 24px 0 32px }
+.actions { gap: 16px }
+.actions > * { font: 400 16px Charis, Georgia, serif }
+.actions .inline-link { color: var(--ink); text-decoration: underline; text-underline-offset: .28em }
+.demo { border: none }
+@media (max-width: 1050px) {
+  .ink img { object-position: 39% 50% }
+  .hero-copy p { max-width: 27ch }
+  .ink::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--paper), transparent 56%); z-index: -1 }
+}
+@media (max-width: 760px) {
+  .topbar { height: 72px }
+  .topbar .utilities { margin-left: auto }
+  .ink { display: block; width: 100%; padding-bottom: min(76vw, 395px) }
+  .ink img { inset: auto 0 0; height: min(90vw, 450px); object-position: 88% bottom }
+  .ink::after { height: calc(100% - min(60vw, 330px)); background: linear-gradient(#fae4c7 75%, transparent) }
+  [data-theme=dark] .ink::after { background: linear-gradient(var(--paper) 75%, transparent) }
+  .hero-copy { padding: 38px 0 0 }
+  h1 { font-size: min(13.8vw, 76px) }
+  .hero-copy p { max-width: 34ch; margin: 18px 0 21px }
+}

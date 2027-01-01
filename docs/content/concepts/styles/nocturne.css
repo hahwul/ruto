@@ -1,0 +1,35 @@
+:root { --paper: #fcf7ee; --accent: #b83800; --soft: #ffe4ce; --panel: #fff; --radius: 12px }
+:root[data-theme=dark] { --paper: #070b11; --panel: #10151b; --line: #2b3037; --accent: #ff904c; --soft: #392318 }
+.topbar, .nocturne {
+  --ink: #fffbf3; --body: #e3e5eb; --muted: #d2d1ce; --accent: #ff954c; --on-accent: #150b07;
+  --soft: #432511; --line: #ffffff3a; --paper: #080c14;
+  color: var(--ink);
+}
+.topbar { position: absolute; inset: 0 0 auto; border-color: var(--line); height: 88px }
+.topbar .search-button { color: var(--ink); background: #12141880; border: 0; border-radius: 24px }
+.topbar .github { padding-right: 4px }
+.nocturne { display: flex; align-items: center; isolation: isolate; min-height: clamp(670px, 96svh, 1020px); background: #030811 }
+.nocturne img, .nocturne::before { position: absolute; inset: 0; height: 100%; width: 100%; z-index: -2; object-fit: cover; object-position: 52% 48% }
+.nocturne::before { content: ""; z-index: -1; background: linear-gradient(#02060db3, transparent 22%, transparent 76%, #02050a88), linear-gradient(90deg, #04070b55 34%, transparent 77%) }
+.hero-copy { padding-block: 152px 119px }
+h1 { font-weight: 480; font-size: clamp(58px, 6.64vw, 104px); letter-spacing: -.061em; margin-left: -.05em }
+h1 em { font: italic 1.28em/.95 Instrument, Georgia, serif; letter-spacing: -.028em; color: #ffae73 }
+.hero-copy p { max-width: 36ch; font-weight: 400; margin: 27px 0 36px }
+.actions > * { border-radius: 50px }
+.actions .primary { background: #fffaf0; color: #111 }
+.actions .primary:hover { background: #ffab77 }
+.actions .init { background: #0e152899; backdrop-filter: blur(10px) }
+.night-link { display: flex; width: fit-content; position: absolute; left: max(6.25%, (100% - 1264px)/2); bottom: 4%; gap: 12px; align-items: center; font-size: 14px }
+.night-link .icon { width: 32px; height: 32px; border: 1px solid var(--line); padding: 7px; border-radius: 100% }
+@media (max-width: 940px) {
+  .nocturne::before { background: linear-gradient(90deg, #030913d1, #0407137d 55%, transparent), linear-gradient(#000b, transparent 19%) }
+}
+@media (max-width: 760px) {
+  .topbar { height: 68px }
+  .nocturne { min-height: 735px; display: block }
+  .nocturne img { top: auto; height: 63%; object-position: 86% 50% }
+  .nocturne::before { background: linear-gradient(#030811 37%, #030811ae 55%, transparent 77%, #02050aaa) }
+  .hero-copy { padding-block: 130px 300px }
+  h1 { font-size: min(11.55vw, 74px) }
+  .hero-copy p { margin: 22px 0 27px }
+}
