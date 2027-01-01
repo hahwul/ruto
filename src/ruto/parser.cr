@@ -153,7 +153,7 @@ module Ruto
           end
           # A separated colon can be a shell argument, as in "echo :".
           if line.byte_index(':', width + 1) && (header = header_parts(before_comment(line), width)) &&
-             header[2].split.all? { |dep| valid_name?(dep) }
+             valid_dependencies?(header[2])
             raise Error.new("#{filename}:#{number}: unexpected indentation before task '#{header[0]}'. " \
                             "Start task headers at the left margin")
           end
@@ -225,6 +225,11 @@ module Ruto
       {name, raw, header.byte_slice(colon + 1)}
     end
 
+    private def self.valid_dependencies?(tail : String) : Bool
+      tail.split { |dep| return false unless valid_name?(dep) }
+      true
+    end
+
     private def self.parse_header(text : String, filename : String, number : Int32, doc : String?, groups : Array(String)?, aliases : Array(String)?) : Task
       header = before_comment(text)
       unless parts = header_parts(header)
@@ -234,11 +239,13 @@ module Ruto
 
       name, raw, tail = parts
       conditions = raw ? parse_conditions(raw, filename, number) : [] of String
-      dependencies = tail.split
-      dependencies.each do |dep|
+      # Stop at the first malformed name even on very wide headers.
+      dependencies = [] of String
+      tail.split do |dep|
         unless valid_name?(dep)
           raise Error.new("#{filename}:#{number}: invalid dependency '#{dep}'. Separate task names with spaces")
         end
+        dependencies << dep
       end
       Task.new(name, conditions, dependencies, filename, doc, groups, aliases, line: number)
     end

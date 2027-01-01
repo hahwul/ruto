@@ -102,6 +102,10 @@ measure("Check formatting of 30,000 tasks", %w[--fmt --check]) do |io|
   end
 end
 
+measure("Reject a malformed wide header", ["--list"], expected: 2) do |io|
+  io.puts "start: bad/dep" + " other" * 100_000
+end
+
 measure("Lint 5,000 similar routes", ["--lint"]) do |io|
   5000.times { |i| io.puts "start [sh, tool#{i}]:\n    :" }
 end

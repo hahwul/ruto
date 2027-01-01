@@ -116,6 +116,12 @@ describe Ruto::Parser do
     end
   end
 
+  it "stops dependency validation at the first invalid token in wide lines" do
+    line = "run: valid bad/dep" + " other" * 50_000
+    expect_raises(Ruto::Error, /invalid dependency 'bad\/dep'/) { Ruto::Parser.parse(line) }
+    Ruto::Parser.parse("go:\n  #{line}").first.commands.first.text.should eq(line)
+  end
+
   it "allows a task that just groups dependencies" do
     task = Ruto::Parser.parse("all: build test").first
     task.dependencies.should eq(%w[build test])
