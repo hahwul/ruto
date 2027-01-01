@@ -1,5 +1,9 @@
 {% import "partials/ui.html" as ui %}
-  <template id="copy-template">{{ ui.copy() }}</template>
+  <template id="copy-template">
+    <div class="snippet-bar">
+      {{ ui.icon("terminal-2") }}{{ ui.icon("file-code") }}<span></span>{{ ui.copy() }}
+    </div>
+  </template>
   <dialog id="search" aria-label="Search documentation">
     <form method="dialog">
       {{ ui.icon("search") }}

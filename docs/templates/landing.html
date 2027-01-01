@@ -9,7 +9,9 @@
 {% else %}
   {% include "partials/topbar.html" %}
   <main id="main">
-    {% if page.extra.design == "signal" %}
+    {% if page.extra.design == "ember" %}
+    {% include "partials/ember.html" %}
+    {% elif page.extra.design == "signal" %}
     <section class="valley">
       <div class="hero-copy">
         <h1>One task, <span>many ways.</span></h1>

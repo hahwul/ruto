@@ -1,12 +1,23 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="static/logo.svg">
+  <img src="static/logo-light.svg" width="193" height="64" alt="Ruto">
+</picture>
+
 # Ruto documentation
 
-Run `hwaro serve` from this directory and open [Ruto](http://127.0.0.1:3000/). The home page and reading pages share the Junction palette and theme preference.
+Run `hwaro serve` from this directory and open [Ruto](http://127.0.0.1:3000/). The homepage and documentation use Ember, the orange felt octopus from study 22. They open in dark mode and share the reader's theme preference.
+
+The [symbol](static/favicon.svg), [white wordmark](static/logo.svg), [black wordmark](static/logo-light.svg) [mascot](static/art/ember.webp) and [link preview](static/art/ember-card.png) ship with regular builds. The SVGs have transparent backgrounds. Use the white lettering on dark surfaces and the black lettering on light surfaces.
+
+The shared palette and lettering live in `static/styles/ember.css`. The homepage uses `templates/partials/ember.html` and `static/styles/ember-home.css`. Use `toc = true` in the front matter for longer articles. The code block labels come from the Markdown fence names `sh`, `rutofile` and `output`.
+
+## Earlier landing pages
 
 The alternative landing pages are drafts. Use `hwaro serve --drafts` and open [the comparison view](http://127.0.0.1:3000/compare/) to revisit them.
 
 | Concept | Path | Focus |
 | --- | --- | --- |
-| A · Junction | `/` | A highlighted road through a highway interchange and an interactive route example |
+| A · Junction | `/junction/` | A highlighted road through a highway interchange and an interactive route example |
 | B · Signal | `/signal/` | A pixel-art landscape and a terminal-style build preview |
 | C · Switch | `/switch/` | A documentation sidebar and runnable examples in four languages |
 
@@ -14,7 +25,7 @@ The alternative landing pages are drafts. Use `hwaro serve --drafts` and open [t
 
 Run `hwaro serve --drafts` and open [Design studies](http://127.0.0.1:3000/concepts/). The gallery opens with **Wool · Dark**. Pick a design, then use the arrows to switch between Pearl and Ember. The toolbar shows the full website, a 390 px mobile preview or the logo. Use **11–20** for the [original Wool](http://127.0.0.1:3000/concepts/#wool), **01–10** for the first set or **All designs** for the full collection.
 
-The two new studies share Wool's layout. Both open in dark mode. [Pearl](http://127.0.0.1:3000/concepts/#pearl) uses a white mascot and [Ember](http://127.0.0.1:3000/concepts/#ember) keeps it orange. Their backgrounds, panels and text follow the dark palette of [Crystal Ameba](https://crystal-ameba.org/).
+The two variations of Wool open in dark mode. [Pearl](http://127.0.0.1:3000/concepts/#pearl) uses a white mascot and [Ember](http://127.0.0.1:3000/concepts/#ember) keeps it orange. Their backgrounds, panels and text follow the dark palette of [Crystal Ameba](https://crystal-ameba.org/).
 
 | No. | Study | Direction |
 | --- | --- | --- |
@@ -41,9 +52,9 @@ The two new studies share Wool's layout. Both open in dark mode. [Pearl](http://
 | 21 | [Wool Pearl](http://127.0.0.1:3000/concepts/pearl/) | White felt and graphite cables against near-black |
 | 22 | [Wool Ember](http://127.0.0.1:3000/concepts/ember/) | Orange felt and a matching icon on the same dark background |
 
-Each study has a [symbol](content/concepts/logos/) and a [horizontal logo](content/concepts/lockups/) with the lettering converted to paths. Both are standalone SVGs. Orbit, Bench, Arcade, Nocturne, Blueprint, Scope, Wool Pearl and Wool Ember use light lettering for dark backgrounds.
+Ember uses the production logo files above. The other studies keep their [symbols](content/concepts/logos/) and [horizontal logos](content/concepts/lockups/) in the draft section. All are standalone SVGs with the lettering converted to paths. Orbit, Bench, Arcade, Nocturne, Blueprint, Scope, Wool Pearl and Wool Ember use light lettering for dark backgrounds.
 
-The studies share the navigation, search and route simulator. Their hero templates live in `templates/concepts/`. Set `extra.layout` to reuse a study's template and CSS while keeping separate artwork, logos and theme preferences. The draft section in `content/concepts/` keeps its assets out of regular builds. To refresh a gallery thumbnail, capture the first 1440 × 900 px of the matching page in its default theme, then export it at 960 × 600 px as `content/concepts/thumbs/<design>.webp`.
+The studies share the navigation, search and route simulator. Their hero templates live in `templates/concepts/`. The three Wool studies share the Ember homepage template. Drafts under `content/concepts/` keep their own assets out of regular builds. To refresh a gallery thumbnail, capture the first 1440 × 900 px of the matching page in its default theme, then export it at 960 × 600 px as `content/concepts/thumbs/<design>.webp`.
 
 ## Working on the site
 

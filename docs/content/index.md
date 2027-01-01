@@ -4,5 +4,5 @@ description = "Ruto picks the first build that works with your installed tools a
 template = "landing"
 
 [extra]
-design = "junction"
+design = "ember"
 +++

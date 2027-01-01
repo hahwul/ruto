@@ -20,5 +20,6 @@ enabled = true
 enabled = false
 
 [og]
+default_image = "/art/ember-card.png"
 type = "website"
 twitter_card = "summary_large_image"

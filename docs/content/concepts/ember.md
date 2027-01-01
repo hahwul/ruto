@@ -9,6 +9,5 @@ weight = 22
 design = "ember"
 layout = "wool"
 dark = true
-mascot = "An orange felt octopus holds two graphite cables by their plugs."
 mark = "The orange octopus sits beside a white wordmark."
 +++

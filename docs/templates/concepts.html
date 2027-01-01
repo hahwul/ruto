@@ -6,14 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Ruto · Design studies</title>
-  <link rel="icon" type="image/svg+xml" href="{{ base_url }}/concepts/logos/relay.svg">
+  <link rel="icon" type="image/svg+xml" href="{{ base_url }}/favicon.svg">
   <link rel="stylesheet" href="{{ base_url }}/styles/base.css">
   <link rel="stylesheet" href="{{ base_url }}/concepts/styles/gallery.css">
   <script defer src="{{ base_url }}/concepts/gallery.js"></script>
 </head>
 <body>
   <header class="mast">
-    <h1><svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M0 0h12v12H0zm16 16h12v12H16zM0 16h12L0 28z"/><circle cx="22" cy="6" r="6" fill="#ff5014"/></svg> Ruto <span>Design studies</span></h1>
+    <h1><img src="{{ base_url }}/logo-light.svg" alt="Ruto" width="94" height="31"> <span>Design studies</span></h1>
     <nav aria-label="Collections">
       <a href="#websites" aria-current="page">Websites <small>{{ section.pages | length }}</small></a>
       <a href="#logos">Logos <small>{{ section.pages | length }}</small></a>
@@ -42,14 +42,16 @@
     <section id="logos" aria-label="Logo designs">
       {% for item in section.pages %}
       {% set id = item.extra.design %}
+      {% set logo = "/logo.svg" if id == "ember" else "/concepts/lockups/" ~ id ~ ".svg" %}
+      {% set symbol = "/favicon.svg" if id == "ember" else "/concepts/logos/" ~ id ~ ".svg" %}
       <article class="tile">
-        <a class="identity" data-logo="{{ id }}" href="{{ base_url }}/concepts/lockups/{{ id }}.svg" aria-label="Inspect {{ item.title | e }} logo">
-          <img src="{{ base_url }}/concepts/lockups/{{ id }}.svg" alt="Ruto">
+        <a class="identity" data-logo="{{ id }}" href="{{ base_url }}{{ logo }}" aria-label="Inspect {{ item.title | e }} logo">
+          <img src="{{ base_url }}{{ logo }}" alt="Ruto">
         </a>
         <div class="caption">
           <small>{% if item.weight < 10 %}0{% endif %}{{ item.weight }}</small><strong>{{ item.title | e }}</strong>
-          <a href="{{ base_url }}/concepts/lockups/{{ id }}.svg" aria-label="Download {{ item.title | e }} logo" download="ruto-{{ id }}.svg">Logo {{ ui.icon("arrow-down") }}</a>
-          <a href="{{ base_url }}/concepts/logos/{{ id }}.svg" aria-label="Download {{ item.title | e }} symbol" download="ruto-{{ id }}-symbol.svg">Symbol {{ ui.icon("arrow-down") }}</a>
+          <a href="{{ base_url }}{{ logo }}" aria-label="Download {{ item.title | e }} logo" download="ruto-{{ id }}.svg">Logo {{ ui.icon("arrow-down") }}</a>
+          <a href="{{ base_url }}{{ symbol }}" aria-label="Download {{ item.title | e }} symbol" download="ruto-{{ id }}-symbol.svg">Symbol {{ ui.icon("arrow-down") }}</a>
         </div>
         <p>{{ item.extra.mark | e }}</p>
       </article>

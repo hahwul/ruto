@@ -1,0 +1,36 @@
+@font-face {
+  font-family: Fredoka;
+  src: url(../fonts/fredoka.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --paper: #fff; --ink: #0b0b0c; --body: #525257; --muted: #676770;
+  --panel: #f5f5f6; --line: #e4e4e7; --soft: #ebebee; --radius: 26px;
+  --accent: var(--ink); --on-accent: var(--paper);
+  --ember: #ff6633; --link: #ba390e;
+  --emphasis: #73737b; --shadow: #0003; --terminal: #fff;
+}
+:root[data-theme=dark] {
+  --paper: #0b0b0c; --ink: #f3f3f4; --body: #b6b6bf; --muted: #9a9aa3;
+  --panel: #161618; --line: #262629; --soft: #28282d;
+  --accent: var(--ink); --on-accent: var(--paper);
+  --link: #ff926d;
+  --emphasis: #a3a3ab; --shadow: #ffffff31; --terminal: #000;
+}
+
+.brand { font: 700 36px/1 Fredoka, sans-serif; letter-spacing: -.03em; gap: .26em }
+.brand img { width: 1.18em; height: 1.18em }
+
+#search { border-radius: 22px; background: var(--panel); box-shadow: 0 18px 80px #0004 }
+#search::backdrop { background: #05050691; backdrop-filter: blur(5px) }
+#search form { border-color: var(--line) }
+#search input { min-width: 0 }
+#search input:focus-visible { outline: none }
+#search form:has(input:focus) { box-shadow: inset 0 -2px var(--link) }
+#search form:has(input:focus) > .icon { color: var(--link) }
+#search input::placeholder { color: var(--muted) }
+#search .results a { font-weight: 580; border-radius: 14px }
+#search .results small { font-weight: 420 }
+#search .results a:is(:hover, :focus-visible) { color: var(--link) }

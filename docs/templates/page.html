@@ -1,9 +1,18 @@
 {% include "header.html" %}
 <main id="main" class="manual reader">
   <article>
+    {% if page.extra.mascot %}
+    <img class="mascot" src="{{ base_url }}/art/ember.webp" width="1254" height="1254" alt="">
+    {% endif %}
     <h1>{{ page.title | e }}</h1>
     {{ content }}
   </article>
+  {% if toc %}
+  <nav class="contents" aria-label="On this page">
+    <h2>On this page</h2>
+    {{ toc }}
+  </nav>
+  {% endif %}
   {% include "partials/end.html" %}
 </main>
 {% include "footer.html" %}

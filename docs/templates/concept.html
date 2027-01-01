@@ -4,7 +4,11 @@
 {% import "partials/ui.html" as ui %}
 {% include "partials/topbar.html" %}
 <main id="main">
-  {% include "concepts/" ~ study_layout ~ ".html" %}
+  {% if study_layout == "wool" %}
+    {% include "partials/ember.html" %}
+  {% else %}
+    {% include "concepts/" ~ study_layout ~ ".html" %}
+  {% endif %}
   <div class="wrap">
     {% include "partials/demo.html" %}
     {% include "partials/end.html" %}

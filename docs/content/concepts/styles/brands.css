@@ -61,12 +61,6 @@
   font-display: swap;
 }
 @font-face {
-  font-family: Fredoka;
-  src: url(../fonts/fredoka.woff2) format("woff2");
-  font-weight: 700;
-  font-display: swap;
-}
-@font-face {
   font-family: Space;
   src: url(../fonts/space-grotesk.woff2) format("woff2");
   font-weight: 700;
@@ -79,8 +73,6 @@
 }
 [data-mark=nocturne] { font-weight: 630 }
 [data-mark=blueprint] { font-family: Space, sans-serif }
-:is([data-mark=wool], [data-mark=pearl], [data-mark=ember]) { font: 700 36px/1 Fredoka, sans-serif; letter-spacing: -.03em }
-[data-theme=light] [data-mark=pearl] img { filter: invert(1) }
 [data-mark=gazette] { font: 700 45px/1 Fraktur, Georgia, serif; letter-spacing: -.005em }
 [data-mark=gazette] img { width: .95em; height: .95em }
 [data-mark=alloy] { font: italic 40px/1 Instrument, serif; letter-spacing: 0 }
