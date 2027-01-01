@@ -1,6 +1,23 @@
 require "./cli_helper"
 
 describe "route simulation" do
+  it "requires Crystal to plan and run the hello formatter" do
+    Project.open(Project::EXAMPLE) do |project|
+      report = project.run("--doctor", "fmt", "--json", "--tools", "")
+      report.code.should eq(0)
+      JSON.parse(report.output)["tasks"][0]["status"].as_s.should eq("unavailable")
+
+      preview = project.run("--dry-run", "--tools", "", "fmt")
+      preview.code.should eq(2)
+      preview.error.should contain("'crystal' missing from simulated tools")
+      project.run("fmt").code.should eq(2)
+
+      project.tool("crystal")
+      project.run("fmt").code.should eq(0)
+      project.calls.should eq(["crystal tool format"])
+    end
+  end
+
   it "resolves an exact virtual PATH, including absent executables, without running anything" do
     Project.open(Project::EXAMPLE) do |project|
       project.tool("shards")

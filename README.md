@@ -68,7 +68,7 @@ Ruto uses `/bin/sh` on macOS and Linux. The experimental Windows build uses Git 
 The [hello project](examples/hello/) includes this [Rutofile](examples/hello/Rutofile), a small Crystal app, a spec, a Compose service, and a local release script.
 
 ```text
-fmt:
+fmt [crystal]:
     crystal tool format
 
 deps [shards]:
