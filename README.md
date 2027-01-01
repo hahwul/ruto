@@ -5,7 +5,9 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/hahwul/ruto/actions/workflows/ci.yml"><img src="https://github.com/hahwul/ruto/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="#development"><img src="https://img.shields.io/badge/CONTRIBUTIONS-WELCOME-000000?style=for-the-badge&labelColor=black" alt="Contributions welcome"></a>
+  <a href="https://github.com/hahwul/ruto/releases"><img src="https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fhahwul%2Fruto%2Fmain%2Fshard.yml&query=%24.version&label=version&prefix=v&style=for-the-badge&color=black&labelColor=black&logo=web" alt="Ruto version"></a>
+  <a href="https://crystal-lang.org"><img src="https://img.shields.io/badge/Crystal-000000?style=for-the-badge&logo=crystal&logoColor=white" alt="Crystal"></a>
 </p>
 
 <p align="center">
@@ -467,6 +469,8 @@ Completion reads the current project's names and conditions on demand. Try typin
 Like Just and Rake, Ruto gives a project a short vocabulary of named tasks. Its distinguishing feature is that repeated names form an ordered list of alternatives. You can add a container build next to the local one and keep using `ruto build`. The decision accounts for tools required by other tasks, so no shell script has to repeat that logic.
 
 ## Development
+
+Contributions are welcome. Open an [issue](https://github.com/hahwul/ruto/issues) to report a bug or send a pull request describing the change and how you tested it.
 
 From a checkout, run the local checks with the standard Crystal tools.
 
