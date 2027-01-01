@@ -11,7 +11,7 @@ for packaging changes on `main` and pull requests, version tags, and manual
 Pushing a `vVERSION` tag matching `shard.yml` also calls
 [Publish Ruto](../.github/workflows/publish.yml). After all packages and checksums
 are ready, it creates a GitHub Release and independently publishes Homebrew,
-AUR, Snap and Chocolatey packages. Branch and pull request builds only upload
+AUR and Chocolatey packages. Branch and pull request builds only upload
 artifacts. No credential is needed to build locally.
 
 To retry publication, run **Publish Ruto** on the version tag and provide the
@@ -22,16 +22,15 @@ assets on an existing release.
 
 | Destination | Package | Secret for publication |
 | --- | --- | --- |
-| Snap Store | `ruto`, amd64 and arm64 | `SNAP_STORE_LOGIN` |
 | Arch User Repository | `ruto`, x86_64 and aarch64 | `AUR_SSH_PRIVATE_KEY` |
 | Homebrew | `hahwul/homebrew-ruto`, formula `ruto` | `RUTO_PUBLISH_TOKEN` |
 | Chocolatey | `ruto`, x86_64 | `CHOCOLATEY_KEY` |
 
 Store ownership and approval are managed separately from these workflows.
-The Snap uses classic confinement because
-tasks launch host executables and use host projects. Name reservation and
-[classic confinement review](https://forum.snapcraft.io/t/process-for-reviewing-classic-confinement-snaps/1460)
-are separate steps. Test the Snap on a disposable Linux machine.
+
+The amd64 and arm64 `.snap` files are distributed only through GitHub Releases.
+Snap Store uploads are disabled. Ruto uses classic confinement because tasks
+launch host executables and use host projects.
 
 ## Local builds
 

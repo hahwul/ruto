@@ -11,8 +11,6 @@ on:
         required: true
       AUR_SSH_PRIVATE_KEY:
         required: true
-      SNAP_STORE_LOGIN:
-        required: true
       CHOCOLATEY_KEY:
         required: true
   workflow_dispatch:
@@ -124,25 +122,6 @@ jobs:
           commit_username: hahwul
           commit_email: hahwul@gmail.com
           ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-  snap:
-    needs: release
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: ruto-package-preview
-          run-id: ${{ inputs.run_id }}
-          github-token: ${{ github.token }}
-          path: dist
-      - name: Verify assets
-        run: cd dist && sha256sum -c SHA256SUMS
-      - name: Upload both snaps
-        env:
-          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAP_STORE_LOGIN }}
-        run: |
-          sudo snap install snapcraft --classic
-          for snap in dist/*.snap; do snapcraft upload --release=stable "$snap"; done
   chocolatey:
     needs: release
     runs-on: windows-latest

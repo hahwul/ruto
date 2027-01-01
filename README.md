@@ -82,7 +82,7 @@ development_dependencies:
 
 Run `shards install` and then `bin/ruto --version`. Ruto's postinstall hook compiles the CLI and [Shards installs its executable](https://github.com/crystal-lang/shards/blob/master/docs/shard.yml.adoc#executables) into the consuming project.
 
-Ruto uses `/bin/sh` on macOS and Linux. The experimental Windows build uses Git for Windows' `bin/sh.exe` or an available `sh.exe`. See [packaging](packaging/README.md) for local archives and the version-tag release workflow, which publishes GitHub Release assets and packages to Homebrew, AUR, Snap and Chocolatey.
+Ruto uses `/bin/sh` on macOS and Linux. The experimental Windows build uses Git for Windows' `bin/sh.exe` or an available `sh.exe`. Download binaries and packages, including `.snap` files, from [GitHub Releases](https://github.com/hahwul/ruto/releases/latest). See [packaging](packaging/README.md) for local builds and automated publication to Homebrew, AUR and Chocolatey.
 
 ## One name, two builds
 
