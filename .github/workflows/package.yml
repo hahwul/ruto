@@ -46,6 +46,7 @@ jobs:
           test "$GITHUB_REF" = "refs/tags/v$version"
       - name: Check formatting and specs before packaging
         run: |
+          crystal run scripts/version.cr
           crystal tool format --check
           crystal spec
 

@@ -42,6 +42,7 @@ jobs:
       - name: Build and test
         run: |
           shards build
+          bin/ruto vc
           crystal spec
       - name: Lint and check bundled Rutofiles
         run: |

@@ -505,6 +505,12 @@ Once built, `bin/ruto check` runs these checks through the project's own [Rutofi
 
 In this checkout the `test` task runs from your directory if its first argument starts with `./` or `../`. For example, from `spec/` run `../bin/ruto test -- ./parser_spec.cr`. Use `bin/ruto docs` from the root to build the site locally with Hwaro.
 
+### Release versions
+
+Run `bin/ruto vc` (`version-check`) to compare the version in `shard.yml` with the CLI, its version spec, the Snap manifest and the documentation's sample output. This check also runs in `bin/ruto check` and CI.
+
+Run `bin/ruto vu` (`version-update`) to enter a new `X.Y.Z` version. Press Enter to leave the files unchanged, or pass the version directly with `bin/ruto vu -- 0.2.0`. The task edits local files only. Rebuild with `shards build` to update `bin/ruto --version`.
+
 ### Local benchmarks
 
 Run `bin/ruto bench` to check the project, build the release binary and time it. Use `bin/ruto bench -- --rss` to include peak memory. To compare existing binaries on the same machine without rebuilding, run the following command for each one.

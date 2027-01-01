@@ -32,11 +32,23 @@ test [crystal]:
     case "$1" in ./*|../*) cd "${RUTO_INVOCATION_DIR:-.}" || exit 1 ;; esac; crystal spec "$@"
 
 # @group Development
-# Check formatting, build, run specs, and lint all Rutofiles.
-check: fmt-check build test
+# Check versions and formatting, build, run specs, and lint all Rutofiles.
+check: version-check fmt-check build test
     bin/ruto --lint
     bin/ruto --fmt --check
     for file in examples/*/Rutofile; do bin/ruto -f "$file" --lint && bin/ruto -f "$file" --fmt --check || exit 2; done
+
+# @group Release
+# @alias vc
+# Check that Ruto's release versions agree.
+version-check [crystal]:
+    crystal run scripts/version.cr
+
+# @group Release
+# @alias vu
+# Prompt for a release version or pass -- X.Y.Z.
+version-update [crystal]:
+    crystal run scripts/version.cr -- update "$@"
 
 # @group Release
 # Test and build an optimized binary.
