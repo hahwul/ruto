@@ -122,6 +122,12 @@ describe Ruto::Parser do
     task.commands.should be_empty
   end
 
+  it "detects duplicates as small condition lists grow" do
+    ["cc, cc", "os:macos, cc, ld, os:linux", "file:x, a, b, c, file:x", "a, b, c, d, e, e"].each do |list|
+      expect_raises(Ruto::Error, /duplicate or conflicting/) { Ruto::Parser.parse("x [#{list}]:\n  :") }
+    end
+  end
+
   it "rejects late duplicates and OS conflicts across long lists of conditions" do
     tools = 2000.times.map { |i| "tool#{i}" }.join(", ")
     source = "run [os:linux, #{tools}, file:build.sh"

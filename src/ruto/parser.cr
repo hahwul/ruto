@@ -219,23 +219,7 @@ module Ruto
       end
 
       name, raw, tail = parts
-      conditions = [] of String
-      if raw
-        seen = Set(String).new if raw.includes?(',')
-        raw.split(',') do |item|
-          value = item.strip
-          unless valid_name?(value) || value.in?("os:linux", "os:macos", "os:windows") ||
-                 value.matches?(/\Afile:[a-zA-Z0-9_.+\-][a-zA-Z0-9_.+\/\-]*\z/)
-            raise Error.new("#{filename}:#{number}: invalid task header. Expected 'name [executable]: dependencies'. " \
-                            "Use comma-separated tools, os:linux, os:macos, os:windows, or file:path")
-          end
-          # All OS values occupy the same slot, unlike tools and files.
-          if seen && !seen.add?(value.starts_with?("os:") ? "os:" : value)
-            raise Error.new("#{filename}:#{number}: duplicate or conflicting condition '#{value}'")
-          end
-          conditions << value
-        end
-      end
+      conditions = raw ? parse_conditions(raw, filename, number) : [] of String
       dependencies = tail.split
       dependencies.each do |dep|
         unless valid_name?(dep)
@@ -243,6 +227,32 @@ module Ruto
         end
       end
       Task.new(name, conditions, dependencies, filename, doc, groups, aliases, line: number)
+    end
+
+    private def self.parse_conditions(raw : String, filename : String, number : Int32) : Array(String)
+      return [raw] if valid_name?(raw)
+      conditions = [] of String
+      has_os = false
+      seen = nil
+      raw.split(',') do |item|
+        value = item.strip
+        unless valid_name?(value) || value.in?("os:linux", "os:macos", "os:windows") ||
+               value.matches?(/\Afile:[a-zA-Z0-9_.+\-][a-zA-Z0-9_.+\/\-]*\z/)
+          raise Error.new("#{filename}:#{number}: invalid task header. Expected 'name [executable]: dependencies'. " \
+                          "Use comma-separated tools, os:linux, os:macos, os:windows, or file:path")
+        end
+        # A linear check is cheaper for the usual short list. Index
+        # longer lists once, keeping all OS values in the same slot.
+        seen = conditions.to_set if conditions.size == 4
+        os = value.starts_with?("os:")
+        duplicate = seen ? !seen.add?(value) : conditions.includes?(value)
+        if duplicate || (os && has_os)
+          raise Error.new("#{filename}:#{number}: duplicate or conflicting condition '#{value}'")
+        end
+        has_os ||= os
+        conditions << value
+      end
+      conditions
     end
 
     private def self.parse_check(task : Task, text : String, filename : String, number : Int32, body : Symbol) : String
