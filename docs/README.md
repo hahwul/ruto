@@ -68,6 +68,16 @@ The studies share the navigation, search and route simulator. Their hero templat
 
 Run `hwaro build` for a local build in `public/`. Use `--base-url` to preview a different origin or path. There is no JavaScript build step. The site serves its fonts, icons and illustrations locally.
 
+Code examples are highlighted at build time. `lexers/rutofile.xml` adds task
+headers, tool and file conditions, dependencies and shell bodies to Hwaro's
+built-in language support. `static/assets/css/highlight/ruto.min.css` provides light and dark
+colors. Keep the fence language (`sh`, `rutofile`, `crystal` or `output`) so the
+snippet label and copy button continue to work. Terminal output stays plain.
+
+After building, run `hwaro tool check-links --html` to check navigation and
+heading anchors. The Pages workflow runs this check before deployment. Use
+`hwaro tool check-links` to check external links in Markdown too.
+
 The simulator in `templates/partials/demo.html` displays captured Ruto output. If you edit its Rutofile, save the displayed snippet as `Rutofile` in a temporary directory and refresh `static/build-plans.json` using `ruto --dry-run --tools crystal,shards,docker build` for each subset. Use `--tools ''` for the empty set. The page never executes a shell.
 
 The illustrations were generated for these previews. Geist, Geist Mono, Jersey 10, Charis SIL, Anton, Fraunces, Instrument Serif, UnifrakturCook, Fredoka, Space Grotesk and Archivo Black use the SIL Open Font License. Tabler Icons uses the MIT license. License files are included under `static/` and `content/concepts/fonts/`.

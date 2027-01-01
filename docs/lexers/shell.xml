@@ -1,0 +1,22 @@
+<lexer>
+  <config>
+    <name>Ruto Shell</name>
+    <alias>ruto-shell</alias>
+    <alias>sh</alias>
+    <ensure_nl>true</ensure_nl>
+  </config>
+  <rules>
+    <state name="root">
+      <!-- Emphasize the executable in CLI examples; Bash handles its arguments. -->
+      <rule pattern="^([ \t]*)([A-Za-z_./][A-Za-z0-9_./+-]*)([^\r\n]*)">
+        <bygroups>
+          <token type="Text"/>
+          <token type="NameBuiltin"/>
+          <using lexer="bash"/>
+        </bygroups>
+      </rule>
+      <rule pattern="[^\r\n]+"><using lexer="bash"/></rule>
+      <rule pattern="\r?\n"><token type="Text"/></rule>
+    </state>
+  </rules>
+</lexer>

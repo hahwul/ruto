@@ -62,12 +62,13 @@ function notify(message) {
   find(".notice").textContent = message;
   timer = setTimeout(() => { find(".notice").textContent = ""; }, 2300);
 }
-const codeLabels = { sh: "Shell", rutofile: "Rutofile", output: "Output" };
+const codeLabels = { sh: "Shell", bash: "Shell", shell: "Shell", crystal: "Crystal", rutofile: "Rutofile", ruto: "Rutofile", output: "Output" };
 for (const block of all(".reader pre")) {
   const box = document.createElement("div");
   box.className = "snippet";
   const bar = find("#copy-template").content.cloneNode(true);
-  const format = block.querySelector("code")?.className.replace("language-", "");
+  const format = [...(block.querySelector("code")?.classList || [])]
+    .find(name => name.startsWith("language-"))?.slice(9);
   bar.querySelector("span").textContent = codeLabels[format] || format || "Code";
   block.before(box);
   box.append(bar, block);

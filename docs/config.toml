@@ -6,7 +6,10 @@ base_url = "https://ruto.hahwul.com"
 autoescape = true
 
 [highlight]
-enabled = false
+enabled = true
+mode = "server"
+theme = "ruto"
+lexers_dir = "lexers"
 use_cdn = false
 
 [search]

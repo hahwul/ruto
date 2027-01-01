@@ -1,0 +1,29 @@
+/* Hwaro emits these tokens at build time, including the Rutofile grammar.
+   Colors follow the reader's theme; no browser highlighter or CDN is needed. */
+:root {
+  --syntax-task: #a33b12;
+  --syntax-keyword: #7440a0;
+  --syntax-command: #155ca3;
+  --syntax-string: #276a38;
+  --syntax-variable: #9a354f;
+  --syntax-number: #925112;
+}
+:root[data-theme=dark] {
+  --syntax-task: #ffad85;
+  --syntax-keyword: #d4b2fa;
+  --syntax-command: #8cc8ff;
+  --syntax-string: #a8d79b;
+  --syntax-variable: #f4acc4;
+  --syntax-number: #efc080;
+}
+pre code.hljs { color: var(--ink); background: transparent }
+.hljs-title, .hljs-symbol, .hljs-section { color: var(--syntax-task); font-weight: 600 }
+.hljs-keyword, .hljs-meta, .hljs-type, .hljs-literal { color: var(--syntax-keyword) }
+.hljs-built_in, .hljs-name, .hljs-attr, .hljs-property { color: var(--syntax-command) }
+.hljs-string, .hljs-regexp { color: var(--syntax-string) }
+.hljs-variable, .hljs-subst { color: var(--syntax-variable) }
+.hljs-number, .hljs-operator { color: var(--syntax-number) }
+.hljs-comment, .hljs-doctag { color: var(--muted); font-style: italic }
+.hljs-punctuation { color: var(--body) }
+.hljs-emphasis { font-style: italic }
+.hljs-strong { font-weight: 600 }

@@ -1,9 +1,19 @@
-# Ruto
+<div align="center">
+  <img src="docs/static/art/readme-banner.png" width="960" alt="Ruto — an orange felt octopus holds two plugs above winding cables, beneath the Ruto logo">
+  <p><strong>One task, many ways.</strong></p>
+  <p>A small task runner that picks the first complete route for your machine.</p>
+</div>
 
-**One task, many ways.**
+<p align="center">
+  <a href="https://github.com/hahwul/ruto/actions/workflows/ci.yml"><img src="https://github.com/hahwul/ruto/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
-[![CI](https://github.com/hahwul/ruto/actions/workflows/ci.yml/badge.svg)](https://github.com/hahwul/ruto/actions/workflows/ci.yml)
-[Documentation](https://ruto.hahwul.com/) · [Releases](https://github.com/hahwul/ruto/releases)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#build-and-install">Installation</a> ·
+  <a href="https://ruto.hahwul.com/">Documentation</a> ·
+  <a href="https://github.com/hahwul/ruto/releases">Releases</a>
+</p>
 
 Ruto (루토, *Run + Route*) is a small task runner written in Crystal. Give a task several implementations and keep the command the same on every machine. For example, `ruto build` can use a local compiler when the toolchain is complete and Docker when a prerequisite is missing.
 

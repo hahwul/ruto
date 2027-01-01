@@ -33,6 +33,11 @@ jobs:
         with:
           build_dir: docs
           build_only: true
+      - name: Check documentation links and anchors
+        run: |
+          docker run --rm --entrypoint hwaro \
+            -v "$PWD/docs:/site:ro" -w /site \
+            ghcr.io/hahwul/hwaro:1.3.0 tool check-links --html
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v4

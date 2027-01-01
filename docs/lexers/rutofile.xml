@@ -1,0 +1,54 @@
+<lexer>
+  <config>
+    <name>Rutofile</name>
+    <alias>rutofile</alias>
+    <alias>ruto</alias>
+    <filename>Rutofile</filename>
+    <filename>*.ruto</filename>
+    <ensure_nl>true</ensure_nl>
+  </config>
+  <rules>
+    <state name="root">
+      <rule pattern="^#[^\r\n]*"><token type="CommentSingle"/></rule>
+      <rule pattern="^([ \t]+)(\?)([ \t]+)([^\r\n]+)">
+        <bygroups>
+          <token type="Text"/>
+          <token type="Operator"/>
+          <token type="Text"/>
+          <using lexer="ruto-shell"/>
+        </bygroups>
+      </rule>
+      <rule pattern="^([ \t]+)([^\r\n]+)">
+        <bygroups>
+          <token type="Text"/>
+          <using lexer="ruto-shell"/>
+        </bygroups>
+      </rule>
+      <rule pattern="^[A-Za-z0-9_][A-Za-z0-9_.+-]*">
+        <token type="NameFunction"/>
+        <push state="header"/>
+      </rule>
+      <rule pattern="\r?\n"><token type="Text"/></rule>
+      <rule pattern="[ \t]+"><token type="Text"/></rule>
+      <rule pattern="."><token type="Text"/></rule>
+    </state>
+    <state name="header">
+      <rule pattern="\r?\n"><token type="Text"/><pop depth="1"/></rule>
+      <rule pattern="#[^\r\n]*"><token type="CommentSingle"/></rule>
+      <rule pattern="\["><token type="Punctuation"/><push state="conditions"/></rule>
+      <rule pattern=":"><token type="Punctuation"/></rule>
+      <rule pattern="[A-Za-z0-9_][A-Za-z0-9_.+-]*"><token type="NameLabel"/></rule>
+      <rule pattern="[ \t]+"><token type="Text"/></rule>
+      <rule pattern="."><token type="Text"/></rule>
+    </state>
+    <state name="conditions">
+      <rule pattern="\]"><token type="Punctuation"/><pop depth="1"/></rule>
+      <rule pattern="\r?\n"><token type="Text"/><pop depth="2"/></rule>
+      <rule pattern="(?:os|file):"><token type="Keyword"/></rule>
+      <rule pattern="[A-Za-z0-9_./+\\-]+"><token type="NameBuiltin"/></rule>
+      <rule pattern=","><token type="Punctuation"/></rule>
+      <rule pattern="[ \t]+"><token type="Text"/></rule>
+      <rule pattern="."><token type="Text"/></rule>
+    </state>
+  </rules>
+</lexer>
