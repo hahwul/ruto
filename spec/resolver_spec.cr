@@ -121,6 +121,15 @@ describe Ruto::Resolver do
     end
   end
 
+  it "streams reasons in order with custom separators and JSON escaping" do
+    task = Ruto::Parser.parse("go [os:linux, file:x, cc]: one two").first
+    step = Ruto::Selection.new(task, "/my \"tool\"/cc", [] of String, forced: "cc")
+    parts = ["forced by --using cc", "OS matches linux", "found file x", "found /my \"tool\"/cc", "dependencies available: one, two"]
+    step.reason("\n").should eq(parts.join('\n'))
+    json = JSON.build { |builder| builder.string { |io| step.write_reason(io) } }
+    JSON.parse(json).as_s.should eq(parts.join(", "))
+  end
+
   it "keeps tool and file order independent of condition placement" do
     tasks = Ruto::Parser.parse("go [file:first, cc, file:second, ld]:\n  :")
     resolver = Ruto::Resolver.new(tasks, simulate: Set(String).new)

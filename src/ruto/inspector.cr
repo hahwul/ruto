@@ -44,7 +44,7 @@ module Ruto
                   json.field "check_status", step.task.check ? "unknown" : nil
                   json.field "arguments", step.arguments || Tuple.new
                   json.field "forced_by", step.forced
-                  json.field "reason", step.reason
+                  json.field("reason") { json.string { |io| step.write_reason(io) } }
                   json.field "rejected", step.rejected
                 end
               end
@@ -119,7 +119,9 @@ module Ruto
       @output.puts if rejected
       @output << "  " << @style.success("✓") << ' ' << @style.task(step.task)
       @output << ' ' << detail if detail
-      @output << "\n    " << step.reason("\n    ") << '\n'
+      @output << "\n    "
+      step.write_reason(@output, "\n    ")
+      @output.puts
       later = @resolver.untried_count(step.task)
       if later > 0
         noun = later == 1 ? "candidate" : "candidates"
