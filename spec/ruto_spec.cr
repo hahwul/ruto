@@ -6,6 +6,7 @@ describe "ruto CLI" do
       help = project.run("--help")
       help.code.should eq(0)
       help.output.should contain("ruto --dry-run TASK")
+      help.output.should contain("ruto --why TASK [--tools TOOLS]")
       version = project.run("--version")
       version.code.should eq(0)
       version.output.should eq("ruto 0.1.0\n")

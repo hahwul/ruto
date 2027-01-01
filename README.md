@@ -21,16 +21,37 @@ Ruto (루토, *Run + Route*) is a small task runner written in Crystal. Give a t
 
 ## Quick start
 
-Save these two lines in a file named `Rutofile` in the current directory.
+Try the same build on two simulated machines without installing Docker. Run these commands from the repository root on macOS or Linux with Crystal 1.22.3 or newer and Shards.
+
+```sh
+shards build
+bin/ruto -f examples/hello/Rutofile --why build --tools crystal,shards,docker
+bin/ruto -f examples/hello/Rutofile --why build --tools crystal,docker
+```
+
+The first preview shows **`build → crystal`**. The second leaves Shards out of the simulated tool list and shows **`build → docker`**. Crystal is still present, but the local build needs `deps`, which requires Shards.
+
+`-f` selects the [hello example](examples/hello/Rutofile). `--tools` sets the exact list of available executables for each preview. `--why` explains the choice without running any task or check.
+
+### Create your first task
+
+After [installing Ruto](#build-and-install), run these commands in an empty project directory.
+
+```sh
+ruto --init
+ruto hello
+```
+
+The first command creates a two-line `Rutofile`. The second prints `Hello, Ruto!`.
 
 ```text
 hello:
     echo 'Hello, Ruto!'
 ```
 
-Run `ruto hello` to print `Hello, Ruto!`. Run `ruto` to list tasks and their descriptions. No configuration header is needed. From a subdirectory, the same commands find the nearest project.
+Run `ruto` to list tasks and their descriptions. From a subdirectory, the same commands find the nearest project.
 
-You can also run `ruto --init` to create `Rutofile` in the current directory. It respects your umask on macOS and Linux and refuses to create a second file if any spelling of `Rutofile` already exists.
+`ruto --init` respects your umask on macOS and Linux and refuses to create a second file if any spelling of `Rutofile` already exists in the current directory.
 
 ## Build and install
 
