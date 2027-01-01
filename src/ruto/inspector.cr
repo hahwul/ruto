@@ -76,7 +76,7 @@ module Ruto
       end
     end
 
-    def initialize(@resolver : Resolver, @output : IO)
+    def initialize(@resolver : Resolver, @output : IO, @simulation : String? = nil)
       @style = Style.new(@output)
     end
 
@@ -84,11 +84,12 @@ module Ruto
       plan = @resolver.resolve(name, using_tool, explain: false)
       # The single root follows its dependencies in execution order.
       root = plan.steps.last
-      @output << @style.accent(root.task.name) << " → " << @style.success(root.task.condition || "unconditional")
-      if detail = implementation_label(root.task, fallback: root.task.location)
-        @output << ' ' << detail
+      choice = @style.route(root.task)
+      if number = @resolver.candidate_number_if_ambiguous(root.task)
+        choice += " #{@style.accent("##{number}")}"
+        description = root.task.doc || root.task.location
       end
-      @output << '\n'
+      @style.report(@output, "Selected", choice, description: description, simulation: @simulation)
       reported = Set(String).new
       explain(root, reported)
       return if plan.steps.size == 1
@@ -99,30 +100,30 @@ module Ruto
       end
     end
 
-    private def implementation_label(task : Task, *, fallback : String? = nil) : String?
+    private def implementation_label(task : Task) : String?
       return unless number = @resolver.candidate_number_if_ambiguous(task)
       label = @style.accent("##{number}")
-      description = task.doc || fallback
-      description ? "#{label} · #{description}" : label.to_s
+      task.doc ? "#{label} · #{task.doc}" : label.to_s
     end
 
     private def explain(step : Selection, reported : Set(String), detail : String? = nil) : Nil
+      rejected = false
       @resolver.each_rejection(step.task.name, reported) do |task, causes, depth|
+        @output.puts if rejected && depth.zero?
+        rejected = true
         indent = "  " * Math.min(depth + 1, 12)
         mark = depth.zero? ? "✗" : "↳"
-        @output.puts "#{indent}#{@style.warning(mark)} #{@style.task(task)} - #{causes.join(", ")}"
+        @output.puts "#{indent}#{@style.warning(mark)} #{@style.task(task)}"
+        @output.puts "#{indent}  #{causes.join(", ")}"
       end
+      @output.puts if rejected
       @output << "  " << @style.success("✓") << ' ' << @style.task(step.task)
-      if detail
-        @output << ' ' << detail << "\n    "
-      else
-        @output << " - "
-      end
-      @output << step.reason << '\n'
+      @output << ' ' << detail if detail
+      @output << "\n    " << step.reason("\n    ") << '\n'
       later = @resolver.untried_count(step.task)
       if later > 0
         noun = later == 1 ? "candidate" : "candidates"
-        @output.puts "    Skipped #{later} later #{noun} after the first complete match."
+        @output.puts "    #{@style.muted("Skipped #{later} later #{noun} after the first complete match.")}"
       end
     end
 
@@ -136,6 +137,11 @@ module Ruto
       @resolver.each_candidate(name) do |route|
         task = route.task
         invalid ||= route.invalid
+        if index.zero?
+          @style.report(@output, advice ? "Doctor" : "Routes", @style.task_name(name), simulation: @simulation)
+        else
+          @output.puts
+        end
         index += 1
         @output.puts "#{index}. #{@style.task(task)}"
         @output.puts "   #{task.doc}" if task.doc
@@ -167,15 +173,22 @@ module Ruto
         end
         task.each_command { |command| @output << command_prefix << command.text << '\n' }
       end
-      if advice && (hint = @resolver.file_hint)
-        @output.puts hint
-      end
-      if advice && !@resolver.simulated?
-        @resolver.missing_tools.each do |tool|
-          @output.puts "Install '#{tool}' or add it to PATH to enable routes that require it."
+      if advice
+        tips = [] of String
+        if hint = @resolver.file_hint
+          tips << hint
         end
-        command = @resolver.invocation
-        alternatives.each { |tool| @output.puts "Available route: #{command} --using #{tool} #{name}" } unless invalid
+        unless @resolver.simulated?
+          @resolver.missing_tools.each do |tool|
+            tips << "Install '#{tool}' or add it to PATH to enable routes that require it."
+          end
+          command = @resolver.invocation
+          alternatives.each { |tool| tips << "Available route: #{command} --using #{tool} #{name}" } unless invalid
+        end
+        unless tips.empty?
+          @output.puts "\n#{@style.accent("Advice")}"
+          tips.each { |tip| @output.puts "  #{tip}" }
+        end
       end
       invalid ? 2 : 0
     end
@@ -185,7 +198,9 @@ module Ruto
       blocked = false
       statuses = @resolver.each_status
       tools = declared_tools(tasks)
+      @style.report(@output, "Doctor", simulation: @simulation)
       @output.puts @style.accent("Tools") unless tools.empty?
+      tool_width = Style.column_width(tools)
       tools.each do |tool|
         path = @resolver.executable(tool)
         status = if !path
@@ -193,24 +208,25 @@ module Ruto
                  elsif @resolver.simulated?
                    @style.success("available")
                  else
-                   "#{@style.success("available")} (#{path})"
+                   "#{@style.success("available")} #{@style.muted("(#{path})")}"
                  end
-        @output.puts "  #{tool}  #{status}"
+        @output.puts "  #{@style.task_name(tool.ljust(tool_width))}  #{status}"
       end
       @output.puts unless tools.empty?
       @output.puts @style.accent("Tasks")
       available = "  #{@style.success("available")}"
       unavailable = "  #{@style.warning("unavailable")} - "
       invalid_label = "  #{@style.error("invalid")} - "
+      task_width = Style.column_width(tasks.each.map(&.name))
       statuses.each do |(name, task, error, reason)|
-        @output << "  " << @style.accent(name)
+        @output << "  " << @style.task_name(name.ljust(task_width))
         if error
           invalid = true
           @output << invalid_label << error
         elsif task
           @output << available
           if condition = task.condition
-            @output << " via " << condition
+            @output << " via " << @style.condition(condition)
           end
         else
           blocked = true

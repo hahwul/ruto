@@ -4,6 +4,22 @@ module Ruto
   class Error < Exception
   end
 
+  # Keep the compact message for JSON diagnostics and library callers.
+  # The CLI can lay out the parts without parsing user input or shell quoting.
+  class UsageError < Error
+    getter problem : String
+    getter advice : String
+    getter suggestion : String
+    getter command : String?
+
+    def initialize(@problem, @advice, suggestion = "", @command = nil)
+      @suggestion = suggestion.strip
+      hint = @suggestion.empty? ? "" : " #{@suggestion}"
+      suffix = @command ? "\n  #{@command}" : ""
+      super("#{@problem}.#{hint} #{@advice}#{suffix}")
+    end
+  end
+
   def self.invocation(file : String?) : String
     file ? Process.quote(["ruto", "-f", file]) : "ruto"
   end

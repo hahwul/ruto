@@ -25,7 +25,17 @@ You can use a [task alias](/rutofile/#task-aliases) anywhere you would type a ta
 When several candidates for a task have the same conditions in any order, `--why` includes the selected candidate's number and description. For example, both builds in Ruto's own Rutofile use Crystal. With only Crystal available, `ruto --why build --tools crystal` selects the second build.
 
 ```text
-build → crystal #2 · Build bin/ruto directly with Crystal.
+ruto │ Selected  build [crystal] #2
+       Build bin/ruto directly with Crystal.
+       Simulated tools: crystal
+
+  ✗ build [crystal] (Rutofile:20)
+    requires deps
+    ↳ deps [shards] (Rutofile:13)
+      'shards' missing from simulated tools
+
+  ✓ build [crystal] (Rutofile:24)
+    found crystal (simulated)
 ```
 
 The number matches the declaration order in `--show`, even when you use an alias or pin a tool with `--using`. The description comes from the comment above the declaration. If there is no description, the summary shows the file and line number. You can also see these details for selected prerequisites.
@@ -77,6 +87,8 @@ The first check expects a single Docker step when Shards is missing. The second 
 Adapt the [full check script](https://github.com/hahwul/ruto/blob/main/scripts/check-routes.sh) to your project's tool combinations. Keep raw plans out of CI logs because they include literal commands and arguments.
 
 ## Run a task
+
+Ruto marks its progress with `ruto │` on stderr. Task output goes directly to the terminal or pipe. A successful plan with multiple steps or at least one second of execution time ends with `Finished`, the requested tasks and the total time. Use `--verbose` to see timings for shorter runs too.
 
 - `ruto --using docker build` restricts the requested task to a matching implementation. Pass one tool name. For multiple targets the restriction applies to every requested task, including those that also serve as dependencies.
 - `ruto -f examples/hello/Rutofile build` reads a specific file.

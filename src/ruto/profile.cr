@@ -22,7 +22,7 @@ module Ruto
       # Keep progress synchronous. Only batch the final report, which can
       # contain thousands of rows even if just one task runs a command.
       rows = IO::Memory.new
-      rows.puts "ruto: #{style.accent("profile")}"
+      rows.puts style.heading("Profile")
       @samples.each do |sample|
         bar = bar_for(sample.milliseconds, longest)
         rows << "  " << sample.name.ljust(width) << "  " << duration(sample.milliseconds)

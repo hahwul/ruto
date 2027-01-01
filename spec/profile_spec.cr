@@ -9,7 +9,7 @@ describe Ruto::Profile do
     profile.record("test", 1.second, :failed)
     profile.report(output, Ruto::Style.new(output), 3.seconds)
     lines = output.to_s.lines
-    lines[0].should eq("ruto: profile")
+    lines[0].should eq("ruto │ Profile")
     lines[1].should match(/deps\s+0\.01 ms  ▏  skipped/)
     lines[2].should match(/build\s+2\.00 s  █{18}$/)
     lines[3].should match(/test\s+1\.00 s  █{9}  failed/)
@@ -22,7 +22,7 @@ describe Ruto::Profile do
     output = IO::Memory.new
     profile.report(output, Ruto::Style.new(output), 2.seconds)
     lines = output.to_s.lines
-    lines.shift.should eq("ruto: profile")
+    lines.shift.should eq("ruto │ Profile")
     lines.pop.should match(/Total\s+2\.00 s$/)
     lines.map(&.split.first).should eq(Array.new(2000) { |i| "step#{i}" })
   end
@@ -53,7 +53,7 @@ describe "ruto --profile" do
       result = project.run("-q", "--profile", "first", "last", "--", "hello world")
       result.code.should eq(0)
       result.output.should eq("hello\nhello world\n")
-      result.error.should start_with("ruto: profile\n")
+      result.error.should start_with("ruto │ Profile\n")
       result.error.lines.skip(1).map(&.split.first).should eq(%w[deps first last Total])
       result.error.lines[1].should contain("skipped")
       result.error.should_not contain("hello world")
@@ -69,8 +69,8 @@ describe "ruto --profile" do
       result = project.run("--profile", "build", "later")
       result.code.should eq(17)
       result.output.should eq("done\n")
-      result.error.should contain("Failed  build [cc] (exit 17)")
-      report = result.error.partition("ruto: profile\n").last
+      result.error.should contain("ruto │ Failed    build [cc] (exit 17)")
+      report = result.error.partition("ruto │ Profile\n").last
       report.lines.map(&.split.first).should eq(%w[done build Total])
       report.lines[1].should end_with("failed")
       project.calls.should eq(["cc"])
@@ -84,12 +84,12 @@ describe "ruto --profile" do
       result = project.run("--verbose", "--using", "docker", "--profile", "run")
       result.code.should eq(0)
       result.error.should contain("forced by --using docker")
-      result.error.should contain("ruto: profile")
+      result.error.should contain("ruto │ Profile")
       result.error.should_not contain("Finished")
       project.calls.should eq(["docker"])
       failure = project.run("--profile", "undefined")
       failure.code.should eq(2)
-      failure.error.should_not contain("ruto: profile")
+      failure.error.should_not contain("ruto │ Profile")
     end
   end
 
@@ -105,7 +105,7 @@ describe "ruto --profile" do
         result = project.run(args)
         result.code.should eq(2)
         result.output.should be_empty
-        result.error.should start_with("ruto: ")
+        result.error.should start_with(args.includes?("--json") ? "ruto: " : "ruto │ Error     ")
       end
       project.calls.should be_empty
     end

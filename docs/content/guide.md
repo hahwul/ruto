@@ -27,9 +27,9 @@ ruto -f examples/hello/Rutofile --why build --tools crystal,shards,docker
 ruto -f examples/hello/Rutofile --why build --tools crystal,docker
 ```
 
-The first command shows `build → crystal`. The local build comes first and its prerequisite, `deps`, can use Shards.
+The first command shows `build [crystal]`. The local build comes first and its prerequisite, `deps`, can use Shards.
 
-The second shows `build → docker`. Crystal is still present, but the `deps` line tells you why the local build was skipped. Look for `'shards' missing from simulated tools`.
+The second shows `build [docker]`. Crystal is still present, but the `deps` line tells you why the local build was skipped. Look for `'shards' missing from simulated tools`.
 
 `--why` runs no checks or task commands. Omit `--tools` to see which route Ruto would choose on your machine.
 

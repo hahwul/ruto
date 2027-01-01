@@ -104,7 +104,8 @@ module Ruto
           if matching.empty?
             tools = options.flat_map(&.tools).uniq
             hint = Ruto.suggestion(using_tool, tools)
-            raise Error.new("no [#{using_tool}] candidate for '#{name}'.#{hint} To see all candidates, run\n  #{invocation(inspection: true)} --show #{name}")
+            raise UsageError.new("no [#{using_tool}] candidate for '#{name}'", "To see all candidates, run",
+              hint, "#{invocation(inspection: true)} --show #{name}")
           end
           @forced[name] = matching
         end
@@ -289,7 +290,7 @@ module Ruto
     private def candidates(name : String) : Array(Task)
       @forced[name]? || @candidates[name]? || begin
         hint = Ruto.suggestion(name, @candidates.each_key)
-        raise Error.new("undefined task '#{name}'.#{hint} To list available tasks, run\n  #{invocation}")
+        raise UsageError.new("undefined task '#{name}'", "To list available tasks, run", hint, invocation)
       end
     end
 

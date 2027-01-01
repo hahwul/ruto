@@ -88,7 +88,8 @@ describe "terminal colors" do
           RUTO
         Dir.cd(dir) do
           [[] of String, %w[-l], %w[--list], %w[--groups], %w[--group Dev], %w[--show build], %w[--doctor],
-           %w[--dry-run build], %w[--why build], %w[--help], %w[--version], %w[--lint]].each do |args|
+           %w[--dry-run build], %w[--why build], %w[--doctor build], %w[--tree test-all], %w[--tree --all test-all],
+           %w[--why test-all --tools ruto_missing_executable], %w[--help], %w[--version], %w[--lint]].each do |args|
             terminal = TerminalBuffer.new
             pipe = IO::Memory.new
             Ruto::CLI.new(terminal, IO::Memory.new).run(args).should eq(0)
@@ -98,6 +99,29 @@ describe "terminal colors" do
             terminal.to_s.gsub(/\e\[[0-9;]*m/, "").should eq(pipe.to_s)
           end
         end
+      end
+    end
+  end
+
+  it "uses the same brand, divider and task styles for route reports" do
+    with_temp_dir do |dir|
+      file = File.join(dir, "Rutofile")
+      File.write(file, "run [cc]:\n  exit 99")
+      [%w[--why run], %w[--show run], %w[--doctor run], %w[--dry-run run]].each do |flags|
+        args = ["-f", file, "--tools", "cc"] + flags
+        color = TerminalBuffer.new
+        plain = TerminalBuffer.new
+        with_terminal { Ruto::CLI.new(color, IO::Memory.new).run(args).should eq(0) }
+        with_terminal(no_color: "1") { Ruto::CLI.new(plain, IO::Memory.new).run(args).should eq(0) }
+        color.to_s.should contain("\e[38;2;255;121;73;1mruto")
+        color.to_s.should contain("\e[2m│")
+        color.to_s.should contain("\e[1mrun")
+        color.to_s.should contain("\e[36m[cc]")
+        subtitle = "\n       Simulated tools: cc\n"
+        subtitle += "       Working directory: #{File.realpath(dir)}\n" if flags.includes?("--dry-run")
+        plain.to_s.should contain(subtitle + "\n")
+        plain.to_s.lines.count(&.starts_with?("ruto │")).should eq(1)
+        color.to_s.gsub(/\e\[[0-9;]*m/, "").should eq(plain.to_s)
       end
     end
   end
@@ -120,9 +144,11 @@ describe "terminal colors" do
         path = File.join(dir, "Rutofile")
         File.write(path, "run [file:Rutofile]:\n  :")
         terminal = TerminalBuffer.new
-        Ruto::CLI.new(IO::Memory.new, terminal).run(["-f", path, "run"]).should eq(0)
-        terminal.to_s.should contain("run \e[36m[file:Rutofile]")
-        terminal.to_s.should contain("\e[32m Finished")
+        Ruto::CLI.new(IO::Memory.new, terminal).run(["-f", path, "--verbose", "run"]).should eq(0)
+        terminal.to_s.should contain("\e[38;2;255;121;73;1mruto")
+        terminal.to_s.should contain("\e[2m│")
+        terminal.to_s.should contain("\e[1mrun\e[22m \e[36m[file:Rutofile]")
+        terminal.to_s.should contain("\e[32mFinished")
       end
     end
   end
@@ -133,10 +159,10 @@ describe "terminal colors" do
       plan = Ruto::Resolver.new(tasks).resolve("run")
       log = TerminalBuffer.new
       Ruto::Executor.run(plan, log).should eq(17)
-      log.to_s.should match(/\e\[36[0-9;]*m +Checking/)
-      log.to_s.should contain("\e[33m  Skipped")
-      log.to_s.should match(/\e\[36[0-9;]*m +Running/)
-      log.to_s.should match(/\e\[31[0-9;]*m +Failed/)
+      log.to_s.should match(/\e\[36[0-9;]*mChecking/)
+      log.to_s.should contain("\e[33mSkipped")
+      log.to_s.should match(/\e\[36[0-9;]*mRunning/)
+      log.to_s.should match(/\e\[31[0-9;]*mFailed/)
       plain = IO::Memory.new
       Ruto::Executor.run(plan, plain).should eq(17)
       log.to_s.gsub(/\e\[[0-9;]*m/, "").should eq(plain.to_s)

@@ -8,8 +8,7 @@ module Ruto
       private SIGNALS = {Signal::INT, Signal::TERM, Signal::HUP}
     {% end %}
 
-    private STATUS_WIDTH = 9
-    private INDENT       = " " * (STATUS_WIDTH + 2)
+    private INDENT = " " * (Style::PREFIX.size + Style::LABEL_WIDTH + 2)
 
     @child : Process?
     @cancelled : Signal?
@@ -17,6 +16,7 @@ module Ruto
 
     def initialize(@log : IO = STDERR, @quiet = false, @verbose = false, *, invocation_dir : String = Dir.current, profile = false)
       @style = Style.new(@log)
+      @prefix = @style.prefix
       @profile = Profile.new if profile
       # A task may need to interpret a caller-relative path. Keep its argv
       # literal and give every child the original directory without mutating ENV.
@@ -69,9 +69,13 @@ module Ruto
       if started
         total = Time.instant - started
         if profile = @profile
+          @log.puts unless @quiet
           profile.report(@log, @style, total)
         elsif completed
-          progress("Finished", "in #{Style.duration(total.total_milliseconds)}")
+          if @verbose || plan.steps.size > 1 || total >= 1.second
+            targets = @style.task_name(plan.roots.join(", "))
+            progress("Finished", "#{targets} in #{Style.duration(total.total_milliseconds)}")
+          end
         elsif @verbose
           progress("Total", Style.duration(total.total_milliseconds))
         end
@@ -90,7 +94,7 @@ module Ruto
         end
         if code.zero?
           outcome = :skipped
-          progress("Skipped", "#{task.name} #{@style.muted("(check passed)")}") unless @quiet
+          progress("Skipped", "#{@style.task_name(task.name)} #{@style.muted("(check passed)")}") unless @quiet
           return 0
         end
         unless @quiet
@@ -114,15 +118,10 @@ module Ruto
     end
 
     private def progress(word : String, message : String) : Nil
-      label = word.rjust(STATUS_WIDTH)
-      colored = case word
-                when "Skipped", "Rejected" then @style.warning(label)
-                when "Finished"            then @style.success(label)
-                when "Failed"              then @style.error(label)
-                when "Time", "Total"       then @style.muted(label)
-                else                            @style.accent(label)
-                end
-      @log.puts "#{colored}  #{message}"
+      # A child can leave the cursor mid-line or at the start of a progress bar.
+      # Separate the summary on stderr without changing the child's stdout.
+      @log.puts if word == "Finished" || word == "Failed"
+      @log.puts "#{@prefix}#{@style.label(word)}  #{message}"
     end
 
     private def announce(step : Selection) : Nil
@@ -140,8 +139,8 @@ module Ruto
       signal = status.exit_signal?
       code = signal ? 128 + signal.value : status.exit_code
       detail = signal ? ", SIG#{signal}" : ""
-      progress("Failed", "#{task.label} (exit #{code}#{detail})")
-      @log.puts "#{INDENT}#{command.location}"
+      progress("Failed", "#{@style.route(task)} (exit #{code}#{detail})")
+      @log.puts "#{INDENT}#{@style.muted(command.location)}"
       code
     end
 

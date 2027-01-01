@@ -152,7 +152,7 @@ describe "project discovery and validation" do
       File.touch(File.join(sub, "#{file}.done"))
       result = project.run("-f", "../Rutofile", "copy", "--", file, cwd: sub)
       result.code.should eq(0)
-      result.error.should contain("Skipped  copy")
+      result.error.should contain("ruto │ Skipped   copy")
       project.calls.size.should eq(3)
       project.run("--dry-run", "copy").output.should_not contain("Working directory:")
       json = project.run("--json", "--dry-run", "copy", "--", file, cwd: sub)
@@ -292,7 +292,14 @@ describe "project discovery and validation" do
 
   it "suggests close matches for misspelled tasks, options, and tools" do
     Project.open(Project::EXAMPLE) do |project|
-      project.run("buid").error.should contain("Did you mean 'build'?")
+      project.run("buid").error.should eq(<<-ERROR + "\n")
+        ruto │ Error     undefined task 'buid'
+
+               Did you mean 'build'?
+
+               To list available tasks, run
+                 ruto
+        ERROR
       project.run("--show", "buid").error.should contain("Did you mean 'build'?")
       project.run("--usng", "docker", "build").error.should contain("Did you mean '--using'?")
       project.run("--using", "doker", "build").error.should contain("Did you mean 'docker'?")
@@ -319,6 +326,7 @@ describe "candidate inspection and selection" do
       %w[local docker log].each { |tool| project.tool(tool) }
       result = project.run("--show", "build")
       result.code.should eq(0)
+      result.output.should start_with("ruto │ Routes    build\n")
       result.output.should contain("1. build [local] (Rutofile:2)")
       result.output.should contain("Check for an artifact.")
       result.output.should contain("Requires: deps")
@@ -373,15 +381,17 @@ describe "candidate inspection and selection" do
       project.tool("docker")
       result = project.run("--doctor")
       result.code.should eq(0)
+      result.output.should start_with("ruto │ Doctor\n\nTools\n")
+      result.output.should contain("\nTasks\n")
       result.output.should contain("crystal  available (#{project.path}/crystal)")
-      result.output.should contain("shards  missing")
-      result.output.should contain("build  available via docker")
-      result.output.should contain("deps  unavailable - missing tool 'shards'")
-      result.output.should contain("test  unavailable - blocked by 'deps'")
+      result.output.should contain("shards   missing")
+      result.output.should contain("build    available via docker")
+      result.output.should contain("deps     unavailable - missing tool 'shards'")
+      result.output.should contain("test     unavailable - blocked by 'deps'")
       result.output.should contain("release  unavailable - blocked by 'test'")
       project.tool("shards")
       ready = project.run("--doctor")
-      ready.output.should contain("build  available via crystal")
+      ready.output.should contain("build    available via crystal")
       ready.output.should contain("release  available")
       project.calls.should be_empty
     end
@@ -412,7 +422,7 @@ describe "candidate inspection and selection" do
       result = project.run("--doctor")
       result.code.should eq(2)
       result.output.should contain("absent  unavailable")
-      result.output.should contain("bad  invalid")
+      result.output.should contain("bad     invalid")
       result.output.should contain("undefined task 'missing'")
       result.output.should contain("loop -> loop")
     end
@@ -587,7 +597,7 @@ describe "multi-task plans" do
       result = project.run("all", "test", "--", "skip")
       result.code.should eq(0)
       result.output.should be_empty
-      result.error.should contain("Skipped  test")
+      result.error.should contain("ruto │ Skipped   test")
     end
   end
 end

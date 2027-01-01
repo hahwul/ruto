@@ -12,9 +12,7 @@ module Ruto
   VERSION = "0.1.0"
 
   class CLI
-    private LIST_COLUMN_LIMIT = 32
-
-    @error_prefix : String
+    @error_style : Style
     @file : String?
     @using_tool : String?
     @group : String?
@@ -33,7 +31,7 @@ module Ruto
 
     def initialize(@output : IO = STDOUT, @error : IO = STDERR)
       @style = Style.new(@output)
-      @error_prefix = Style.new(@error).error("ruto:").to_s
+      @error_style = Style.new(@error)
     end
 
     def self.run(args : Array(String)) : Int32
@@ -50,13 +48,13 @@ module Ruto
       case @mode
       when :init
         path = ProjectFile.init(@file)
-        @output.puts "Created #{path}. Try running\n  #{Ruto.invocation(@file)} hello"
+        @output.puts "#{@style.heading("Created", path)}. Try running\n  #{Ruto.invocation(@file)} hello"
         return 0
       when :help
         @output.puts options
         return 0
       when :version
-        @output.puts "#{@style.accent("ruto")} #{VERSION}"
+        @output.puts "#{@style.brand} #{VERSION}"
         return 0
       when :completions
         @output.puts Completions.script(@targets.first)
@@ -66,7 +64,7 @@ module Ruto
       ProjectFile.open(@file) do |file, path, invocation_dir|
         if @mode == :fmt
           changed = ProjectFile.format(file, path, @check)
-          @output.puts changed ? "Formatted #{path}" : "#{path} is already formatted."
+          @output.puts changed ? @style.heading("Formatted", path) : @style.heading("Checked", "#{path} is already formatted.")
           return 0
         end
         if @mode == :groups
@@ -97,24 +95,36 @@ module Ruto
         if tasks.empty? && @mode != :lint && !(@mode == :doctor && @json && @targets.empty?)
           hint = ProjectFile.empty_hint(path)
           raise Error.new(hint) unless @mode == :doctor && @targets.empty?
-          @output.puts hint
+          @output.puts @style.heading("Doctor", hint)
           return 0
         end
         dispatch(tasks, invocation_dir)
       end
     rescue ex : Error
       @output.flush unless @output.closed?
-      @error.puts "#{@error_prefix} #{ex.message}"
+      if !@json && ex.is_a?(UsageError)
+        diagnostic(ex.problem)
+        indent = Style::SUBTITLE_INDENT
+        @error.puts "\n#{indent}#{@error_style.accent(ex.suggestion)}" unless ex.suggestion.empty?
+        @error.puts "\n#{indent}#{ex.advice}"
+        @error.puts "#{indent}  #{ex.command}" if ex.command
+      else
+        diagnostic(ex.message)
+      end
       2
+    end
+
+    private def diagnostic(message) : Nil
+      @error.puts @json ? "#{@error_style.error("ruto:")} #{message}" : @error_style.heading("Error", message)
     end
 
     private def print_list(list : TaskList, path : String) : Nil
       if (group = @group) && !list.groups.includes?(group)
-        raise Error.new("unknown group '#{group}'.#{Ruto.suggestion(group, list.groups)} " \
-                        "To list groups, run\n  #{Ruto.invocation(@file)} --groups")
+        raise UsageError.new("unknown group '#{group}'", "To list groups, run",
+          Ruto.suggestion(group, list.groups), "#{Ruto.invocation(@file)} --groups")
       end
       return Inspector.list_json(list, @output, @group) if @json
-      @error.puts "#{@error_prefix} #{ProjectFile.empty_hint(path)}" if list.descriptions.empty?
+      diagnostic(ProjectFile.empty_hint(path)) if list.descriptions.empty?
       # Filtering should keep the group's color from the full listing.
       group_index = @group.try { |name| list.groups.index!(name) } || 0
       first = true
@@ -126,9 +136,8 @@ module Ruto
           group_index += 1
         end
         indent = label ? "  " : ""
-        # A single very long name should not pad every other line.
         labels = names.map { |name| list.label(name) }
-        width = labels.max_of? { |text| text.size <= LIST_COLUMN_LIMIT ? text.size : 0 } || 0
+        width = Style.column_width(labels)
         names.each_with_index do |name, i|
           text = labels[i]
           @output << indent << @style.accent(text)
@@ -151,7 +160,7 @@ module Ruto
       end
       parser = OptionParser.parse(@targets) do |opts|
         opts.banner = <<-HELP
-          #{@style.accent("Ruto")} - One task, many ways.
+          #{@style.brand("Ruto")} - One task, many ways.
 
           #{@style.accent("Usage:")}
             ruto                              List task names and descriptions
@@ -216,28 +225,28 @@ module Ruto
           end
           if (option.bytesize >= 4 && "--dry-run".starts_with?(option)) ||
              !Ruto.suggestion(option, {"--dry-run"}, tolerance: 2).empty?
-            raise Error.new("unknown option '#{option}'. Did you mean '--dry-run'? Run 'ruto --help' for usage")
+            raise UsageError.new("unknown option '#{option}'", "Run 'ruto --help' for usage", "Did you mean '--dry-run'?")
           end
           forward = argument_hint(args, flag) unless @mode
           if forward && !flag.starts_with?("--")
-            raise Error.new("unknown option '#{flag}'.#{forward}")
+            raise UsageError.new("unknown option '#{flag}'", forward[0], command: forward[1])
           end
           hint = Ruto.suggestion(flag, Completions::OPTIONS, tolerance: forward ? 1 : nil)
-          raise Error.new("unknown option '#{flag}'.#{forward}") if hint.empty? && forward
-          raise Error.new("unknown option '#{flag}'.#{hint} Run 'ruto --help' for usage")
+          raise UsageError.new("unknown option '#{flag}'", forward[0], command: forward[1]) if hint.empty? && forward
+          raise UsageError.new("unknown option '#{flag}'", "Run 'ruto --help' for usage", hint)
         end
-        opts.missing_option { |flag| raise Error.new("missing value for '#{flag}'. Run 'ruto --help' for usage") }
+        opts.missing_option { |flag| raise UsageError.new("missing value for '#{flag}'", "Run 'ruto --help' for usage") }
       end
       if !separator && @mode.in?(:version, :help) && (flag = args.last?) && flag.in?("-h", "--help", "-v", "--version")
         if hint = argument_hint(args, flag)
-          raise Error.new("'#{flag}' is a Ruto option.#{hint}")
+          raise UsageError.new("'#{flag}' is a Ruto option", hint[0], command: hint[1])
         end
       end
       validate(!separator.nil?)
       parser
     end
 
-    private def argument_hint(args : Array(String), flag : String) : String?
+    private def argument_hint(args : Array(String), flag : String) : Tuple(String, String?)?
       index = args.index(flag)
       return unless index && index > 0
       task = args[index - 1]
@@ -245,10 +254,10 @@ module Ruto
       # Truncating a longer invocation here could drop --dry-run, -f or
       # --using. Do not guess which later words belong to the task.
       if index < args.size - 1
-        return " Put Ruto options and task names before '--' and task arguments after it."
+        return {"Put Ruto options and task names before '--' and task arguments after it.", nil}
       end
       command = Process.quote(["ruto"] + args[0...index] + ["--", flag])
-      " To pass it to '#{task}', use\n  #{command}"
+      {"To pass it to '#{task}', use", command}
     end
 
     private def tool_list(value : String) : Set(String)
@@ -283,7 +292,7 @@ module Ruto
           raise Error.new("Use --dry-run --using TOOL TASK to preview a single route. Omit --using to inspect all candidates")
         end
         if @dry_run || has_separator || (@using_tool && (!@mode.in?(:tree, :why) || @all))
-          raise Error.new("incompatible execution options. Run 'ruto --help' for usage")
+          raise UsageError.new("incompatible execution options", "Run 'ruto --help' for usage")
         end
         case @mode
         when :tree
@@ -298,14 +307,14 @@ module Ruto
           unless @targets.empty?
             command = "#{Ruto.invocation(@file)} --show #{Process.quote([@targets.first])}"
             action = @group ? "group" : @mode
-            raise Error.new("--#{action} takes no task names. To inspect a task, run\n  #{command}")
+            raise UsageError.new("--#{action} takes no task names", "To inspect a task, run", command: command)
           end
         else
-          raise Error.new("unexpected arguments. Run 'ruto --help' for usage") unless @targets.empty?
+          raise UsageError.new("unexpected arguments", "Run 'ruto --help' for usage") unless @targets.empty?
         end
       elsif @targets.empty?
         if @dry_run || @using_tool || @quiet || @verbose || @profile || has_separator
-          raise Error.new("expected at least one task. Run 'ruto --help' for usage")
+          raise UsageError.new("expected at least one task", "Run 'ruto --help' for usage")
         end
         @mode = :list
       end
@@ -313,7 +322,7 @@ module Ruto
     end
 
     private def mode(value : Symbol) : Nil
-      raise Error.new("choose one action. Run 'ruto --help' for usage") if @mode
+      raise UsageError.new("choose one action", "Run 'ruto --help' for usage") if @mode
       @mode = value
     end
 
@@ -321,48 +330,54 @@ module Ruto
       if @mode == :lint
         problems = Linter.new(tasks).issues
         unless problems.empty?
-          problems.each { |problem| @error.puts "#{@error_prefix} #{problem}" }
+          problems.each { |problem| diagnostic(problem) }
           return 2
         end
-        @output.puts @style.success("No issues found.")
+        @output.puts @style.heading("Lint", "No issues found.")
         return 0
       end
 
       unless @json
         if tools = @simulate
-          @output.puts "Simulated tools: #{tools.empty? ? "(none)" : tools.join(", ")}"
+          simulation = "Simulated tools: #{tools.empty? ? "(none)" : tools.join(", ")}"
         elsif excluded = @without
-          @output.puts "Simulated PATH without: #{excluded.join(", ")}"
+          simulation = "Simulated PATH without: #{excluded.join(", ")}"
         end
       end
       resolver = Resolver.new(tasks, simulate: @simulate, without: @without, file: @file)
       case @mode
       when :why
-        Inspector.new(resolver, @output).why(@targets.first, @using_tool)
+        Inspector.new(resolver, @output, simulation).why(@targets.first, @using_tool)
       when :show
-        return Inspector.new(resolver, @output).show(@targets.first)
+        return Inspector.new(resolver, @output, simulation).show(@targets.first)
       when :doctor
-        inspector = Inspector.new(resolver, @output)
+        inspector = Inspector.new(resolver, @output, simulation)
         return inspector.doctor_json(tasks, @targets.first?, @simulate, @without) if @json
         return inspector.show(@targets.first, advice: true) unless @targets.empty?
         return inspector.doctor(tasks)
       when :tree
+        @output.puts @style.muted(simulation) if simulation
         tree = Tree.new(@output)
         return tree.all(@targets.first, resolver) if @all
         tree.selected(@targets, resolver, @using_tool)
       else
         plan = resolver.resolve(@targets, @using_tool, @arguments, explain: @dry_run || @verbose)
-        if !@json && (@dry_run || @verbose) && (directory = Dir.current) != invocation_dir
-          (@dry_run ? @output : @error).puts "Working directory: #{directory}"
+        if !@json && (@dry_run || @verbose) && Dir.current != invocation_dir
+          directory = Dir.current
+          @error.puts "#{@error_style.heading("Working directory:")} #{directory}" if @verbose
         end
         return Executor.run(plan, @error, @quiet, @verbose, invocation_dir: invocation_dir, profile: @profile) unless @dry_run
         if @json
           Inspector.plan_json(plan, @output, @targets, @simulate, @without)
         else
-          plan.preview(@output)
+          plan.preview(@output, simulation: simulation, directory: directory)
         end
       end
       0
+    rescue ex : Error
+      # Resolution can fail before the report prints its simulation context.
+      @output.puts @style.muted(simulation) if simulation && @mode != :tree
+      raise ex
     end
   end
 end

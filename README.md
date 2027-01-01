@@ -29,7 +29,7 @@ bin/ruto -f examples/hello/Rutofile --why build --tools crystal,shards,docker
 bin/ruto -f examples/hello/Rutofile --why build --tools crystal,docker
 ```
 
-The first preview shows **`build → crystal`**. The second leaves Shards out of the simulated tool list and shows **`build → docker`**. Crystal is still present, but the local build needs `deps`, which requires Shards.
+The first preview shows **`build [crystal]`**. The second leaves Shards out of the simulated tool list and shows **`build [docker]`**. Crystal is still present, but the local build needs `deps`, which requires Shards.
 
 `-f` selects the [hello example](examples/hello/Rutofile). `--tools` sets the exact list of available executables for each preview. `--why` explains the choice without running any task or check.
 
@@ -185,23 +185,28 @@ The full tree checks all reachable branches for undefined dependencies and poten
 For a shorter explanation, run `ruto --why build --tools crystal,docker` in `examples/hello`. Crystal is present, but its prerequisite needs Shards.
 
 ```text
-Simulated tools: crystal, docker
-build → docker
-  ✗ build [crystal] (Rutofile:8) - requires deps
-    ↳ deps [shards] (Rutofile:4) - 'shards' missing from simulated tools
-  ✓ build [docker] (Rutofile:11) - found docker (simulated)
+ruto │ Selected  build [docker]
+       Simulated tools: crystal, docker
+
+  ✗ build [crystal] (Rutofile:8)
+    requires deps
+    ↳ deps [shards] (Rutofile:4)
+      'shards' missing from simulated tools
+
+  ✓ build [docker] (Rutofile:11)
+    found docker (simulated)
 ```
 
 ### Tell builds apart when they use the same tool
 
 In the [repository's Rutofile](Rutofile), both builds require Crystal. The first also depends on a task that needs Shards. Run these commands from the repository root to compare the summaries.
 
-| Command | `--why` summary |
+| Command | First line of `--why` |
 | --- | --- |
-| `bin/ruto --why build --tools crystal,shards` | `build → crystal #1 · Build bin/ruto with Shards.` |
-| `bin/ruto --why build --tools crystal` | `build → crystal #2 · Build bin/ruto directly with Crystal.` |
+| `bin/ruto --why build --tools crystal,shards` | `ruto │ Selected  build [crystal] #1` |
+| `bin/ruto --why build --tools crystal` | `ruto │ Selected  build [crystal] #2` |
 
-When candidates share the same conditions, `--why` adds the selected candidate's number from `--show` and the comment above its declaration. Give each implementation a short, distinct comment. Without one, the summary shows the file and line number.
+When candidates share the same conditions, `--why` shows the candidate number from `--show` on the first line and the comment above the declaration on the next line. Give each implementation a short, distinct comment. Without one, the summary shows the file and line number.
 
 ## Rutofile syntax
 
@@ -303,7 +308,7 @@ deps [shards]:
     shards install
 ```
 
-After the dependencies finish, Ruto runs `shards check` once. Exit 0 skips the body and reports `Skipped  deps (check passed)`. Any other normal exit code runs `shards install`. If a signal kills the check shell, Ruto stops before the body. Checks are ordinary shell commands, so use a read-only check when possible.
+After the dependencies finish, Ruto runs `shards check` once. Exit 0 skips the body and reports `ruto │ Skipped   deps (check passed)`. Any other normal exit code runs `shards install`. If a signal kills the check shell, Ruto stops before the body. Checks are ordinary shell commands, so use a read-only check when possible.
 
 ## Dependency resolution
 
@@ -362,28 +367,34 @@ Lint exits 2 on a finding. Parsing stops at the first syntax error. Once parsing
 With Crystal and Shards in a PATH directory called `tools`, the example prints the following plan.
 
 ```text
-Dry run (no commands executed)
-1. deps [shards] (Rutofile:4) - found tools/shards
+ruto │ Dry run   (no commands executed)
+
+1. deps [shards] (Rutofile:4)
+   found tools/shards
    ? shards check (unknown, run body only if nonzero)
    $ shards install
-2. build [crystal] (Rutofile:8) - found tools/crystal, dependencies available: deps
+2. build [crystal] (Rutofile:8)
+   found tools/crystal
+   dependencies available: deps
    $ crystal build src/app.cr -o app
 ```
 
 With Crystal and Docker but no Shards, the same command explains the fallback.
 
 ```text
-Dry run (no commands executed)
+ruto │ Dry run   (no commands executed)
+
    rejected build [crystal] (Rutofile:8): requires deps
    rejected deps [shards] (Rutofile:4): 'shards' missing or not executable on PATH
-1. build [docker] (Rutofile:11) - found tools/docker
+1. build [docker] (Rutofile:11)
+   found tools/docker
    $ docker compose run --rm build
 ```
 
 If neither build can start because both executables are missing, Ruto exits 2.
 
 ```text
-ruto: no runnable candidate for 'build':
+ruto │ Error     no runnable candidate for 'build':
   build [crystal] (Rutofile:8): 'crystal' missing or not executable on PATH
   build [docker] (Rutofile:11): 'docker' missing or not executable on PATH
 Check PATH and executable permissions.
@@ -448,7 +459,7 @@ Run `bin/ruto check-routes` to build the CLI and run the [route checks used in C
 `ruto --profile release` **executes** the plan and writes a timing summary to stderr. Use `ruto -q --profile release` to hide progress and keep the summary. Task stdout stays available for pipes.
 
 ```text
-ruto: profile
+ruto │ Profile
   deps       12.00 ms  ▏  skipped
   build        4.82 s  ██████████████████
   test         1.37 s  █████
@@ -502,14 +513,17 @@ Task processes inherit stdin, stdout, and stderr. Ruto writes progress and error
 For example, `ruto build` in `examples/hello` with dependencies already installed can print the following.
 
 ```text
- Checking  deps [shards]
+ruto │ Checking  deps [shards]
 I: Dependencies are satisfied
-  Skipped  deps (check passed)
-  Running  build [crystal]
- Finished  in 741.32 ms
+ruto │ Skipped   deps (check passed)
+ruto │ Running   build [crystal]
+
+ruto │ Finished  build in 741.32 ms
 ```
 
-`Finished` reports the total time for the whole plan. With `--profile`, the timing table includes that total instead. A failed command reports `Failed`, the task, the exit code and the command's source location. Use `--verbose` to see declaration locations, route choices, check exit codes and individual task times.
+Ruto marks progress with `ruto │` and leaves command output unchanged. By default, `Finished` shows the requested tasks and total execution time when the plan has multiple steps or takes at least one second. A short, single-step run omits that line.
+
+Use `--verbose` to see declaration locations, route choices, check exit codes and timings even for short tasks. With `--profile`, the timing table includes the total instead. If a command fails, Ruto reports the task, exit code and command location even with `--quiet`.
 
 `--list --json` returns an array in declaration order with one entry per task name. Each entry has `name`, nullable `description`, and arrays for `aliases`, `groups` and `candidates`. Filtering with `--group NAME` keeps all aliases, groups and candidates of each matching task. Each candidate includes `location`, `description`, `conditions`, `dependencies`, nullable `check`, and `commands`. This output is independent of tool availability and never contains Ruto's ANSI formatting. It includes the literal command text, as does verbose mode.
 

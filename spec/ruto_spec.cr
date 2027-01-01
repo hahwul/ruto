@@ -101,7 +101,7 @@ describe "ruto CLI" do
           error = IO::Memory.new
           status = Process.run("/bin/sh", ["-c", script, "sh", Project::BINARY], chdir: project.dir, error: error)
           status.exit_code.should eq(2)
-          error.to_s.should start_with("ruto: ")
+          error.to_s.should start_with("ruto │ Error     ")
           error.to_s.should_not contain("cannot read Rutofile")
           error.to_s.should_not contain("Unhandled exception")
         end
@@ -114,7 +114,7 @@ describe "ruto CLI" do
         args = ["-c", %q(exec "$1" --tools sh --dry-run go 2>&1), "sh", Project::BINARY]
         status = Process.run("/bin/sh", args, chdir: project.dir, output: output)
         status.exit_code.should eq(2)
-        output.to_s.should start_with("Simulated tools: sh\nruto: no runnable candidate")
+        output.to_s.should start_with("Simulated tools: sh\nruto │ Error     no runnable candidate")
       end
     end
   {% end %}
@@ -306,7 +306,7 @@ describe "ruto CLI" do
       result = project.run("build")
       result.code.should eq(17)
       result.error.should contain("Rutofile:9")
-      result.error.should contain("Failed  build [crystal] (exit 17)")
+      result.error.should contain("ruto │ Failed    build [crystal] (exit 17)")
       project.calls.should eq(["shards check", "crystal build src/app.cr -o app"])
     end
   end
@@ -327,7 +327,7 @@ describe "ruto CLI" do
       project.tool("log")
       result = project.run("build")
       result.code.should eq(0)
-      result.error.should contain("Skipped  deps (check passed)")
+      result.error.should contain("ruto │ Skipped   deps (check passed)")
       project.calls.should eq(["log init", "log check", "log test", "log build"])
     end
   end
@@ -337,7 +337,7 @@ describe "ruto CLI" do
       project.tool("log", %q(if [ "$1" = check ]; then exit 7; fi))
       result = project.run("x")
       result.code.should eq(0)
-      result.error.lines.first(2).should eq([" Checking  x", "  Running  x"])
+      result.error.lines.first(2).should eq(["ruto │ Checking  x", "ruto │ Running   x"])
       result.error.should_not contain("check exited")
       project.calls.should eq(["log check", "log first", "log second"])
     end
@@ -367,7 +367,7 @@ describe "ruto CLI" do
     Project.open("run:\n  exit 2\nrun:\n  echo fallback") do |project|
       result = project.run("run")
       result.code.should eq(2)
-      result.error.should contain("Failed  run (exit 2)\n           Rutofile:2")
+      result.error.should contain("ruto │ Failed    run (exit 2)\n                 Rutofile:2")
       result.output.should be_empty
     end
   end
@@ -376,7 +376,7 @@ describe "ruto CLI" do
     Project.open("run:\n  kill -TERM $$") do |project|
       result = project.run("run")
       result.code.should eq(143)
-      result.error.should contain("Failed  run (exit 143, SIGTERM)")
+      result.error.should contain("ruto │ Failed    run (exit 143, SIGTERM)")
     end
   end
 
@@ -457,7 +457,7 @@ describe "ruto CLI" do
       begin
         child.error.read_timeout = 5.seconds
         child.output.read_timeout = 5.seconds
-        child.error.gets.should eq("  Running  run")
+        child.error.gets.should eq("ruto │ Running   run")
         child.signal(Signal::TERM)
         child.output.gets_to_end.should be_empty
       ensure

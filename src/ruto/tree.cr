@@ -18,7 +18,7 @@ module Ruto
       resolver.with_selections(names, using_tool) do |roots, selected|
         walk(roots) do |node|
           task = selected[node.name]
-          if print_name(node.name, task.label)
+          if print_name(node.name, @style.route(task))
             children(task, node.depth)
           end
         end
@@ -30,15 +30,15 @@ module Ruto
       walk([resolver.canonical(name)]) do |node|
         if route = node.route
           task = route.task
-          label = task.condition.try { |condition| "[#{condition}]" } || "[unconditional]"
+          label = @style.condition("[#{task.condition || "unconditional"}]")
           status = if route.blockers.empty?
                      "#{@style.success("✓")} #{label}#{route.selected ? " (selected)" : ""}"
                    else
                      "#{@style.warning("✗")} #{label} - #{route.blockers.join(", ")}"
                    end
-          @output.puts "#{status} (#{task.location})"
+          @output.puts "#{status} #{@style.muted("(#{task.location})")}"
           children(task, node.depth)
-        elsif print_name(node.name, node.name)
+        elsif print_name(node.name, @style.task_name(node.name).to_s)
           routes[node.name].reverse_each.with_index do |candidate, i|
             @pending << Node.new(node.name, node.depth + 1, i.zero?, candidate)
           end
@@ -49,7 +49,7 @@ module Ruto
 
     private def print_name(name : String, label : String) : Bool
       fresh = @seen.add?(name)
-      @output.puts "#{@style.accent(label)}#{fresh ? "" : " (shared)"}"
+      @output.puts "#{label}#{fresh ? "" : @style.muted(" (shared)")}"
       fresh
     end
 

@@ -11,7 +11,7 @@ begin
   exit status
 rescue ex : IO::Error
   begin
-    STDERR.puts "ruto: I/O error: #{ex.message}"
+    STDERR.puts Ruto::Style.new(STDERR).heading("Error", "I/O error: #{ex.message}")
   rescue IO::Error
     # The caller may have closed both streams.
   end

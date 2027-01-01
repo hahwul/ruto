@@ -33,7 +33,7 @@ module Ruto
         end
         return false unless formatter.changed?
         command = label == DEFAULT ? "ruto --fmt" : Process.quote(["ruto", "-f", label, "--fmt"])
-        raise Error.new("#{label} needs formatting. To format it, run\n  #{command}")
+        raise UsageError.new("#{label} needs formatting", "To format it, run", command: command)
       end
 
       # Keep the original for the concurrent edit check. Nothing reaches
@@ -128,7 +128,7 @@ module Ruto
       end
     rescue File::NotFoundError
       if file && !File.info?(file, follow_symlinks: false) && Dir.exists?(File.dirname(file))
-        raise Error.new("#{file} not found. Check the path or create a starter with\n  #{Ruto.invocation(file)} --init")
+        raise UsageError.new("#{file} not found", "Check the path or create a starter with", command: "#{Ruto.invocation(file)} --init")
       end
       raise Error.new("#{path || file || DEFAULT} not found. Check the file name or pass -f FILE")
     rescue ex : File::Error
@@ -147,7 +147,7 @@ module Ruto
         break if parent == dir
         dir = parent
       end
-      raise Error.new("Rutofile not found. Run 'ruto --init' to create one here or use -f FILE")
+      raise UsageError.new("Rutofile not found", "Run 'ruto --init' to create one here or use -f FILE")
     end
 
     # Match entries before validating them so a broken link or directory

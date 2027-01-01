@@ -32,11 +32,16 @@ ruto --dry-run --tools crystal,docker build
 To see why the second environment selects Docker, run `ruto --why build --tools crystal,docker` in the hello project.
 
 ```output
-Simulated tools: crystal, docker
-build → docker
-  ✗ build [crystal] (Rutofile:8) - requires deps
-    ↳ deps [shards] (Rutofile:4) - 'shards' missing from simulated tools
-  ✓ build [docker] (Rutofile:11) - found docker (simulated)
+ruto │ Selected  build [docker]
+       Simulated tools: crystal, docker
+
+  ✗ build [crystal] (Rutofile:8)
+    requires deps
+    ↳ deps [shards] (Rutofile:4)
+      'shards' missing from simulated tools
+
+  ✓ build [docker] (Rutofile:11)
+    found docker (simulated)
 ```
 
 ## Node.js

@@ -1,34 +1,34 @@
 {
   "crystal,shards,docker": {
     "route": "local",
-    "output": "Simulated tools: crystal, shards, docker\nDry run (no commands executed)\n1. deps [shards] (Rutofile:1) - found shards (simulated)\n   ? shards check (unknown, run body only if nonzero)\n   $ shards install\n2. build [crystal] (Rutofile:5) - found crystal (simulated), dependencies available: deps\n   $ crystal build src/app.cr -o app"
+    "output": "ruto │ Dry run   (no commands executed)\n       Simulated tools: crystal, shards, docker\n\n1. deps [shards] (Rutofile:1)\n   found shards (simulated)\n   ? shards check (unknown, run body only if nonzero)\n   $ shards install\n2. build [crystal] (Rutofile:5)\n   found crystal (simulated)\n   dependencies available: deps\n   $ crystal build src/app.cr -o app"
   },
   "crystal,shards": {
     "route": "local",
-    "output": "Simulated tools: crystal, shards\nDry run (no commands executed)\n1. deps [shards] (Rutofile:1) - found shards (simulated)\n   ? shards check (unknown, run body only if nonzero)\n   $ shards install\n2. build [crystal] (Rutofile:5) - found crystal (simulated), dependencies available: deps\n   $ crystal build src/app.cr -o app"
+    "output": "ruto │ Dry run   (no commands executed)\n       Simulated tools: crystal, shards\n\n1. deps [shards] (Rutofile:1)\n   found shards (simulated)\n   ? shards check (unknown, run body only if nonzero)\n   $ shards install\n2. build [crystal] (Rutofile:5)\n   found crystal (simulated)\n   dependencies available: deps\n   $ crystal build src/app.cr -o app"
   },
   "crystal,docker": {
     "route": "docker",
-    "output": "Simulated tools: crystal, docker\nDry run (no commands executed)\n   rejected build [crystal] (Rutofile:5): requires deps\n   rejected deps [shards] (Rutofile:1): 'shards' missing from simulated tools\n1. build [docker] (Rutofile:8) - found docker (simulated)\n   $ docker compose run --rm build"
+    "output": "ruto │ Dry run   (no commands executed)\n       Simulated tools: crystal, docker\n\n   rejected build [crystal] (Rutofile:5): requires deps\n   rejected deps [shards] (Rutofile:1): 'shards' missing from simulated tools\n1. build [docker] (Rutofile:8)\n   found docker (simulated)\n   $ docker compose run --rm build"
   },
   "crystal": {
     "route": "none",
-    "output": "Simulated tools: crystal\nruto: no runnable candidate for 'build':\n  build [crystal] (Rutofile:5): requires deps\n  deps [shards] (Rutofile:1): 'shards' missing from simulated tools\n  build [docker] (Rutofile:8): 'docker' missing from simulated tools\nCheck the simulated tools and project conditions."
+    "output": "Simulated tools: crystal\nruto │ Error     no runnable candidate for 'build':\n  build [crystal] (Rutofile:5): requires deps\n  deps [shards] (Rutofile:1): 'shards' missing from simulated tools\n  build [docker] (Rutofile:8): 'docker' missing from simulated tools\nCheck the simulated tools and project conditions."
   },
   "shards,docker": {
     "route": "docker",
-    "output": "Simulated tools: shards, docker\nDry run (no commands executed)\n   rejected build [crystal] (Rutofile:5): 'crystal' missing from simulated tools\n1. build [docker] (Rutofile:8) - found docker (simulated)\n   $ docker compose run --rm build"
+    "output": "ruto │ Dry run   (no commands executed)\n       Simulated tools: shards, docker\n\n   rejected build [crystal] (Rutofile:5): 'crystal' missing from simulated tools\n1. build [docker] (Rutofile:8)\n   found docker (simulated)\n   $ docker compose run --rm build"
   },
   "shards": {
     "route": "none",
-    "output": "Simulated tools: shards\nruto: no runnable candidate for 'build':\n  build [crystal] (Rutofile:5): 'crystal' missing from simulated tools\n  build [docker] (Rutofile:8): 'docker' missing from simulated tools\nCheck the simulated tools and project conditions."
+    "output": "Simulated tools: shards\nruto │ Error     no runnable candidate for 'build':\n  build [crystal] (Rutofile:5): 'crystal' missing from simulated tools\n  build [docker] (Rutofile:8): 'docker' missing from simulated tools\nCheck the simulated tools and project conditions."
   },
   "docker": {
     "route": "docker",
-    "output": "Simulated tools: docker\nDry run (no commands executed)\n   rejected build [crystal] (Rutofile:5): 'crystal' missing from simulated tools\n1. build [docker] (Rutofile:8) - found docker (simulated)\n   $ docker compose run --rm build"
+    "output": "ruto │ Dry run   (no commands executed)\n       Simulated tools: docker\n\n   rejected build [crystal] (Rutofile:5): 'crystal' missing from simulated tools\n1. build [docker] (Rutofile:8)\n   found docker (simulated)\n   $ docker compose run --rm build"
   },
   "": {
     "route": "none",
-    "output": "Simulated tools: (none)\nruto: no runnable candidate for 'build':\n  build [crystal] (Rutofile:5): 'crystal' missing from simulated tools\n  build [docker] (Rutofile:8): 'docker' missing from simulated tools\nCheck the simulated tools and project conditions."
+    "output": "Simulated tools: (none)\nruto │ Error     no runnable candidate for 'build':\n  build [crystal] (Rutofile:5): 'crystal' missing from simulated tools\n  build [docker] (Rutofile:8): 'docker' missing from simulated tools\nCheck the simulated tools and project conditions."
   }
 }

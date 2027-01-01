@@ -91,7 +91,8 @@ Definitions are considered in order.
 The entire plan is resolved before execution.
 Each task runs at most once.
 Progress on standard error identifies the selected task and conditions.
-A successful run reports total elapsed time.
+By default, a successful run reports the requested tasks and total elapsed
+time if the plan has multiple steps or takes at least one second.
 A failed command reports its exit code and source location.
 Arguments after two dashes become shell positional parameters on the last
 requested task.
@@ -157,7 +158,7 @@ and exit 2.
 .It Fl q , Fl Fl quiet
 Suppress progress, preserving command output and failures.
 .It Fl Fl verbose
-Show declaration locations, route choices, shell lines, and per-task times.
+Show declaration locations, route choices, shell lines, and per-task and total times even for short runs.
 .It Fl Fl profile
 Run the plan and print per-task times and the execution total on standard error.
 Each row includes the task's own check and commands.

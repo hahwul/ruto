@@ -5,6 +5,11 @@ module Ruto
   # Crystal's global color setting considers both streams together. A pipe
   # on stdout should leave diagnostics on an interactive stderr readable.
   struct Style
+    PREFIX          = "ruto │ "
+    LABEL_WIDTH     = 8
+    SUBTITLE_INDENT = " " * PREFIX.size
+
+    private COLUMN_LIMIT = 32
     private GROUP_COLORS = {:magenta, :yellow, :green, :light_blue}
 
     @enabled : Bool
@@ -21,10 +26,56 @@ module Ruto
       text.colorize.dim.toggle(@enabled)
     end
 
+    # Ignore unusually long names when aligning listings and doctor reports.
+    def self.column_width(names) : Int32
+      names.max_of? { |name| name.size <= COLUMN_LIMIT ? name.size : 0 } || 0
+    end
+
+    def brand(text = "ruto")
+      text.colorize(255, 121, 73).bold.toggle(@enabled)
+    end
+
+    def prefix : String
+      @enabled ? "#{brand} #{muted("│")} " : PREFIX
+    end
+
+    def label(word : String, *, align = true)
+      text = align ? word.ljust(LABEL_WIDTH) : word
+      case word
+      when "Skipped", "Rejected"                                             then warning(text)
+      when "Selected", "Finished", "Created", "Formatted", "Checked", "Lint" then success(text)
+      when "Failed", "Error"                                                 then error(text)
+      when "Time", "Total"                                                   then muted(text)
+      else                                                                        accent(text)
+      end
+    end
+
+    def heading(word : String, detail = nil) : String
+      detail ? "#{prefix}#{label(word)}  #{detail}" : "#{prefix}#{label(word, align: false)}"
+    end
+
+    def report(io : IO, title : String, detail = nil, *, description = nil, simulation = nil, directory = nil) : Nil
+      io.puts heading(title, detail)
+      io.puts "#{SUBTITLE_INDENT}#{description}" if description
+      io.puts "#{SUBTITLE_INDENT}#{muted(simulation)}" if simulation
+      io.puts "#{SUBTITLE_INDENT}#{muted("Working directory: #{directory}")}" if directory
+      io.puts
+    end
+
+    def condition(text : String)
+      text.colorize.cyan.toggle(@enabled)
+    end
+
+    def task_name(name : String)
+      name.colorize.bold.toggle(@enabled)
+    end
+
     def route(task : Task) : String
-      return task.name unless condition = task.condition
-      route = "[#{condition}]".colorize.cyan.toggle(@enabled)
-      "#{task.name} #{route}"
+      return task.label unless @enabled
+      name = task_name(task.name)
+      return name.to_s unless condition = task.condition
+      route = self.condition("[#{condition}]")
+      "#{name} #{route}"
     end
 
     def self.duration(ms : Float64) : String
@@ -37,7 +88,7 @@ module Ruto
 
     def task(task : Task) : String
       return task.description unless @enabled
-      "#{accent(task.label)} (#{task.location})"
+      "#{route(task)} #{muted("(#{task.location})")}"
     end
 
     def command_prefix : String

@@ -197,13 +197,39 @@ describe "output modes" do
     end
   end
 
-  it "shows the route and one completion time even for a single task" do
+  it "keeps a quick single task to one progress line" do
     Project.open("test [cc]:\n  echo hello") do |project|
       project.tool("cc")
       result = project.run("test")
       result.code.should eq(0)
       result.output.should eq("hello\n")
-      result.error.should match(/\A  Running  test \[cc\]\n Finished  in \d+\.\d{2} (ms|s)\n\z/)
+      result.error.should eq("ruto │ Running   test [cc]\n")
+      project.run("--verbose", "test").error.should contain("\n\nruto │ Finished  test in ")
+    end
+  end
+
+  it "reports the total for a single task that takes at least a second" do
+    Project.open("slow:\n  /bin/sleep 1") do |project|
+      result = project.run("slow")
+      result.code.should eq(0)
+      result.error.should match(/\Aruto │ Running   slow\n\nruto │ Finished  slow in \d+\.\d{2} s\n\z/)
+    end
+  end
+
+  it "names all requested tasks once even when one was already a dependency" do
+    Project.open("first:\n  echo one\n# @alias s\nsecond: first\n  printf two") do |project|
+      result = project.run("s", "first", "second")
+      result.code.should eq(0)
+      result.output.should eq("one\ntwo")
+      result.error.should start_with("ruto │ Running   first\nruto │ Running   second\n\nruto │ Finished  second, first in ")
+    end
+  end
+
+  it "separates failures from a child's unterminated stderr even in quiet mode" do
+    Project.open("bad:\n  printf 'invalid argument' >&2; exit 7") do |project|
+      result = project.run("-q", "bad")
+      result.code.should eq(7)
+      result.error.should eq("invalid argument\nruto │ Failed    bad (exit 7)\n                 Rutofile:2\n")
     end
   end
 
@@ -214,13 +240,14 @@ describe "output modes" do
       result.code.should eq(0)
       result.output.should eq("built\n")
       result.error.lines[0...-1].should eq([
-        " Checking  deps [cc]",
-        "  Skipped  deps (check passed)",
-        " Checking  build",
-        "  Running  build",
+        "ruto │ Checking  deps [cc]",
+        "ruto │ Skipped   deps (check passed)",
+        "ruto │ Checking  build",
+        "ruto │ Running   build",
+        "",
       ])
-      result.error.lines.last.should start_with(" Finished  in ")
-      project.run("--verbose", "build").error.should contain("  Running  build (check exited 7)")
+      result.error.lines.last.should start_with("ruto │ Finished  build in ")
+      project.run("--verbose", "build").error.should contain("ruto │ Running   build (check exited 7)")
     end
   end
 
@@ -231,7 +258,7 @@ describe "output modes" do
       result.error.should eq("warning\n")
       failed = project.run("--quiet", "fail")
       failed.code.should eq(17)
-      failed.error.should eq("   Failed  fail (exit 17)\n           Rutofile:6\n")
+      failed.error.should eq("\nruto │ Failed    fail (exit 17)\n                 Rutofile:6\n")
     end
   end
 
@@ -240,10 +267,10 @@ describe "output modes" do
       result = project.run("--verbose", "run")
       result.code.should eq(17)
       result.output.should be_empty
-      result.error.should contain(" Rejected  run [no]")
-      result.error.should contain("  Running  run (Rutofile:6)\n           no PATH condition\n           dependencies available: skip\n           $ exit 17")
-      result.error.lines.count(&.matches?(/^     Time  [0-9.]+ (ms|s)$/)).should eq(2)
-      result.error.lines.last.should match(/^    Total  [0-9.]+ (ms|s)$/)
+      result.error.should contain("ruto │ Rejected  run [no]")
+      result.error.should contain("ruto │ Running   run (Rutofile:6)\n                 no PATH condition\n                 dependencies available: skip\n                 $ exit 17")
+      result.error.lines.count(&.matches?(/^ruto │ Time      [0-9.]+ (ms|s)$/)).should eq(2)
+      result.error.lines.last.should match(/^ruto │ Total     [0-9.]+ (ms|s)$/)
       result.error.should_not contain("Finished")
     end
   end

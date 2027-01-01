@@ -110,6 +110,21 @@ describe "conditions" do
 end
 
 describe "route inspection" do
+  it "prints a single report heading before details and leaves both trees unbranded" do
+    Project.open(Project::EXAMPLE) do |project|
+      {"--why" => "Selected  build [docker]", "--show" => "Routes    build",
+       "--dry-run" => "Dry run   (no commands executed)", "--doctor" => "Doctor    build"}.each do |flag, heading|
+        result = project.run(flag, "build", "--tools", "docker")
+        result.code.should eq(0)
+        result.output.should start_with("ruto │ #{heading}\n       Simulated tools: docker\n\n")
+        result.output.lines.count(&.starts_with?("ruto │")).should eq(1)
+      end
+      project.run("--tree", "build", "--tools", "docker").output.should eq("Simulated tools: docker\nbuild [docker]\n")
+      project.run("--tree", "--all", "build").output.should start_with("build\n├── ")
+      project.calls.should be_empty
+    end
+  end
+
   it "explains where file guards are checked before any prerequisite runs" do
     Project.open("publish: artifact\nartifact [file:dist/app]: build\nbuild:\n  log build") do |project|
       project.tool("log")

@@ -18,13 +18,14 @@ describe "ruto --why" do
       project.tool("pkg")
       local = project.run("--why", "build")
       local.code.should eq(0)
-      local.output.lines.first.should eq("build → cc #1 · Build with the package manager.")
+      local.output.should start_with("ruto │ Selected  build [cc] #1\n       Build with the package manager.\n")
+      local.output.should contain("Prerequisites\n  ✓ deps [pkg] (Rutofile:1)")
       local.output.should contain("Skipped 2 later candidates")
       local.output.should_not contain("compiler alone")
 
       fallback = project.run("--why", "build", "--without", "pkg")
       fallback.code.should eq(0)
-      fallback.output.lines[1].should eq("build → cc #2 · Build with the compiler alone.")
+      fallback.output.should start_with("ruto │ Selected  build [cc] #2\n       Build with the compiler alone.\n       Simulated PATH without: pkg\n")
       fallback.output.should contain("requires deps")
       fallback.output.should contain("Skipped 1 later candidate")
       fallback.output.should_not contain("cc check")
@@ -50,7 +51,7 @@ describe "ruto --why" do
       project.tool("docker")
       result = project.run("-f", "Team tasks", "--why", "b", "--using", "cc")
       result.code.should eq(0)
-      result.output.lines.first.should eq("build → cc #3 · Team tasks:6")
+      result.output.should start_with("ruto │ Selected  build [cc] #3\n       Team tasks:6\n")
       result.output.should contain("forced by --using cc")
       result.output.should_not contain("docker")
       project.run("-f", "Team tasks", "--show", "b").output.should contain("3. build [cc] (Team tasks:6)")
@@ -72,7 +73,7 @@ describe "ruto --why" do
       RUTO
       result = project.run("--why", "all", "--tools", "cc,ld")
       result.code.should eq(0)
-      result.output.lines[1].should eq("all → unconditional")
+      result.output.should start_with("ruto │ Selected  all\n       Simulated tools: cc, ld\n\n")
       result.output.should contain("✓ build [ld, cc] (Rutofile:6) #2 · Link directly.\n    found ld (simulated), cc (simulated)")
       result.output.lines.count(&.includes?("#2")).should eq(1)
     end
@@ -80,9 +81,9 @@ describe "ruto --why" do
 
   it "distinguishes unconditional candidates with identical descriptions" do
     Project.open("# Run.\nrun: setup\n# Run.\nrun:\n    :\nsetup [cc]:\n    :") do |project|
-      project.run("--why", "run").output.lines.first.should eq("run → unconditional #2 · Run.")
+      project.run("--why", "run").output.should start_with("ruto │ Selected  run #2\n       Run.\n")
       project.tool("cc")
-      project.run("--why", "run").output.lines.first.should eq("run → unconditional #1 · Run.")
+      project.run("--why", "run").output.should start_with("ruto │ Selected  run #1\n       Run.\n")
       project.calls.should be_empty
     end
   end
@@ -102,11 +103,11 @@ describe "ruto --why" do
       project.tool("log")
       explained = project.run("--why", "build", "--tools", "cc,docker,later")
       explained.code.should eq(0)
-      explained.output.lines[1].should eq("build → docker")
-      explained.output.should contain("✗ build [cc] (Rutofile:1) - requires deps")
-      explained.output.should contain("↳ deps (Rutofile:7) - requires prepare")
-      explained.output.should contain("↳ prepare [make] (Rutofile:8) - 'make' missing from simulated tools")
-      explained.output.should contain("✓ build [docker] (Rutofile:3) - found docker (simulated)")
+      explained.output.should start_with("ruto │ Selected  build [docker]\n       Simulated tools: cc, docker, later\n\n")
+      explained.output.should contain("✗ build [cc] (Rutofile:1)\n    requires deps")
+      explained.output.should contain("↳ deps (Rutofile:7)\n      requires prepare")
+      explained.output.should contain("↳ prepare [make] (Rutofile:8)\n        'make' missing from simulated tools")
+      explained.output.should contain("✓ build [docker] (Rutofile:3)\n    found docker (simulated)")
       explained.output.should contain("Skipped 1 later candidate after the first complete match.")
       explained.output.should_not contain("undefined")
       explained.output.should_not contain("log ")
@@ -129,8 +130,8 @@ describe "ruto --why" do
       project.tool("cc")
       result = project.run("-f", "Team tasks", "--why", "all", "--without", "cc")
       result.code.should eq(0)
-      result.output.should contain("all → unconditional")
-      result.output.should contain("✗ base [cc] (Team tasks:4) - 'cc' excluded by --without")
+      result.output.should start_with("ruto │ Selected  all\n")
+      result.output.should contain("✗ base [cc] (Team tasks:4)\n    'cc' excluded by --without")
       result.output.lines.count(&.includes?("✓ base ")).should eq(1)
       result.output.should contain("✓ a (Team tasks:2)")
       result.output.should contain("✓ b (Team tasks:3)")
@@ -143,7 +144,7 @@ describe "ruto --why" do
       %w[crystal shards docker].each { |tool| project.tool(tool) }
       pinned = project.run("--why", "--using", "docker", "build")
       pinned.code.should eq(0)
-      pinned.output.should contain("build → docker")
+      pinned.output.should start_with("ruto │ Selected  build [docker]\n")
       pinned.output.should contain("forced by --using docker")
       pinned.output.should_not contain("shards")
       pinned.output.should_not contain("Skipped")
