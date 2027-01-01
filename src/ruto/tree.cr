@@ -14,12 +14,13 @@ module Ruto
       @pending = [] of Node
     end
 
-    def selected(names : Array(String), plan : ExecutionPlan) : Nil
-      selected = plan.steps.to_h { |step| {step.task.name, step.task} }
-      walk(names) do |node|
-        task = selected[node.name]
-        if print_name(node.name, task.label)
-          children(task, node.depth)
+    def selected(names : Array(String), resolver : Resolver, using_tool : String?) : Nil
+      resolver.with_selections(names, using_tool) do |roots, selected|
+        walk(roots) do |node|
+          task = selected[node.name]
+          if print_name(node.name, task.label)
+            children(task, node.depth)
+          end
         end
       end
     end
@@ -59,7 +60,7 @@ module Ruto
     end
 
     private def walk(roots : Array(String), & : Node ->) : Nil
-      roots.uniq.reverse_each { |root| @pending << Node.new(root, 0, true) }
+      roots.reverse_each { |root| @pending << Node.new(root, 0, true) }
       while node = @pending.pop?
         depth = node.depth
         if depth > 0

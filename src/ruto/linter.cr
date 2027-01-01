@@ -6,7 +6,7 @@ module Ruto
     @candidates : Hash(String, Array(Task))
 
     def initialize(tasks : Array(Task))
-      @candidates = tasks.group_by(&.name)
+      @candidates = Task.by_name(tasks)
     end
 
     def issues : Array(String)

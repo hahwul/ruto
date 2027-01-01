@@ -97,6 +97,17 @@ describe Ruto::Resolver do
     plan.steps.first.rejected.last.should contain("t10000 [missing]")
   end
 
+  it "shares tool probes within an inventory and refreshes them for the next one" do
+    with_temp_dir do |dir|
+      resolver = Ruto::Resolver.new(Ruto::Parser.parse("run [cc]:\n  :"), dir)
+      inventory = resolver.each_status
+      resolver.executable("cc").should be_nil
+      File.write(File.join(dir, "cc"), "#!/bin/sh\n", perm: 0o700)
+      inventory.first[3].should eq("missing tool 'cc'")
+      resolver.each_status.first[1].not_nil!.name.should eq("run")
+    end
+  end
+
   it "refreshes both present and missing executables between resolutions" do
     with_temp_dir do |dir|
       tool = File.join(dir, "optional")

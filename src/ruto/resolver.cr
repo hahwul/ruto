@@ -32,7 +32,7 @@ module Ruto
     def initialize(tasks : Array(Task), @path : String? = ENV["PATH"]?,
                    @simulate : Set(String)? = nil, @without : Set(String)? = nil, @os : String = HOST_OS,
                    @file : String? = nil)
-      @candidates = tasks.group_by(&.name)
+      @candidates = Task.by_name(tasks)
     end
 
     def invocation(*, inspection = false) : String
@@ -70,6 +70,23 @@ module Ruto
     end
 
     def resolve(names : Array(String), using_tool : String? = nil, arguments = [] of String, *, explain = true) : ExecutionPlan
+      with_selections(names, using_tool) do |roots, selected|
+        reported = Set(String).new
+        ExecutionPlan.new(roots, selected) do |task|
+          args = task.name == names.last && !arguments.empty? ? arguments : nil
+          forced = @forced.has_key?(task.name) ? using_tool : nil
+          # Normal execution never prints rejected routes. Avoid probing tools
+          # skipped by short-circuit conditions just to build an unused message.
+          rejected = explain ? rejections(task.name, reported) : [] of String
+          Selection.new(task, tool_paths(task), rejected, args, forced)
+        end
+      end
+    end
+
+    # Finish planning before exposing any results. The cache can contain
+    # runnable prerequisites of rejected routes, so follow only winning edges
+    # from the roots. It is valid only until the next resolution.
+    def with_selections(names : Array(String), using_tool : String? = nil, &)
       raise Error.new("expected at least one task") if names.empty?
       reset
       # Pin all explicit targets before visiting any dependency.
@@ -87,22 +104,15 @@ module Ruto
         end
       end
 
-      reported = Set(String).new
       roots.each do |name|
         next if choose(name)
+        reported = Set(String).new
         reasons = rejections(name, reported).join("\n  ")
         reported << name
         raise Error.new("no runnable candidate for '#{name}':\n  #{reasons}\n#{availability_hint(roots, reported)}")
       end
 
-      ExecutionPlan.new(roots, @selected) do |task|
-        args = task.name == names.last && !arguments.empty? ? arguments : nil
-        forced = @forced.has_key?(task.name) ? using_tool : nil
-        # Normal execution never prints rejected routes. Avoid probing tools
-        # skipped by short-circuit conditions just to build an unused message.
-        rejected = explain ? rejections(task.name, reported) : [] of String
-        Selection.new(task, tool_paths(task), rejected, args, forced)
-      end
+      yield roots, @selected
     end
 
     record Route, task : Task, blockers : Array(String), selected : Bool, invalid : Bool = false do
@@ -189,20 +199,24 @@ module Ruto
     # Share decisions across the inventory. Full plans for every root would
     # repeatedly traverse the same dependency chains.
     def each_status(& : String, Task?, String?, String? ->) : Nil
+      each_status.each { |status| yield *status }
+    end
+
+    # Start one inventory now, but evaluate tasks lazily so a caller can
+    # inspect tools first and reuse those PATH lookups for every task.
+    def each_status
       reset
       invalid = {} of String => String
-      @candidates.each_key do |name|
+      @candidates.each_key.map do |name|
         if origin = invalid[name]?
-          yield name, nil, "see '#{origin}'", nil
-          next
+          next {name, nil, "see '#{origin}'", nil}
         end
         begin
           task = choose(name, invalid)
         rescue ex : Error
-          yield name, nil, ex.message, nil
-          next
+          next {name, nil, ex.message, nil}
         end
-        yield name, task, nil, task ? nil : blocker_summary(name)
+        {name, task, nil, task ? nil : blocker_summary(name)}
       end
     end
 

@@ -70,7 +70,25 @@ module Ruto
     order
   end
 
-  record Command, text : String, location : String
+  struct Command
+    getter text : String
+
+    # Share the source filename across body lines. Only a failed command
+    # needs its full location. Checks can reuse a location from validation.
+    def initialize(@text, @location : String, @line : Int32? = nil)
+    end
+
+    def location : String
+      @line.try { |number| "#{@location}:#{number}" } || @location
+    end
+
+    def copy_with(text = @text, location = self.location) : Command
+      Command.new(text, location)
+    end
+
+    def_clone
+    def_equals_and_hash text, location
+  end
 
   # Each declaration is a separate candidate, including repeated names.
   class Task
@@ -86,10 +104,17 @@ module Ruto
     getter doc : String?
     getter groups : Array(String)?
     property check : Command?
-    getter commands : Array(Command) { [] of Command }
+    getter commands : Array(Command) { Array(Command).new(1) }
 
     def initialize(@name, @conditions, @dependencies, @location, @doc = nil, @groups = nil)
       @os = @conditions.find(&.starts_with?("os:")).try &.lchop("os:")
+    end
+
+    def self.by_name(tasks : Array(Task)) : Hash(String, Array(Task))
+      # Most names have a single declaration. Grow only for alternatives.
+      groups = {} of String => Array(Task)
+      tasks.each { |task| groups.put_if_absent(task.name) { Array(Task).new(1) } << task }
+      groups
     end
 
     def condition : String?
