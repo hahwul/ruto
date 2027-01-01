@@ -2,11 +2,10 @@
 # Package templates get their version from shard.yml at build time.
 NUMBER  = /[0-9]+\.[0-9]+\.[0-9]+/
 MARKERS = {
-  "shard.yml"                          => /^version:[ \t]+(#{NUMBER})[ \t]*\r?$/m,
-  "src/ruto/cli.cr"                    => /^  VERSION = "(#{NUMBER})"/m,
-  "spec/ruto_spec.cr"                  => /version\.output\.should eq\("ruto (#{NUMBER})\\n"\)/,
-  "snap/snapcraft.yaml"                => /^version:[ \t]+'(#{NUMBER})'/m,
-  "docs/templates/concepts/bench.html" => /<span class="notation">v(#{NUMBER}) &nbsp;/,
+  "shard.yml"           => /^version:[ \t]+(#{NUMBER})[ \t]*\r?$/m,
+  "src/ruto/cli.cr"     => /^  VERSION = "(#{NUMBER})"/m,
+  "spec/ruto_spec.cr"   => /version\.output\.should eq\("ruto (#{NUMBER})\\n"\)/,
+  "snap/snapcraft.yaml" => /^version:[ \t]+'(#{NUMBER})'/m,
 }
 
 record Marker, path : String, source : String, match : Regex::MatchData do

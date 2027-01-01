@@ -83,7 +83,7 @@ const overflow = new ResizeObserver(entries => {
 for (const block of all("pre")) overflow.observe(block);
 for (const button of all("[data-copy]")) {
   button.addEventListener("click", async () => {
-    const content = button.dataset.copy || button.closest(".snippet, .code-panel").querySelector("pre:not([hidden]) code").textContent;
+    const content = button.closest(".snippet, .code-panel").querySelector("pre:not([hidden]) code").textContent;
     try {
       await navigator.clipboard.writeText(content.trimEnd());
       notify("Copied to clipboard");

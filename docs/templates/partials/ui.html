@@ -2,9 +2,9 @@
 <svg class="icon" aria-hidden="true" focusable="false"><use href="{{ base_url }}/icons.svg#{{ name | e }}"></use></svg>
 {%- endmacro %}
 
-{% macro brand(path) -%}
-<a class="brand" href="{{ base_url }}{{ path }}" aria-label="Ruto home">
-  {% if path == "/" %}<img src="{{ base_url }}/favicon.svg" width="42" height="42" alt="">{% else %}<span>{{ ui.icon("arrow-fork") }}</span>{% endif %}Ruto
+{% macro brand() -%}
+<a class="brand" href="{{ base_url }}/" aria-label="Ruto home">
+  <img src="{{ base_url }}/favicon.svg" width="42" height="42" alt="">Ruto
 </a>
 {%- endmacro %}
 
@@ -26,10 +26,6 @@
 
 {% macro start() -%}
 <a class="primary" href="{{ base_url }}/guide/">Get started {{ ui.icon("arrow-right") }}</a>
-{%- endmacro %}
-
-{% macro init() -%}
-<button type="button" class="init copy" aria-label="Copy ruto --init" data-copy="ruto --init"><span aria-hidden="true">$</span><code>ruto --init</code>{{ ui.icon("copy") }}</button>
 {%- endmacro %}
 
 {% macro copy() -%}

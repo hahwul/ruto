@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#7b2720">
-  <title>Ruto · Folio</title>
-  <path fill-rule="evenodd" d="M4 6h28C45 6 53 10 53 19c0 8-7 13-17 14 9 1 11 6 12 14 .8 6 4 9 8 7 2-.9 3-3 3-6h2c0 7-4 11-11 11-11 0-13-7-14-16-.8-6-3-9-10-9h-2v15c0 5 1 6 8 6v2H4v-2c7 0 8-1 8-6V14c0-5-1-6-8-6Zm20 3v22h5c8 0 12-4 12-12S36 9 29 9Z"/>
-  <path d="M5 43C-4 36 18 23 31 22" fill="none" stroke="#7b2720" stroke-width="2.5"/>
-  <circle cx="5.5" cy="43" r="3.5"/>
-</svg>

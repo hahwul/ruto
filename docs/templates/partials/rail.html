@@ -1,14 +1,14 @@
 {% import "partials/ui.html" as ui %}
 <header class="rail">
   <div class="rail-top">
-    {{ ui.brand("/switch/" if page.extra.design == "switch" else "/") }}
+    {{ ui.brand() }}
     {{ ui.theme() }}
     <button type="button" class="menu icon-button" data-menu aria-controls="manual-nav" aria-expanded="false" aria-label="Toggle navigation">{{ ui.icon("menu-2") }}{{ ui.icon("x") }}</button>
   </div>
   {{ ui.search() }}
   <nav id="manual-nav" aria-label="Documentation">
     <div class="group">Get started</div>
-    <a href="{{ base_url }}/{% if page.extra.design == 'switch' %}switch/{% endif %}" {% if page.extra.design == "switch" %}aria-current="page"{% endif %}>{{ ui.icon("home") }} Overview</a>
+    <a href="{{ base_url }}/">{{ ui.icon("home") }} Overview</a>
     <a href="{{ base_url }}/guide/" {% if page.url == "/guide/" %}aria-current="page"{% endif %}>{{ ui.icon("bolt") }} Quick start</a>
     <a href="{{ base_url }}/examples/" {% if page.url == "/examples/" %}aria-current="page"{% endif %}>{{ ui.icon("code") }} Examples</a>
     <div class="group">Reference</div>

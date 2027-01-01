@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges">
-  <title>Ruto · Arcade</title>
-  <path fill="#74fcd4" d="M28 0h8v8h8v8h8v8h4v12h-4v8h-8v8h-8v8h-8v-8h-8v-8h-8v-8H8V24h4v-8h8V8h8Z"/>
-  <path fill="#258aab" d="M36 12h4v8h8v8H36ZM12 32h12v8h4v8h-4v-8h-8v-4h-4Zm24 0h16v4h-4v4h-8v8h-4Z"/>
-  <path fill="#effffc" d="M28 8h4v20H16v-8h8v-4h4ZM4 4h4v4h4v4H8v4H4v-4H0V8h4Zm52 40h4v4h4v4h-4v4h-4v-4h-4v-4h4Z"/>
-</svg>

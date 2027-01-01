@@ -3,21 +3,21 @@
 .topbar .utilities { margin-left: 0; gap: 12px }
 .topbar .search-button { background: none; border: none }
 .topbar .github { border: none; background: var(--panel); border-radius: 40px; padding: 10px 17px }
-.wool { display: grid; grid-template-columns: 31% 43% 23%; justify-content: space-between; align-items: center; padding-block: clamp(32px, 4.4vw, 68px) }
+.hero { display: grid; grid-template-columns: 31% 43% 23%; justify-content: space-between; align-items: center; padding-block: clamp(32px, 4.4vw, 68px) }
 h1, h2 { font: 700 min(6.45vw, 94px)/.98 Fredoka, sans-serif; letter-spacing: -.016em }
 h1 { transform: rotate(-5deg); z-index: 1 }
 h1 em { color: var(--emphasis); font-style: normal }
 h2 { font-size: 44px }
-.wool figure { position: relative; margin: 0 }
-.wool figure::before {
+.hero figure { position: relative; margin: 0 }
+.hero figure::before {
   content: ""; position: absolute; inset: 77% 0 2%; border-radius: 50%;
   background: radial-gradient(ellipse closest-side, #0004, transparent);
 }
-[data-theme=dark] .wool figure::before {
+[data-theme=dark] .hero figure::before {
   background: radial-gradient(ellipse closest-side, #000 10%, #0009 40%, transparent 90%),
               radial-gradient(ellipse closest-side, #ffffff20, transparent);
 }
-.wool img { position: relative; width: 96%; height: auto; margin-inline: auto }
+.hero img { position: relative; width: 96%; height: auto; margin-inline: auto }
 .hero-copy { min-width: 0; padding-left: 7% }
 .hero-copy p { letter-spacing: -.024em; font-weight: 485; margin: 0 0 26px; font-size: clamp(17px, 1.52vw, 23px); line-height: 1.46 }
 .hero-copy strong { white-space: nowrap; color: var(--ink) }
@@ -33,16 +33,16 @@ h2 { font-size: 44px }
 @media (max-width: 940px) {
   .topbar .github { padding: 8px; background: none }
   .hero .actions > * { font-size: 14px; padding-inline: 12px }
-  .wool { padding-block: 64px }
+  .hero { padding-block: 64px }
 }
 @media (max-width: 760px) {
   .topbar { gap: 0 }
   .topbar .utilities { margin-left: auto; gap: 1px }
-  .wool { display: flex; flex-direction: column; padding-block: 29px 41px; text-align: center }
+  .hero { display: flex; flex-direction: column; padding-block: 29px 41px; text-align: center }
   h1 { font-size: min(14.1vw, 76px); transform: rotate(-3deg) }
   h1 em br { display: none }
-  .wool figure { width: min(81%, 334px) }
-  .wool img { margin-block: 8px }
+  .hero figure { width: min(81%, 334px) }
+  .hero img { margin-block: 8px }
   .hero-copy { padding: 0 }
   .hero .actions > * { padding-inline: 14px }
   .hero-copy p { margin: 4px 0 19px; max-width: 32ch }

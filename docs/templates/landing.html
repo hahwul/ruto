@@ -1,45 +1,10 @@
 {% include "header.html" %}
-{% import "partials/ui.html" as ui %}
-{% if page.extra.design == "switch" %}
-  {% include "partials/rail.html" %}
-  <main id="main" class="manual switch">
-    {% include "partials/switch.html" %}
+{% include "partials/topbar.html" %}
+<main id="main">
+  {% include "partials/ember.html" %}
+  <div class="wrap">
+    {% include "partials/demo.html" %}
     {% include "partials/end.html" %}
-  </main>
-{% else %}
-  {% include "partials/topbar.html" %}
-  <main id="main">
-    {% if page.extra.design == "ember" %}
-    {% include "partials/ember.html" %}
-    {% elif page.extra.design == "signal" %}
-    <section class="valley">
-      <div class="hero-copy">
-        <h1>One task, <span>many ways.</span></h1>
-        <p>Ruto is a task runner that finds a build path with&nbsp;the&nbsp;tools&nbsp;you&nbsp;have.</p>
-        <div class="actions">{{ ui.start() }}{{ ui.init() }}</div>
-      </div>
-      <picture>
-        <source media="(max-width: 760px)" srcset="{{ base_url }}/art/signal-1152.webp">
-        <img class="landscape" src="{{ base_url }}/art/signal.webp" width="1774" height="887" fetchpriority="high" alt="A lone traveler looks out over two glowing paths in a pixel-art valley.">
-      </picture>
-    </section>
-    {% else %}
-    <section class="junction wrap">
-      <div class="hero-copy">
-        <h1>One task,<br>many ways<span>.</span></h1>
-        <p>Ruto is a task runner that picks the right route for your tools and dependencies.</p>
-        <div class="actions">{{ ui.start() }}{{ ui.init() }}</div>
-      </div>
-      <picture>
-        <source media="(max-width: 760px)" srcset="{{ base_url }}/art/junction-800.webp">
-        <img class="overpass" src="{{ base_url }}/art/junction.webp" width="1536" height="1024" fetchpriority="high" alt="A red route threads through a looping highway interchange.">
-      </picture>
-    </section>
-    {% endif %}
-    <div class="wrap">
-      {% include "partials/demo.html" %}
-      {% include "partials/end.html" %}
-    </div>
-  </main>
-{% endif %}
+  </div>
+</main>
 {% include "footer.html" %}

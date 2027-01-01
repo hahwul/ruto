@@ -1,13 +1,38 @@
+# Crystal and Shards
 /lib/
 /bin/
 /.shards/
+/ruto
+/ruto.exe
 *.dwarf
 *.dSYM/
-.DS_Store
+
+# Examples
 /examples/hello/app
+/examples/hello/app.exe
 /examples/hello/dist/
 /examples/hello/lib/
 /examples/hello/.shards/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editor tooling
+node_modules/
+*.vsix
+
+# Packages
 /dist/
 /snap-payload/
 /*.snap
+
+# Local configuration and editor files
+.env
+.env.local
+.env.*.local
+.idea/
+.DS_Store
+*.swp
+*.swo
+*~

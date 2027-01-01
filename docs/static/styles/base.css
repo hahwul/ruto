@@ -41,30 +41,6 @@
   --on-accent: #0a1532;
   --soft: #223560;
 }
-[data-design=junction] {
-  --paper: #fcfbf7;
-  --ink: #191a18;
-  --body: #464741;
-  --panel: #f5f4ee;
-  --line: #dcdcd3;
-  --muted: #606159;
-  --accent: #be2c0e;
-  --signal: #fa4321;
-  --soft: #fce5da;
-  --radius: 7px;
-}
-[data-design=junction][data-theme=dark] {
-  --paper: #191916;
-  --ink: #fcfaf3;
-  --body: #d1d0c8;
-  --panel: #20201e;
-  --line: #42413d;
-  --muted: #afafa4;
-  --accent: #ff815e;
-  --signal: #ff6845;
-  --soft: #482d24;
-  --on-accent: #231711;
-}
 * { box-sizing: border-box }
 body, h1, h2, p, fieldset, pre { margin: 0 }
 body { -webkit-font-smoothing: antialiased }
@@ -75,7 +51,7 @@ button, input { font: inherit; letter-spacing: inherit; color: inherit }
 button, fieldset { padding: 0; border: 0; background: none }
 button { cursor: pointer }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px }
-button:active, .primary:active, .secondary:active { transform: scale(.98) }
+button:active, .primary:active { transform: scale(.98) }
 h1, h2 { text-wrap: balance; font-weight: 640 }
 h1 { letter-spacing: -.072em; line-height: 1 }
 h2 { letter-spacing: -.052em; line-height: 1.12 }
@@ -128,8 +104,6 @@ p code, li code {
   letter-spacing: -.065em;
   line-height: 1;
 }
-.brand span { display: grid; place-items: center; color: var(--accent) }
-.brand .icon { height: 31px; width: 31px; stroke-width: 3.4 }
 .github .icon:first-child { width: 22px; height: 22px }
 .github .icon:last-child { width: 16px; height: 16px; margin-left: -5px }
 .search-button {
@@ -157,11 +131,6 @@ kbd { margin-left: auto; padding-left: 12px; font-size: 12px }
 }
 .primary { background: var(--accent); color: var(--on-accent) }
 .primary:hover { background: color-mix(in srgb, var(--accent), var(--ink) 12%) }
-.secondary, .actions .init { border-color: var(--line); background: var(--paper) }
-.actions .init { font: 500 14px/1 var(--mono); gap: 10px; padding-inline: 16px }
-.init span, .init .icon { color: var(--muted) }
-.init .icon { margin-left: 12px; width: 17px }
-.secondary:hover, .actions .init:hover { border-color: var(--muted) }
 .inline-link { color: var(--accent); font-size: 15px; font-weight: 570 }
 .inline-link .icon { width: 17px }
 .inline-link:hover .icon, .primary:hover .icon { transform: translateX(3px) }
@@ -263,20 +232,16 @@ dialog form:focus-within { border-color: var(--accent) }
 @media (max-width: 760px) {
   .menu { display: inline-flex }
   .brand { font-size: 26px }
-  .brand .icon { width: 27px; height: 27px }
   .end { font-size: 13px; gap: 12px 18px }
   .end span { width: 100%; margin: 0 }
   pre { padding: 16px; font-size: 13px }
   .tab-bar { padding: 0 8px 0 15px; gap: 16px }
   .tab-bar button[aria-controls] { font-size: 13px; min-height: 46px }
   .actions { gap: 10px }
-  .actions > *, .actions .init { padding-inline: 14px; gap: 9px; min-height: 46px; font-size: 14px }
-  .actions .init { font-size: 13px }
-  .init .icon { margin-left: 4px }
+  .actions > * { padding-inline: 14px; gap: 9px; min-height: 46px; font-size: 14px }
 }
 @media (max-width: 375px) {
-  .actions > *, .actions .init { padding-inline: 10px; gap: 6px }
-  .init span { display: none }
+  .actions > * { padding-inline: 10px; gap: 6px }
   .tab-bar { gap: 11px; padding-inline: 9px 4px }
   .tab-bar button[aria-controls] { font-size: 12px }
 }

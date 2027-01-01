@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/static/art/readme-banner.png" width="960" alt="Ruto — an orange felt octopus holds two plugs above winding cables, beneath the Ruto logo">
+  <img src=".github/assets/readme-banner.png" width="960" alt="Ruto — an orange felt octopus holds two plugs above winding cables, beneath the Ruto logo">
   <p><strong>One task, many ways.</strong></p>
   <p>A small task runner that picks the first complete route for your machine.</p>
 </div>
@@ -584,7 +584,7 @@ In this checkout the `test` task runs from your directory if its first argument 
 
 ### Release versions
 
-Run `bin/ruto vc` (`version-check`) to compare the version in `shard.yml` with the CLI, its version spec, the Snap manifest and the documentation's sample output. This check also runs in `bin/ruto check` and CI.
+Run `bin/ruto vc` (`version-check`) to compare the version in `shard.yml` with the CLI, its version spec and the Snap manifest. This check also runs in `bin/ruto check` and CI.
 
 Run `bin/ruto vu` (`version-update`) to enter a new `X.Y.Z` version. Press Enter to leave the files unchanged, or pass the version directly with `bin/ruto vu -- 0.2.0`. The task edits local files only. Rebuild with `shards build` to update `bin/ruto --version`.
 

@@ -1,11 +1,8 @@
-<section class="hero wool wrap">
+{% import "partials/ui.html" as ui %}
+<section class="hero wrap">
   <h1>One task,<br><em>many <br>ways!</em></h1>
   <figure>
-    {% if page.extra.design == "ember" %}
     <img src="{{ base_url }}/art/ember.webp" alt="An orange felt octopus holds two graphite cables by their plugs." width="1254" height="1254" fetchpriority="high">
-    {% else %}
-    <img src="{{ base_url }}/concepts/art/{{ study }}.webp" alt="{{ page.extra.mascot | e }}" width="1254" height="1254">
-    {% endif %}
   </figure>
   <div class="hero-copy">
     <p>You use Crystal. Your teammate uses Docker. With Ruto you both type <strong>ruto build</strong>.</p>
