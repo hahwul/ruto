@@ -7,15 +7,26 @@ module Ruto
     getter descriptions = {} of String => String?
     getter groups = Set(String).new
     getter candidates = {} of String => Array(Task)
-    @memberships = {} of String => Set(String)
+    # Most grouped tasks have one label. Allocate a set only when a distinct
+    # second label appears, possibly on a later candidate.
+    @memberships = {} of String => (Tuple(String) | Set(String))
 
     def add(task : Task, *, keep_candidate : Bool) : Nil
       @descriptions[task.name] ||= task.doc
-      if labels = task.groups
-        @groups.concat(labels)
-        (@memberships[task.name] ||= Set(String).new).concat(labels)
-      end
+      task.groups.try &.each { |label| add_group(task.name, label) }
       (@candidates[task.name] ||= [] of Task) << task if keep_candidate
+    end
+
+    private def add_group(name : String, label : String) : Nil
+      @groups << label
+      case labels = @memberships[name]?
+      when Nil
+        @memberships[name] = {label}
+      when Tuple
+        @memberships[name] = Set{labels.first, label} unless labels.first == label
+      else
+        labels << label
+      end
     end
 
     def groups_for(name : String) : Array(String)

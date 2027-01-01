@@ -38,6 +38,7 @@ module Ruto
 
     def self.run(args : Array(String)) : Int32
       if args.first?.in?("--complete", "--complete-docs")
+        return 0 unless args.all?(&.valid_encoding?)
         Completions.suggest(args[1..], docs: args.first == "--complete-docs")
         return 0
       end
@@ -82,7 +83,11 @@ module Ruto
           print_list(list, path)
           return 0
         end
-        include_commands = !@mode.in?(:lint, :tree, :doctor, :why)
+        include_commands = case @mode
+                           when :show                       then @targets.first
+                           when :lint, :tree, :doctor, :why then false
+                           else                                  true
+                           end
         tasks = File.open(file) { |io| Parser.parse(io, path, include_commands: include_commands) }
         if tasks.empty? && @mode != :lint && !(@mode == :doctor && @json && @targets.empty?)
           hint = ProjectFile.empty_hint(path)
@@ -132,6 +137,11 @@ module Ruto
       separator = args.index("--")
       @arguments = args[(separator + 1)..] if separator
       @targets = separator ? args[0...separator] : args.dup
+      # Unix argv may contain arbitrary bytes. Regex matching and quoted
+      # diagnostics require UTF-8, but actual shell arguments stay literal.
+      unless @targets.all?(&.valid_encoding?)
+        raise Error.new("expected UTF-8 text in Ruto options and task names")
+      end
       parser = OptionParser.parse(@targets) do |opts|
         opts.banner = <<-HELP
           #{@style.accent("Ruto")} - One task, many ways.
@@ -243,6 +253,9 @@ module Ruto
     end
 
     private def validate(has_separator : Bool) : Nil
+      if @dry_run && !@arguments.all?(&.valid_encoding?)
+        raise Error.new("--dry-run requires UTF-8 task arguments")
+      end
       if @group
         raise Error.new("--group only filters the task list. Use ruto --group NAME") if @mode && @mode != :list
         @mode = :list

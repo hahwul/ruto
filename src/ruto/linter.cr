@@ -15,16 +15,18 @@ module Ruto
       @candidates.each_value do |variants|
         earlier = {} of String? => Array(Int32) if variants.size > 1
         variants.each_with_index do |task, index|
-          seen = Set(String).new
+          # A lone route with at most one edge needs neither duplicate
+          # detection nor a dependency set for comparing alternatives.
+          seen = Set(String).new if earlier || task.dependencies.size > 1
           task.dependencies.each do |dep|
-            if !seen.add?(dep)
+            if seen && !seen.add?(dep)
               problems << "#{task.location}: duplicate dependency '#{dep}' in '#{task.label}'"
             elsif !@candidates.has_key?(dep)
               hint = Ruto.dependency_hint(dep, @candidates, hints)
               problems << "#{task.location}: undefined task '#{dep}' required by '#{task.name}'.#{hint}"
             end
           end
-          if earlier && (shadow = index_candidate(earlier, variants, index, seen))
+          if earlier && seen && (shadow = index_candidate(earlier, variants, index, seen))
             problems << "#{task.location}: unreachable candidate '#{task.label}'. " \
                         "#{shadow.description} takes precedence whenever this candidate can run"
           end

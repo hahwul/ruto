@@ -1,6 +1,23 @@
 require "./spec_helper"
 
 describe Ruto::Linter do
+  it "checks single dependencies, duplicates and alternatives in the same project" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      all: build
+      build: setup setup
+      setup:
+        :
+      setup [cc]:
+        :
+      test: missing
+      RUTO
+    issues = Ruto::Linter.new(tasks).issues
+    issues.size.should eq(3)
+    issues[0].should contain("Rutofile:2: duplicate dependency 'setup'")
+    issues[1].should contain("Rutofile:5: unreachable candidate")
+    issues[2].should contain("Rutofile:7: undefined task 'missing'")
+  end
+
   it "points to the earliest matching declaration regardless of requirement order" do
     tasks = Ruto::Parser.parse(<<-RUTO)
       build [cc]: setup

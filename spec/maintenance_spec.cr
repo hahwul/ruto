@@ -49,6 +49,22 @@ describe "project maintenance" do
     end
   end
 
+  it "validates the final body before writing any normalized headers" do
+    original = "# Build\nbuild[cc,ld]:   prep  # first\nbuild:prep\nprep:\n  ? check\n"
+    Project.open(original) do |project|
+      path = File.join(project.dir, "Rutofile")
+      failure = project.run("--fmt")
+      failure.code.should eq(2)
+      failure.error.should contain("Rutofile:4: 'prep' has no body")
+      File.read(path).should eq(original)
+
+      File.write(path, original + "  echo done\n")
+      project.run("--fmt").code.should eq(0)
+      File.read(path).should eq("# Build\nbuild [cc, ld]: prep  # first\nbuild: prep\nprep:\n    ? check\n    echo done\n")
+      project.run("--fmt", "--check").code.should eq(0)
+    end
+  end
+
   it "leaves invalid files alone and follows a link without replacing it" do
     original = "bad syntax\n  echo hello"
     Project.open(original) do |project|

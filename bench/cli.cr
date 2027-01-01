@@ -58,8 +58,10 @@ measure("List 15,000 tasks", [] of String) do |io|
   15_000.times { |i| io.puts "t#{i}:\n    echo abc\n    echo 123" }
 end
 
-measure("List groups across 40,000 tasks", ["--groups"]) do |io|
-  40_000.times { |i| io.puts "# @group Area #{i % 24}\n# Run test #{i}.\ntest-#{i}:\n    echo #{i}" }
+{"List groups across 40,000 tasks" => ["--groups"], "List 40,000 grouped tasks" => ["--list"]}.each do |label, args|
+  measure(label, args) do |io|
+    40_000.times { |i| io.puts "# @group Area #{i % 24}\n# Run test #{i}.\ntest-#{i}:\n    echo #{i}" }
+  end
 end
 
 measure("List a 100,000-line body", ["--list"]) do |io|
@@ -67,8 +69,20 @@ measure("List a 100,000-line body", ["--list"]) do |io|
   100_000.times { io.puts "    echo ABC \"a b\" # test" }
 end
 
+measure("Show a task beside a large body", %w[--show start]) do |io|
+  io.puts "start: prep\n    echo ready\nprep:"
+  100_000.times { io.puts "    echo ABC \"a b\" # test" }
+end
+
 measure("Complete 30,000 tasks", ["--complete-docs"]) do |io|
   30_000.times { |i| io.puts "# Test #{i}\nt#{i}:\n    echo hello\n    echo bye" }
+end
+
+measure("Check formatting of 30,000 tasks", %w[--fmt --check]) do |io|
+  io.puts "base:\n    :"
+  30_000.times do |i|
+    io.puts "# @group Build\nt#{i} [sh, file:foo]: base  # compile\n    ? test -e t#{i}\n    echo built"
+  end
 end
 
 measure("Lint 5,000 similar routes", ["--lint"]) do |io|
@@ -79,6 +93,12 @@ measure("Show 250 routes sharing a block", %w[--show start]) do |io|
   250.times { io.puts "start [sh]: t0" }
   499.times { |i| io.puts "t#{i}: t#{i + 1}" }
   io.puts "t499 [missing]:\n    :"
+end
+
+measure("Diagnose 500 routes to a cycle", %w[--doctor start --json], expected: 2) do |io|
+  500.times { io.puts "start: t0" }
+  999.times { |i| io.puts "t#{i}: t#{i + 1}" }
+  io.puts "t999: t998"
 end
 
 measure("5,000 tasks using one tool") do |io|

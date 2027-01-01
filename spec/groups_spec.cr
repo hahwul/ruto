@@ -31,6 +31,32 @@ describe "Rutofile groups" do
     list.candidates.should be_empty
   end
 
+  it "merges repeated and additional labels without changing other tasks in the group" do
+    list = Ruto::Parser.listing(<<-RUTO)
+      # @group Build
+      # @group Build
+      one:
+        :
+      # @group Build
+      two:
+        :
+      # @group Build
+      one:
+        :
+      # @group Test
+      # @group Build
+      # @group Ship
+      one:
+        :
+      RUTO
+    list.groups_for("one").should eq(%w[Build Test Ship])
+    list.groups_for("two").should eq(["Build"])
+    list.member?("two", "B").should be_false
+    list.member?("two", "Test").should be_false
+    list.member?("two", "Build").should be_true
+    list.each_section("Build") { |_, names| names.should eq(%w[one two]) }
+  end
+
   it "orders sections by first label and tasks by first declaration across routes" do
     Project.open(<<-RUTO) do |project|
       build [cc]:

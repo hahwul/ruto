@@ -109,7 +109,7 @@ bin/ruto -f examples/hello/Rutofile --dry-run --using docker build
 
 - `--doctor` lists the declared tools and each task's availability. For blocked tasks it shows one cause for each of the first two routes, such as `missing tool 'shards'` or `blocked by 'deps'`. Use `--doctor build` for the full explanation and available routes. Follow-up inspection commands keep the selected file and simulated tools. Neither command runs the tools, contacts services, or installs anything.
 - `--why build` explains the selected route, the candidates rejected before it, and the prerequisites that influenced the decision. It follows normal declaration order and stops at the first complete route. Use `--using TOOL` to explain a pinned choice. An unavailable plan exits 2.
-- `--show build` shows **every** implementation, including alternatives after the winner. It marks the automatic choice, explains blocked candidates, and displays source locations, prerequisites, checks, and commands.
+- `--show build` shows **every** implementation, including alternatives after the winner. It marks the automatic choice, explains blocked candidates, and displays source locations, prerequisites, checks, and commands. When several candidates share a broken dependency, `--show` and `--doctor build` report the full error once and point later candidates to the first diagnosis.
 - `--using docker build` limits selection to `build [docker]`. Remove `--dry-run` to execute that route. If Docker is missing or its prerequisites cannot run, the command exits 2. When several declarations use the same tool, the first complete one wins.
 
 For multiple targets, `--using` applies to every name on the command line. Dependencies keep their usual automatic selection unless also named on the command line. When a blocked target has alternatives excluded by `--using`, Ruto suggests a `--dry-run` for all requested targets with automatic selection. The suggestion omits arguments after `--`.
@@ -267,6 +267,8 @@ ruto test -- --example "reads a file"
 ```
 
 Ruto supplies each argument separately to the task's check and to every body line. `"$@"` preserves spaces, empty arguments and literal shell characters. Use `"$1"` for the first argument or `"$#"` for the count. Commands that do not reference the arguments stay unchanged. In `ruto fmt test -- --verbose`, only `test` receives `--verbose`, even if the plan reaches it first as a prerequisite.
+
+Ruto options and task names must be valid UTF-8. On Unix, execution passes the original bytes after `--` to the shell. A dry run also requires those arguments to be valid UTF-8 so it can print them as quoted text or JSON.
 
 ### Paths from a subdirectory
 
@@ -473,7 +475,7 @@ crystal run bench/cli.cr -- --rss /path/to/ruto
 
 The [benchmark](bench/cli.cr) creates temporary projects, checks exit codes, and reports median wall time over nine runs after one warm-up. Measurements include process startup and exclude fixture generation. Output goes to the null device. The optional `--rss` flag measures peak resident memory in a separate run per case using `/usr/bin/time` on macOS or GNU time on Linux.
 
-Cases cover listing and completing large projects, long task bodies, similar candidates, shared blockers, deep and wide dependency graphs, tool diagnostics, and executing 100 separate shell lines.
+Cases cover listing, completing and checking the formatting of large projects, grouped tasks, inspecting one task beside a long body, similar candidates, shared blockers and cycles, deep and wide dependency graphs, tool diagnostics, and executing 100 separate shell lines.
 
 ## License
 
