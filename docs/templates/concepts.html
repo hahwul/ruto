@@ -18,14 +18,21 @@
       <a href="#websites" aria-current="page">Websites <small>{{ section.pages | length }}</small></a>
       <a href="#logos">Logos <small>{{ section.pages | length }}</small></a>
     </nav>
-    <a class="original" href="{{ base_url }}/">Current site {{ ui.icon("arrow-up-right") }}</a>
+    <div class="collections">
+      <select id="series" aria-label="Design numbers" hidden>
+        <option value="2">11–20</option>
+        <option value="1">01–10</option>
+        <option value="all">All designs</option>
+      </select>
+      <a class="original" href="{{ base_url }}/">Current site {{ ui.icon("arrow-up-right") }}</a>
+    </div>
   </header>
   <main>
     <section id="websites" aria-label="Website designs">
       {% for item in section.pages %}
       {% set id = item.extra.design %}
-      <a href="{{ base_url }}{{ item.url }}" data-site="{{ id }}" class="tile">
-        <img src="{{ base_url }}/concepts/thumbs/{{ id }}.webp" width="960" height="600" alt="" {% if item.weight > 4 %}loading="lazy"{% endif %}>
+      <a href="{{ base_url }}{{ item.url }}" data-site="{{ id }}" data-series="{% if item.weight > 10 %}2{% else %}1{% endif %}" class="tile">
+        <img src="{{ base_url }}/concepts/thumbs/{{ id }}.webp" width="960" height="600" alt="" loading="lazy">
         <div class="caption"><small>{% if item.weight < 10 %}0{% endif %}{{ item.weight }}</small><strong>{{ item.title | e }}</strong>{{ ui.icon("arrow-up-right") }}</div>
         <p>{{ item.description | e }}</p>
       </a>

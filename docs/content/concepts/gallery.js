@@ -1,5 +1,7 @@
 const sites = [...document.querySelectorAll("[data-site]")];
 const logos = [...document.querySelectorAll("[data-logo]")];
+const series = document.querySelector("#series");
+let visible = sites;
 const dialog = document.querySelector("dialog");
 const frame = dialog.querySelector("iframe");
 const sample = document.querySelector("#sample");
@@ -8,7 +10,7 @@ let index = 0;
 let collection = location.hash.endsWith("-logo") ? "#logos" : "#websites";
 
 function preview(i, view) {
-  const id = sites[(i + sites.length) % sites.length].dataset.site;
+  const id = visible[(i + visible.length) % visible.length].dataset.site;
   const hash = "#" + id + (view === "desktop" ? "" : "-" + view);
   if (dialog.open) history.replaceState(null, "", hash);
   else history.pushState(null, "", hash);
@@ -41,9 +43,28 @@ function inspectLogo(link) {
   }
 }
 
+function selectSeries(value) {
+  series.value = value;
+  visible = sites.filter((site, i) => {
+    const hide = value !== "all" && value !== site.dataset.series;
+    site.hidden = hide;
+    logos[i].closest(".tile").hidden = hide;
+    return !hide;
+  });
+  for (const count of document.querySelectorAll(".mast small")) count.textContent = visible.length;
+}
+
+series.hidden = false;
+series.addEventListener("change", () => {
+  selectSeries(series.value);
+  window.scrollTo(0, 0);
+});
+
 function render() {
   const [id, view = "desktop"] = location.hash.slice(1).split("-");
-  index = sites.findIndex(link => link.dataset.site === id);
+  const current = sites.find(link => link.dataset.site === id);
+  if (current?.hidden) selectSeries(current.dataset.series);
+  index = visible.indexOf(current);
   if (index === -1) {
     const next = id === "logos" ? "#logos" : "#websites";
     if (next !== collection) window.scrollTo(0, 0);
@@ -57,16 +78,15 @@ function render() {
     frame.removeAttribute("src");
     return;
   }
-  const current = sites[index];
   const name = current.querySelector("strong").textContent;
-  dialog.querySelector("#name").textContent = String(index + 1).padStart(2, "0") + "  " + name;
+  dialog.querySelector("#name").textContent = current.querySelector("small").textContent + "  " + name;
   dialog.querySelector("#open").href = current.href;
   dialog.dataset.mode = view;
   for (const button of modes) button.setAttribute("aria-pressed", button.dataset.view === view);
   sample.hidden = view !== "logo";
   frame.hidden = view === "logo";
   if (view === "logo") {
-    inspectLogo(logos[index]);
+    inspectLogo(logos[sites.indexOf(current)]);
     frame.removeAttribute("src");
   } else if (frame.src !== current.href) {
     frame.title = name + " website preview";
@@ -85,7 +105,7 @@ for (const [i, site] of sites.entries()) {
     link.addEventListener("click", event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      preview(i, link === site ? "desktop" : "logo");
+      preview(visible.indexOf(site), link === site ? "desktop" : "logo");
     });
   }
 }
@@ -103,5 +123,6 @@ dialog.addEventListener("keydown", event => {
   if (event.key === "ArrowLeft") preview(index - 1, dialog.dataset.mode);
   if (event.key === "ArrowRight") preview(index + 1, dialog.dataset.mode);
 });
+selectSeries(series.value);
 window.addEventListener("hashchange", render);
 render();

@@ -1,0 +1,49 @@
+<section class="hero blueprint wrap">
+  <div class="hero-copy">
+    <span class="drawing-label">Fig. 01 &nbsp; / &nbsp; Build plan</span>
+    <h1>Plan before<br>you run.</h1>
+    <p>Ruto checks each route in order. Preview the commands and their dependencies with <code>--dry-run</code>.</p>
+    <div class="actions">
+      <a class="primary" href="#demo-title">Inspect a plan {{ ui.icon("arrow-down") }}</a>
+      <a class="secondary" href="{{ base_url }}/guide/">Quick start {{ ui.icon("arrow-right") }}</a>
+    </div>
+  </div>
+  <svg viewBox="0 0 620 522" class="drawing" role="img" aria-label="Exploded drawing of three layers. A task checks for tools before choosing a command.">
+    <defs>
+      <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5 5 0" stroke="currentColor" stroke-width=".9"/></pattern>
+      <g id="layer" stroke-width="1.65">
+        <path d="M-181 0v16L0 113l181-97V0" fill="var(--plate)"/>
+        <path d="M-181 0v16L0 113V97Z" fill="url(#hatch)"/>
+        <path d="M-181 0 0-97 181 0 0 97Z" fill="var(--plate)"/>
+        <path d="M-147 0 0-79 147 0 0 79Z" stroke-width="1" stroke-dasharray="4 4"/>
+        {% for x in [-152, 152] %}<ellipse cx="{{ x }}" rx="6" ry="3"/>{% endfor %}
+        {% for y in [-81, 81] %}<ellipse cy="{{ y }}" rx="6" ry="3"/>{% endfor %}
+      </g>
+    </defs>
+    <g stroke="currentColor" stroke-linejoin="round" fill="none" transform="translate(296 0)">
+      <g stroke-dasharray="5 6" opacity=".6">
+        <path d="M-181 43v370M181 62v370M0 0v522M-245 98 65 264M-246 424 250 158"/>
+      </g>
+      <use href="#layer" y="375"/>
+      <path stroke="var(--trace)" stroke-width="4" d="m-75 364 49 26-42 22m70-4 65-35"/>
+      <path stroke-dasharray="4 4" d="M-152 246v129M152 246v129"/>
+      <use href="#layer" y="246"/>
+      <path stroke="var(--trace)" stroke-width="3" d="m-54 283 47-25v-40l66-35m-66 75h73l24-12"/>
+      <path d="M-152 117v129M152 117v129" stroke-dasharray="4 4"/>
+      <use href="#layer" y="117"/>
+      <g stroke="var(--trace)" stroke-width="3">
+        <path d="M-73 113 0 74l73 39v11L0 163l-73-39Z" fill="var(--plate)"/>
+        <path d="M-73 113 0 152l73-39M0 152v11"/>
+        <path d="M-30 129 0 113H33M0 113V96" stroke-width="5"/>
+      </g>
+      {% for y in [117, 246, 375] %}
+      <path d="M181 {{ y }}l47-28h79"/><circle cx="181" cy="{{ y }}" r="3" fill="currentColor"/>
+      {% endfor %}
+      <path d="M-250 117h50m-50 258h50M-235 117v258m-7-251 14-14m-14 272 14-14"/>
+    </g>
+    <g fill="currentColor" font-size="16" font-family="var(--mono)">
+      <text x="523" y="79">TASK</text><text x="523" y="208">TOOLS</text><text x="523" y="337">COMMAND</text>
+      <text transform="translate(44 246) rotate(-90)" text-anchor="middle">RUTOFILE</text>
+    </g>
+  </svg>
+</section>

@@ -1,0 +1,80 @@
+:root {
+  --paper: #e5e1d9; --ink: #28241f; --line: #b1aba2; --muted: #5e5850; --panel: #f3f0eb; --body: #48433c;
+  --accent: #aa3c10; --soft: #fddac2; --radius: 5px;
+  --case: linear-gradient(#f5f3ed, #d6d2c9); --rim: #a9a49c; --trace: #a8ffbc; --knob: #393b38;
+}
+:root[data-theme=dark] {
+  --paper: #171815; --ink: #f5f0e8; --line: #474843; --muted: #b0b3ab; --panel: #22241f; --body: #c3c6bb;
+  --accent: #ff8547; --soft: #453326; --case: linear-gradient(154deg, #393a36, #282925); --rim: #494a46;
+}
+.topbar { font: 470 14px var(--mono); height: 73px }
+.topbar .search-button { background: transparent }
+main {
+  width: min(87.5%, 1264px); margin: auto;
+  display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 18px;
+  grid-template-areas: "headline headline" "monitor controls" "commands commands" "footer footer";
+}
+.scope, main > .wrap, .demo { display: contents }
+.hero-copy { grid-area: headline; display: flex; align-items: center; gap: 3.5vw; padding-block: clamp(28px, 3.2vw, 50px) }
+h1, h2 { font-family: Space, sans-serif; letter-spacing: -.06em }
+h1 { font-size: min(5.35vw, 78px); line-height: 1.08 }
+.hero-copy p { font-size: clamp(15px, 1.2vw, 18px); max-width: 33ch; margin: 0 }
+.hero-copy .actions { margin-left: auto; flex-wrap: nowrap }
+.primary { color: #1c1c16; background: #ff8547; box-shadow: inset 0 -4px #8d34094f, 0 2px 3px #0003; font-weight: 675 }
+.primary:hover { background: #ff9966 }
+.instrument, .tools {
+  border: 1px solid var(--rim); background: var(--case); border-radius: 17px;
+  box-shadow: inset 0 2px 1px #ffffff1e, inset 0 -5px #0002, 0 4px 9px #0002;
+}
+.instrument { grid-area: monitor; padding: 23px 24px 0; margin: 0; display: grid; grid-template-rows: 1fr auto }
+.glass {
+  display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+  border: 6px solid #11130f; border-radius: 14px; color: var(--trace);
+  box-shadow: 0 2px 2px #ffffff20, inset 0 0 55px #020705;
+  background: linear-gradient(#a6ffb727 1px, transparent 1px) center / 38px 38px,
+    linear-gradient(90deg, #a6ffb727 1px, transparent 1px) center / 38px 38px, radial-gradient(#1d3828, #0b1c13);
+}
+.readout, figcaption { display: flex; align-items: center; justify-content: space-between; font: 500 12px var(--mono); letter-spacing: .05em }
+.readout { padding: 17px 18px }
+.glass svg { width: 100%; filter: drop-shadow(0 0 6px currentColor) }
+figcaption { gap: 18px; text-transform: uppercase; min-height: 60px }
+figcaption i { flex: 1; height: 11px; background: repeating-linear-gradient(90deg, #0006 0 3px, #fff1 3px 4px, transparent 4px 8px) }
+.tools { grid-area: controls; padding: clamp(22px, 2.55vw, 40px); align-self: stretch }
+.tools h2 { font-size: clamp(30px, 2.7vw, 43px) }
+.tools > p { margin-block: 13px 22px; font-size: 16px }
+.tools fieldset { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px }
+.tools label, .tools label:has(:checked) {
+  flex-direction: column; gap: 8px; padding: 12px 4px 10px; border: 2px solid #191a16;
+  background: linear-gradient(#41413b, #2c2d29); box-shadow: inset 0 2px #ffffff21, 0 4px #161713;
+  font: 500 13px var(--mono); color: #dddcd7;
+}
+.tools label::before { content: ""; width: 18px; height: 4px; border-radius: 4px; background: #131411 }
+.tools label:has(:checked) { color: #ffae75; transform: translateY(2px); box-shadow: inset 0 2px #ffffff21, 0 2px #161713 }
+.tools label:has(:checked)::before { background: #ff8547; box-shadow: 0 0 9px #ff6b1880 }
+.tools label:hover { border-color: #ff8547 }
+.route { margin: 26px 0 16px }
+.code-panel { grid-area: commands; margin: 10px 0 30px; border-radius: 13px }
+.end { grid-area: footer }
+main:not(:has([data-result=local])) .local, main:not(:has([data-result=docker])) .docker, main:not(:has([data-result=none])) .off { display: none }
+main:has([data-result=docker]) { --trace: #9cffff }
+main:has([data-result=none]) { --trace: #ffa780 }
+@media (max-width: 1050px) {
+  main { width: 90%; grid-template-columns: 1fr 1fr }
+  .readout { font-size: 10px; padding: 14px 10px }
+  .instrument { padding: 15px 15px 0 }
+  .hero-copy { gap: 22px }
+  .hero-copy p { max-width: 27ch }
+  .tools fieldset { gap: 7px }
+  .tools label, .tools label:has(:checked) { font-size: 12px }
+}
+@media (max-width: 760px) {
+  .topbar { height: 65px }
+  main { width: calc(100% - 36px); grid-template-columns: 100%; grid-template-areas: "headline" "monitor" "controls" "commands" "footer"; gap: 14px }
+  .hero-copy { display: block; padding: 26px 0 12px }
+  h1 { font-size: min(11.4vw, 64px) }
+  .hero-copy p { margin: 15px 0 19px; max-width: 43ch }
+  figcaption { min-height: 45px; font-size: 10px }
+  .readout { letter-spacing: 0; font-size: clamp(8px, 2.4vw, 11px); padding-block: 11px }
+  .tools { padding: 23px 17px }
+  .tools > p { font-size: 15px }
+}

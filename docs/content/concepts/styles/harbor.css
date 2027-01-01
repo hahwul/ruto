@@ -1,0 +1,33 @@
+:root {
+  --paper: #f4f8f5; --ink: #073c51; --panel: #e7f2ee; --line: #aacbc9; --body: #294c59; --muted: #4d676f;
+  --accent: #07596c; --soft: #c3eae5; --radius: 4px;
+}
+:root[data-theme=dark] { --paper: #082635; --panel: #103645; --muted: #abcacf; --line: #255065; --accent: #79f7d9; --soft: #154c55 }
+.topbar { border-bottom: 2px solid var(--ink); height: 81px; font-weight: 600 }
+.topbar .search-button { background: transparent; border: none }
+.manifest { display: grid; grid-template-columns: 44% 35% 21%; align-items: center; padding-block: clamp(35px, 3.8vw, 66px) }
+h1, h2 { font: 400 min(7vw, 108px)/.9 Archivo, sans-serif; text-transform: uppercase; letter-spacing: -.069em }
+h2 { font-size: clamp(29px, 2.6vw, 41px) }
+.manifest .hero-copy { border-left: 1px solid var(--line); padding-left: 12% }
+.hero-copy p { max-width: 29ch; margin: 0; font-size: clamp(16px, 1.45vw, 22px); font-weight: 465; line-height: 1.48 }
+.hero-copy strong { font-family: var(--mono); white-space: nowrap; font-size: .94em }
+.manifest .actions { align-items: stretch; flex-direction: column; justify-self: end; gap: 8px }
+.manifest .actions > * { font-weight: 650 }
+.primary { background: #ff692f; color: #102b36; box-shadow: inset 0 -3px #92340926 }
+.primary:hover { background: #ff885b }
+.harbor figure { position: relative; width: min(100%, 2000px); margin: auto; border-block: 2px solid var(--ink) }
+.harbor img { aspect-ratio: 3.18; object-fit: cover; object-position: center 10% }
+.demo { border: 0 }
+@media (max-width: 940px) {
+  .manifest { grid-template-columns: 42% 36% 22% }
+  .manifest .hero-copy { padding-left: 7% }
+}
+@media (max-width: 760px) {
+  .topbar { height: 68px }
+  .manifest { display: block; padding: 34px 0 26px }
+  h1 { font-size: min(14.35vw, 86px) }
+  .hero-copy p { max-width: 40ch; margin: 21px 0 }
+  .manifest .hero-copy { border: none; padding: 0 }
+  .manifest .actions { flex-direction: row; justify-self: auto; gap: 5px }
+  .harbor img { aspect-ratio: 1.33; object-position: 48% center }
+}

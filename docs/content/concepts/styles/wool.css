@@ -1,0 +1,44 @@
+:root {
+  --paper: #ffcecd; --ink: #50202a; --body: #692736; --muted: #823649; --accent: #a42014;
+  --panel: #fff9f0; --line: #db9d99; --soft: #ffe0d2; --radius: 26px;
+}
+:root[data-theme=dark] {
+  --paper: #411a27; --ink: #ffe4d9; --body: #ffd0c8; --muted: #ffbdba; --accent: #ff9662;
+  --panel: #542132; --line: #8f4a52; --soft: #7d2d36; --on-accent: #321217;
+}
+.topbar { border: none; font-size: 16px; font-weight: 620 }
+.topbar nav { margin-inline: auto }
+.topbar .utilities { margin-left: 0 }
+.topbar .search-button { background: none; border: none }
+.topbar .github { border: none; background: var(--panel); border-radius: 40px; padding: 10px 17px }
+.wool { display: grid; grid-template-columns: 31% 43% 23%; justify-content: space-between; align-items: center; padding-block: clamp(50px, 5.1vw, 110px) }
+h1, h2 { font: 700 min(6.83vw, 102px)/.91 Fredoka, sans-serif; letter-spacing: -.04em }
+h1 { transform: rotate(-5deg); z-index: 1 }
+h1 em { color: #ce2c15; font-style: normal }
+[data-theme=dark] h1 em { color: var(--accent) }
+h2 { font-size: 44px }
+.wool img { width: 109%; margin-left: -5%; mask-image: radial-gradient(ellipse 67% 62%, black 65%, transparent 83%) }
+[data-theme=dark] .wool img { mask-image: none; border-radius: 48% 48% 46% 46% }
+.hero-copy { padding-left: 7% }
+.hero-copy p { font-weight: 485; margin: 0 0 26px; font-size: clamp(17px, 1.52vw, 23px); line-height: 1.46 }
+.hero-copy strong { white-space: nowrap }
+.primary { background: #572132; color: #fff5e0; font-weight: 660; box-shadow: 0 4px 0 #331621; gap: 22px }
+[data-theme=dark] .primary { background: var(--ink); color: var(--paper) }
+.demo { border: none; padding: 4.5%; background: var(--panel); border-radius: 42px; grid-template-columns: 43% 54%; margin-bottom: 45px }
+.code-panel { border-radius: 23px }
+@media (max-width: 940px) {
+  .topbar .github { padding: 8px; background: none }
+  .wool { padding-block: 64px }
+}
+@media (max-width: 760px) {
+  .topbar .utilities { margin-left: auto }
+  .wool { display: flex; flex-direction: column; padding-block: 29px 41px; text-align: center }
+  h1 { font-size: min(15vw, 76px); transform: rotate(-3deg) }
+  h1 em br { display: none }
+  h1 em { word-spacing: 0 }
+  .wool figure { width: min(81%, 334px) }
+  .wool img { margin-block: 8px }
+  .hero-copy { padding: 0 }
+  .hero-copy p { margin: 4px 0 19px; max-width: 32ch }
+  .demo { grid-template-columns: 100%; padding: 27px 5%; border-radius: 25px }
+}
