@@ -11,6 +11,14 @@ module Ruto
       DEPENDENCY.matches?(value)
     end
 
+    def self.tool_list(value : String) : Set(String)
+      tools = value.split(',').map(&.strip)
+      unless tools.all? { |name| Parser.valid_name?(name) }
+        raise Error.new("expected comma-separated executable names, for example crystal,docker")
+      end
+      tools.to_set
+    end
+
     # A task name retains the commands for all candidates of that task only.
     def self.parse(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool | String = true) : Array(Task)
       tasks = [] of Task

@@ -46,8 +46,16 @@ module Ruto
       flags = Set(String).new
       target_count = 0
       words.each do |word|
-        # Treat attached and separate values identically, including duplicate
-        # checks. A value consumed by a pending option is never another flag.
+        # OptionParser accepts -qfFILE and -lf FILE as well as -fFILE.
+        if !pending && (cluster = /\A-(q+|l)f/.match(word))
+          if cluster[1] == "l"
+            return if mode
+            mode = "--list"
+          else
+            flags << "-q"
+          end
+          word = "-f" + word.byte_slice(cluster[0].bytesize)
+        end
         if pending
           option, value = pending, word
           pending = nil
@@ -55,6 +63,7 @@ module Ruto
           option, value = "-f", word.lchop("-f")
         elsif word.starts_with?('-')
           option, separator, value = word.partition('=')
+          return if !separator.empty? && !option.in?("--file", "--using", "--tools", "--without", "--group")
           option = "--list" if option == "-l"
           case option
           when "--", "--help", "-h", "--version", "-v"
@@ -81,14 +90,20 @@ module Ruto
 
         case option
         when "-f", "--file"
+          return if value.empty? || value.starts_with?('-')
           return if file && file != value
           file = value
           next
         when "--using"
+          return unless Parser.valid_name?(value)
           return if tool && tool != value
           tool = value
+        when "--group"
+          return if value.blank? || value.starts_with?('-')
+        when "--tools"
+          Parser.tool_list(value) unless value.empty?
         when "--without"
-          value.split(',') { |name| excluded << name.strip }
+          excluded.concat(Parser.tool_list(value))
         when "--completions"
           return
         end
@@ -204,8 +219,8 @@ module Ruto
       if targets
         partial = prefix
       else
-        previous, _, suffix = prefix.rpartition(',')
-        previous.split(',') { |name| excluded << name.strip } unless previous.empty?
+        previous, separator, suffix = prefix.rpartition(',')
+        excluded.concat(Parser.tool_list(previous)) unless separator.empty?
         partial = suffix.lstrip
         inline += prefix.byte_slice(0, prefix.bytesize - partial.bytesize)
       end

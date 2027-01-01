@@ -191,9 +191,9 @@ module Ruto
         opts.on("--why", "Explain the first runnable route and earlier rejections") { mode(:why) }
         opts.on("--tools TOOLS", "Simulate only these comma-separated tools (preview only)") do |s|
           raise Error.new("pass one comma-separated list to --tools") if @simulate
-          @simulate = s.empty? ? Set(String).new : tool_list(s)
+          @simulate = s.empty? ? Set(String).new : Parser.tool_list(s)
         end
-        opts.on("--without TOOLS", "Ignore these PATH tools (preview only)") { |s| (@without ||= Set(String).new).concat(tool_list(s)) }
+        opts.on("--without TOOLS", "Ignore these PATH tools (preview only)") { |s| (@without ||= Set(String).new).concat(Parser.tool_list(s)) }
         opts.on("--tree", "Print the selected dependency tree") { mode(:tree) }
         opts.on("--all", "Show every candidate with --tree") { @all = true }
         opts.on("--init", "Create a two-line Rutofile without overwriting files") { mode(:init) }
@@ -271,14 +271,6 @@ module Ruto
       end
       command = Process.quote(["ruto"] + args[0...index] + ["--", flag])
       {"To pass it to '#{task}', use", command}
-    end
-
-    private def tool_list(value : String) : Set(String)
-      tools = value.split(',').map(&.strip)
-      unless tools.all? { |name| Parser.valid_name?(name) }
-        raise Error.new("expected comma-separated executable names, for example crystal,docker")
-      end
-      tools.to_set
     end
 
     private def validate(has_separator : Bool) : Nil

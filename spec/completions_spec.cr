@@ -114,6 +114,34 @@ describe "shell completions" do
     end
   end
 
+  it "rejects malformed completed values but accepts an empty simulated toolchain" do
+    Project.open("run [cc]:\n  log run") do |project|
+      [
+        %w[--why=run], %w[--dry-run=false], %w[--json=0], %w[--using=cc,ld],
+        %w[--tools cc,,ld], %w[--without=cc,], %w[--group=], %w[--file=],
+      ].each do |words|
+        ["", "--"].each do |prefix|
+          project.run(["--complete"] + words + [prefix]).output.should be_empty, words.inspect
+        end
+      end
+      project.run("--complete", "--tools=", "--dry-run", "").output.should eq("run\n")
+      project.run("--complete", "--tools", "cc,").output.should be_empty
+      project.run("--complete", "--tools", "ld,,").output.should be_empty
+      project.run("--complete", "--without=,c").output.should be_empty
+      project.run("--complete", "--tools", "ld,").output.should eq("ld,cc\n")
+    end
+  end
+
+  it "uses the file selected by combined short options" do
+    Project.open("wrong:\n  :") do |project|
+      File.write(File.join(project.dir, "Other"), "# @group Dev\nship:\n  :")
+      project.run("--complete", "-qfOther", "").output.should eq("ship\n")
+      project.run("--complete", "-qf", "Other", "").output.should eq("ship\n")
+      project.run("--complete", "-lfOther", "--group", "").output.should eq("Dev\n")
+      project.run("--complete", "-qfOther", "--verbose").output.should be_empty
+    end
+  end
+
   it "stops completing conflicting options regardless of how their values are written" do
     Project.open("build [cc]:\n  log build\ntest [ld]:\n  log test") do |project|
       project.tool("log")
