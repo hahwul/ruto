@@ -143,6 +143,28 @@ describe "route inspection" do
     end
   end
 
+  it "walks only winning edges when a rejected route has runnable prerequisites" do
+    Project.open(<<-RUTO) do |project|
+      run: unused shared blocked
+      run: other shared
+      unused:
+        :
+      other: shared
+      shared:
+        :
+      blocked [missing]:
+        :
+      RUTO
+      result = project.run("--tree", "run")
+      result.code.should eq(0)
+      result.output.lines.should eq(["run", "├── other", "│   └── shared", "└── shared (shared)"])
+      blocked = project.run("--tree", "blocked")
+      blocked.code.should eq(2)
+      blocked.output.should be_empty
+      blocked.error.should eq(project.run("--dry-run", "blocked").error)
+    end
+  end
+
   it "shows blocked and available branches including nested alternatives" do
     Project.open(Project::EXAMPLE) do |project|
       result = project.run("--tree", "--all", "--tools", "crystal,docker", "build")

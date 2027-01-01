@@ -70,6 +70,23 @@ module Ruto
     end
 
     def resolve(names : Array(String), using_tool : String? = nil, arguments = [] of String, *, explain = true) : ExecutionPlan
+      with_selections(names, using_tool) do |roots, selected|
+        reported = Set(String).new
+        ExecutionPlan.new(roots, selected) do |task|
+          args = task.name == names.last && !arguments.empty? ? arguments : nil
+          forced = @forced.has_key?(task.name) ? using_tool : nil
+          # Normal execution never prints rejected routes. Avoid probing tools
+          # skipped by short-circuit conditions just to build an unused message.
+          rejected = explain ? rejections(task.name, reported) : [] of String
+          Selection.new(task, tool_paths(task), rejected, args, forced)
+        end
+      end
+    end
+
+    # Finish planning before exposing any results. The cache can contain
+    # runnable prerequisites of rejected routes, so follow only winning edges
+    # from the roots. It is valid only until the next resolution.
+    def with_selections(names : Array(String), using_tool : String? = nil, &)
       raise Error.new("expected at least one task") if names.empty?
       reset
       # Pin all explicit targets before visiting any dependency.
@@ -87,22 +104,15 @@ module Ruto
         end
       end
 
-      reported = Set(String).new
       roots.each do |name|
         next if choose(name)
+        reported = Set(String).new
         reasons = rejections(name, reported).join("\n  ")
         reported << name
         raise Error.new("no runnable candidate for '#{name}':\n  #{reasons}\n#{availability_hint(roots, reported)}")
       end
 
-      ExecutionPlan.new(roots, @selected) do |task|
-        args = task.name == names.last && !arguments.empty? ? arguments : nil
-        forced = @forced.has_key?(task.name) ? using_tool : nil
-        # Normal execution never prints rejected routes. Avoid probing tools
-        # skipped by short-circuit conditions just to build an unused message.
-        rejected = explain ? rejections(task.name, reported) : [] of String
-        Selection.new(task, tool_paths(task), rejected, args, forced)
-      end
+      yield roots, @selected
     end
 
     record Route, task : Task, blockers : Array(String), selected : Bool, invalid : Bool = false do

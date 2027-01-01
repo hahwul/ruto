@@ -342,7 +342,7 @@ module Ruto
       when :tree
         tree = Tree.new(@output)
         return tree.all(@targets.first, resolver) if @all
-        tree.selected(@targets, resolver.resolve(@targets, @using_tool, explain: false))
+        tree.selected(@targets, resolver, @using_tool)
       else
         plan = resolver.resolve(@targets, @using_tool, @arguments, explain: @dry_run || @verbose)
         if !@json && (@dry_run || @verbose) && (directory = Dir.current) != invocation_dir

@@ -106,6 +106,11 @@ measure("5,000 tasks using one tool") do |io|
   5000.times { |i| io.puts "t#{i} [sh]:\n    :" }
 end
 
+measure("Tree with 30,000 prerequisites", %w[--tree start]) do |io|
+  io.puts "start: " + 30_000.times.map { |i| "t#{i}" }.join(' ')
+  30_000.times { |i| io.puts "t#{i} [sh]:\n    :" }
+end
+
 measure("5,000 rejected alternatives") do |io|
   5000.times { io.puts "start [missing]:\n    :" }
   io.puts "start [sh]:\n    :"
