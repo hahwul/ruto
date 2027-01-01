@@ -79,7 +79,8 @@
 }
 [data-mark=nocturne] { font-weight: 630 }
 [data-mark=blueprint] { font-family: Space, sans-serif }
-[data-mark=wool] { font: 700 36px/1 Fredoka, sans-serif; letter-spacing: -.03em }
+:is([data-mark=wool], [data-mark=pearl], [data-mark=ember]) { font: 700 36px/1 Fredoka, sans-serif; letter-spacing: -.03em }
+[data-theme=light] [data-mark=pearl] img { filter: invert(1) }
 [data-mark=gazette] { font: 700 45px/1 Fraktur, Georgia, serif; letter-spacing: -.005em }
 [data-mark=gazette] img { width: .95em; height: .95em }
 [data-mark=alloy] { font: italic 40px/1 Instrument, serif; letter-spacing: 0 }

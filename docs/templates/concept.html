@@ -1,9 +1,10 @@
 {% set study = page.extra.design %}
+{% set study_layout = page.extra.layout | default(study, true) %}
 {% include "header.html" %}
 {% import "partials/ui.html" as ui %}
 {% include "partials/topbar.html" %}
 <main id="main">
-  {% include "concepts/" ~ study ~ ".html" %}
+  {% include "concepts/" ~ study_layout ~ ".html" %}
   <div class="wrap">
     {% include "partials/demo.html" %}
     {% include "partials/end.html" %}

@@ -19,7 +19,8 @@
       <a href="#logos">Logos <small>{{ section.pages | length }}</small></a>
     </nav>
     <div class="collections">
-      <select id="series" aria-label="Design numbers" hidden>
+      <select id="series" aria-label="Design collection" hidden>
+        <option value="wool">Wool · Dark</option>
         <option value="2">11–20</option>
         <option value="1">01–10</option>
         <option value="all">All designs</option>
@@ -31,7 +32,7 @@
     <section id="websites" aria-label="Website designs">
       {% for item in section.pages %}
       {% set id = item.extra.design %}
-      <a href="{{ base_url }}{{ item.url }}" data-site="{{ id }}" data-series="{% if item.weight > 10 %}2{% else %}1{% endif %}" class="tile">
+      <a href="{{ base_url }}{{ item.url }}" data-site="{{ id }}" data-series="{% if item.extra.layout == "wool" %}wool{% elif item.weight > 10 %}2{% else %}1{% endif %}" class="tile">
         <img src="{{ base_url }}/concepts/thumbs/{{ id }}.webp" width="960" height="600" alt="" loading="lazy">
         <div class="caption"><small>{% if item.weight < 10 %}0{% endif %}{{ item.weight }}</small><strong>{{ item.title | e }}</strong>{{ ui.icon("arrow-up-right") }}</div>
         <p>{{ item.description | e }}</p>

@@ -12,7 +12,9 @@ The alternative landing pages are drafts. Use `hwaro serve --drafts` and open [t
 
 ## Logo and homepage studies
 
-Run `hwaro serve --drafts` and open [Design studies](http://127.0.0.1:3000/concepts/). The gallery opens with designs 11–20. Choose **01–10** to revisit the first set or **All designs** to compare all twenty. Select a website or logo, then use the toolbar to switch between full width, a 390 px phone and the matching logo. The address bar tracks the selection. For example, [Metro on mobile](http://127.0.0.1:3000/concepts/#metro-mobile) and [Metro's logo](http://127.0.0.1:3000/concepts/#metro-logo) open the same study in different views.
+Run `hwaro serve --drafts` and open [Design studies](http://127.0.0.1:3000/concepts/). The gallery opens with **Wool · Dark**. Pick a design, then use the arrows to switch between Pearl and Ember. The toolbar shows the full website, a 390 px mobile preview or the logo. Use **11–20** for the [original Wool](http://127.0.0.1:3000/concepts/#wool), **01–10** for the first set or **All designs** for the full collection.
+
+The two new studies share Wool's layout. Both open in dark mode. [Pearl](http://127.0.0.1:3000/concepts/#pearl) uses a white mascot and [Ember](http://127.0.0.1:3000/concepts/#ember) keeps it orange. Their backgrounds, panels and text follow the dark palette of [Crystal Ameba](https://crystal-ameba.org/).
 
 | No. | Study | Direction |
 | --- | --- | --- |
@@ -36,10 +38,12 @@ Run `hwaro serve --drafts` and open [Design studies](http://127.0.0.1:3000/conce
 | 18 | [Module](http://127.0.0.1:3000/concepts/module/) | A geometric grid with links to the guide and build simulator |
 | 19 | [Scope](http://127.0.0.1:3000/concepts/scope/) | An oscilloscope trace that changes with the selected tools |
 | 20 | [Harbor](http://127.0.0.1:3000/concepts/harbor/) | A miniature shipping port for the Docker build example |
+| 21 | [Wool Pearl](http://127.0.0.1:3000/concepts/pearl/) | White felt and graphite cables against near-black |
+| 22 | [Wool Ember](http://127.0.0.1:3000/concepts/ember/) | Orange felt and a matching icon on the same dark background |
 
-Each study has a [symbol](content/concepts/logos/) and a [horizontal logo](content/concepts/lockups/) with the lettering converted to paths. Both are standalone SVGs. Orbit, Bench, Arcade, Nocturne, Blueprint and Scope use light lettering for dark backgrounds.
+Each study has a [symbol](content/concepts/logos/) and a [horizontal logo](content/concepts/lockups/) with the lettering converted to paths. Both are standalone SVGs. Orbit, Bench, Arcade, Nocturne, Blueprint, Scope, Wool Pearl and Wool Ember use light lettering for dark backgrounds.
 
-The studies share the navigation, search and route simulator. Their hero templates live in `templates/concepts/`. The draft section in `content/concepts/` keeps its assets out of regular builds. To refresh a gallery thumbnail, capture the first 1440 × 900 px of the matching page in its default theme, then export it at 960 × 600 px as `content/concepts/thumbs/<design>.webp`.
+The studies share the navigation, search and route simulator. Their hero templates live in `templates/concepts/`. Set `extra.layout` to reuse a study's template and CSS while keeping separate artwork, logos and theme preferences. The draft section in `content/concepts/` keeps its assets out of regular builds. To refresh a gallery thumbnail, capture the first 1440 × 900 px of the matching page in its default theme, then export it at 960 × 600 px as `content/concepts/thumbs/<design>.webp`.
 
 ## Working on the site
 

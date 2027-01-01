@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Ruto · Wool Ember</title>
+  <path fill="#ff6633" d="M32 5C17 5 9 16 10 30c0 5-3 6-6 5-5-1-5 11 3 12-4 7 6 14 13 6 2 10 11 8 12 1 3 9 13 7 13-2 6 9 18 1 12-5 10-1 9-15 3-12-4 1-6-1-6-5C55 16 47 5 32 5Z"/>
+  <g fill="#271309"><ellipse cx="21" cy="26" rx="3" ry="4"/><ellipse cx="43" cy="26" rx="3" ry="4"/></g>
+  <path d="M27 32q5 7 10 0" fill="none" stroke="#271309" stroke-width="3" stroke-linecap="round"/>
+</svg>

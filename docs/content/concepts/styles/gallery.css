@@ -122,6 +122,7 @@ iframe { width: 100%; height: 100%; border: none; margin: auto; background: whit
 [data-logo=nocturne] { background: #080c13 }
 [data-logo=blueprint] { background: #07378c }
 [data-logo=wool] { background: #ffcecd }
+[data-logo=pearl], [data-logo=ember] { background: #0b0b0c }
 [data-logo=gazette] { background: #f6f3e8 }
 [data-logo=alloy] { background: #ddd5f9 }
 [data-logo=desk] { background: #abcfff }
@@ -129,8 +130,11 @@ iframe { width: 100%; height: 100%; border: none; margin: auto; background: whit
 [data-logo=module] { background: #f4f0e6 }
 [data-logo=scope] { background: #20211e }
 [data-logo=harbor] { background: #d8f6f0 }
-#sample:has([data-logo=blueprint], [data-logo=arcade]) .sizes { background: #142847; border-radius: 9px; padding: 18px; width: fit-content }
-#sample:has([data-logo=blueprint], [data-logo=arcade]) figcaption { color: #eaeff3 }
+#sample:has([data-logo=blueprint], [data-logo=arcade], [data-logo=pearl], [data-logo=ember]) .sizes {
+  background: #161618; border-radius: 9px; padding: 18px; width: fit-content;
+}
+#sample:has([data-logo=blueprint], [data-logo=arcade]) .sizes { background: #142847 }
+#sample:has([data-logo=blueprint], [data-logo=arcade], [data-logo=pearl], [data-logo=ember]) figcaption { color: #eaeff3 }
 @media (min-width: 701px) and (max-width: 990px), (max-width: 410px) {
   .collections .original { display: none }
 }

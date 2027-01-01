@@ -1,31 +1,65 @@
+/* Pearl and Ember share the same neutral palette. */
 :root {
-  --paper: #ffcecd; --ink: #50202a; --body: #692736; --muted: #823649; --accent: #a42014;
-  --panel: #fff9f0; --line: #db9d99; --soft: #ffe0d2; --radius: 26px;
+  --paper: #fff; --ink: #0b0b0c; --body: #525257; --muted: #676770;
+  --panel: #f5f5f6; --line: #e4e4e7; --soft: #ebebee; --radius: 26px;
+  --accent: var(--ink); --on-accent: var(--paper);
+  --emphasis: #73737b; --shadow: #0003; --terminal: #fff;
 }
 :root[data-theme=dark] {
-  --paper: #411a27; --ink: #ffe4d9; --body: #ffd0c8; --muted: #ffbdba; --accent: #ff9662;
-  --panel: #542132; --line: #8f4a52; --soft: #7d2d36; --on-accent: #321217;
+  --paper: #0b0b0c; --ink: #f3f3f4; --body: #b6b6bf; --muted: #9a9aa3;
+  --panel: #161618; --line: #262629; --soft: #28282d;
+  --accent: var(--ink); --on-accent: var(--paper);
+  --emphasis: #a3a3ab; --shadow: #ffffff31; --terminal: #000;
 }
-.topbar { border: none; font-size: 16px; font-weight: 620 }
-.topbar nav { margin-inline: auto }
+.topbar { font-size: 15px; font-weight: 540 }
+.topbar nav { margin-inline: auto; color: var(--body) }
 .topbar .utilities { margin-left: 0 }
 .topbar .search-button { background: none; border: none }
 .topbar .github { border: none; background: var(--panel); border-radius: 40px; padding: 10px 17px }
-.wool { display: grid; grid-template-columns: 31% 43% 23%; justify-content: space-between; align-items: center; padding-block: clamp(50px, 5.1vw, 110px) }
-h1, h2 { font: 700 min(6.83vw, 102px)/.91 Fredoka, sans-serif; letter-spacing: -.04em }
+.wool { display: grid; grid-template-columns: 31% 43% 23%; justify-content: space-between; align-items: center; padding-block: clamp(32px, 4.4vw, 68px) }
+h1, h2 { font: 700 min(6.45vw, 94px)/.98 Fredoka, sans-serif; letter-spacing: -.016em }
 h1 { transform: rotate(-5deg); z-index: 1 }
-h1 em { color: #ce2c15; font-style: normal }
-[data-theme=dark] h1 em { color: var(--accent) }
+h1 em { color: var(--emphasis); font-style: normal }
 h2 { font-size: 44px }
-.wool img { width: 109%; margin-left: -5%; mask-image: radial-gradient(ellipse 67% 62%, black 65%, transparent 83%) }
-[data-theme=dark] .wool img { mask-image: none; border-radius: 48% 48% 46% 46% }
+.wool figure { position: relative }
+.wool figure::before {
+  content: ""; position: absolute; inset: 77% 0 2%; border-radius: 50%;
+  background: radial-gradient(ellipse closest-side, #0004, transparent);
+}
+[data-theme=dark] .wool figure::before {
+  background: radial-gradient(ellipse closest-side, #000 10%, #0009 40%, transparent 90%),
+              radial-gradient(ellipse closest-side, #ffffff20, transparent);
+}
+.wool img { position: relative; width: 96%; margin-inline: auto }
 .hero-copy { padding-left: 7% }
 .hero-copy p { font-weight: 485; margin: 0 0 26px; font-size: clamp(17px, 1.52vw, 23px); line-height: 1.46 }
-.hero-copy strong { white-space: nowrap }
-.primary { background: #572132; color: #fff5e0; font-weight: 660; box-shadow: 0 4px 0 #331621; gap: 22px }
-[data-theme=dark] .primary { background: var(--ink); color: var(--paper) }
-.demo { border: none; padding: 4.5%; background: var(--panel); border-radius: 42px; grid-template-columns: 43% 54%; margin-bottom: 45px }
-.code-panel { border-radius: 23px }
+.hero-copy strong { white-space: nowrap; color: var(--ink) }
+.primary { background: var(--ink); color: var(--paper); font-weight: 660; box-shadow: 0 4px 0 var(--shadow); gap: 22px }
+.primary:hover { background: color-mix(in srgb, var(--ink) 86%, var(--paper)) }
+.demo { padding: 3.6% 4%; border: 1px solid var(--line); background: var(--panel); border-radius: 30px; grid-template-columns: 43% 54%; margin-bottom: 45px }
+.code-panel { border-radius: 23px; background: var(--terminal) }
+
+/* Original Wool has a pink studio backdrop and a closer crop. */
+:root[data-design=wool] {
+  --paper: #ffcecd; --ink: #50202a; --body: #692736; --muted: #823649; --accent: #a42014;
+  --panel: #fff9f0; --line: #db9d99; --soft: #ffe0d2; --on-accent: #fff;
+  --emphasis: #ce2c15; --shadow: #331621; --terminal: var(--panel);
+}
+:root[data-design=wool][data-theme=dark] {
+  --paper: #411a27; --ink: #ffe4d9; --body: #ffd0c8; --muted: #ffbdba; --accent: #ff9662;
+  --panel: #542132; --line: #8f4a52; --soft: #7d2d36; --on-accent: #321217; --emphasis: var(--accent);
+}
+:where([data-design=wool]) .topbar { border: none; font-size: 16px; font-weight: 620 }
+:where([data-design=wool]) .topbar nav, :where([data-design=wool]) .hero-copy strong { color: inherit }
+:where([data-design=wool]) .wool { padding-block: clamp(50px, 5.1vw, 110px) }
+:where([data-design=wool]) :is(h1, h2) { letter-spacing: -.04em; line-height: .91 }
+:where([data-design=wool]) h1 { font-size: min(6.83vw, 98.5px) }
+:where([data-design=wool]) .wool figure::before { content: none }
+:where([data-design=wool]) .wool img { width: 109%; margin-left: -5%; mask-image: radial-gradient(ellipse 67% 62%, black 65%, transparent 83%) }
+[data-design=wool][data-theme=dark] .wool img { mask-image: none; border-radius: 48% 48% 46% 46% }
+[data-design=wool][data-theme=light] .primary { background: #572132; color: #fff5e0 }
+:where([data-design=wool]) .demo { border: none; padding: 4.5%; border-radius: 42px }
+
 @media (max-width: 940px) {
   .topbar .github { padding: 8px; background: none }
   .wool { padding-block: 64px }
@@ -33,9 +67,9 @@ h2 { font-size: 44px }
 @media (max-width: 760px) {
   .topbar .utilities { margin-left: auto }
   .wool { display: flex; flex-direction: column; padding-block: 29px 41px; text-align: center }
-  h1 { font-size: min(15vw, 76px); transform: rotate(-3deg) }
+  h1 { font-size: min(14.1vw, 76px); transform: rotate(-3deg) }
+  :where([data-design=wool]) h1 { font-size: min(15vw, 76px) }
   h1 em br { display: none }
-  h1 em { word-spacing: 0 }
   .wool figure { width: min(81%, 334px) }
   .wool img { margin-block: 8px }
   .hero-copy { padding: 0 }
