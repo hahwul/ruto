@@ -78,6 +78,13 @@ measure("Complete 30,000 tasks", ["--complete-docs"]) do |io|
   30_000.times { |i| io.puts "# Test #{i}\nt#{i}:\n    echo hello\n    echo bye" }
 end
 
+measure("Check formatting of 30,000 tasks", %w[--fmt --check]) do |io|
+  io.puts "base:\n    :"
+  30_000.times do |i|
+    io.puts "# @group Build\nt#{i} [sh, file:foo]: base  # compile\n    ? test -e t#{i}\n    echo built"
+  end
+end
+
 measure("Lint 5,000 similar routes", ["--lint"]) do |io|
   5000.times { |i| io.puts "start [sh, tool#{i}]:\n    :" }
 end
