@@ -17,6 +17,8 @@ module Ruto
       "--list"    => %w[--json --group],
       "--groups"  => %w[--json],
       "--fmt"     => %w[--check],
+      "--init"    => [] of String,
+      "--lint"    => [] of String,
     }
     private NO_TARGET  = %w[--list --groups --lint --init --fmt]
     private ONE_TARGET = %w[--tree --show --doctor --why]
@@ -42,54 +44,61 @@ module Ruto
       mode = nil
       targets = Set(String).new
       flags = Set(String).new
+      target_count = 0
       words.each do |word|
-        case pending
-        when "-f", "--file"
-          file = word
-        when "--using"
-          tool = word
-        when "--without"
-          word.split(',') { |name| excluded << name.strip }
-        when "--tools", "--group"
-          # These values aren't task names.
-        when "--completions"
-          return
-        else
-          case word
+        # Treat attached and separate values identically, including duplicate
+        # checks. A value consumed by a pending option is never another flag.
+        if pending
+          option, value = pending, word
+          pending = nil
+        elsif word.starts_with?("-f") && word != "-f"
+          option, value = "-f", word.lchop("-f")
+        elsif word.starts_with?('-')
+          option, separator, value = word.partition('=')
+          option = "--list" if option == "-l"
+          case option
           when "--", "--help", "-h", "--version", "-v"
             return
-          when "-l"
-            mode = "--list"
-          when "--list", "--groups", "--lint", "--init", "--fmt", "--show", "--tree", "--doctor", "--dry-run", "--why"
-            mode = word
-          when "--file", "-f", "--completions"
-            pending = word
-            next
-          when "--using", "--tools", "--without", "--group"
-            return if word.in?("--group", "--tools") && flags.includes?(word)
-            flags << word
-            pending = word
-            next
-          when .starts_with?("-f")
-            file = word.lchop("-f")
-          when .starts_with?("--file=")
-            file = word.lchop("--file=")
-          when .starts_with?("--using=")
-            flags << "--using"
-            tool = word.lchop("--using=")
-          when .starts_with?("--without=")
-            flags << "--without"
-            word.lchop("--without=").split(',') { |name| excluded << name.strip }
-          else
-            if word.starts_with?('-')
-              flags << word.partition('=').first
-            else
-              targets << word
+          when "--file", "-f", "--completions", "--using", "--tools", "--without", "--group"
+            return if option.in?("--group", "--tools") && flags.includes?(option)
+            if separator.empty?
+              pending = option
+              next
             end
+          when "--list", "--groups", "--lint", "--init", "--fmt", "--show", "--tree", "--doctor", "--dry-run", "--why"
+            return if mode && (mode != "--dry-run" || option != mode)
+            mode = option
+            next
+          else
+            flags << option
+            next
           end
+        else
+          targets << word
+          target_count += 1
+          next
         end
-        pending = nil
+
+        case option
+        when "-f", "--file"
+          return if file && file != value
+          file = value
+          next
+        when "--using"
+          return if tool && tool != value
+          tool = value
+        when "--without"
+          value.split(',') { |name| excluded << name.strip }
+        when "--completions"
+          return
+        end
+        flags << option
       end
+
+      return if flags.includes?("--tools") && flags.includes?("--without")
+      return if flags.includes?("--all") && flags.includes?("--using")
+      return if flags.includes?("--verbose") && (flags.includes?("-q") || flags.includes?("--quiet"))
+      return unless compatible?(mode, flags, target_count)
 
       inline = ""
       if !pending && prefix.starts_with?("--")
@@ -101,23 +110,23 @@ module Ruto
           prefix = value
         end
       end
-      return if pending == "--using" && prefix.includes?(',')
+      return if pending == "--using" && (tool || prefix.includes?(','))
 
       if pending == "--completions"
+        return if mode || !flags.empty? || !targets.empty?
         SHELLS.each { |shell| puts shell if shell.starts_with?(prefix) }
       elsif prefix.starts_with?('-') && !pending
         OPTIONS.each do |option|
-          next unless option.starts_with?(prefix) && option_allowed?(option, mode, flags, targets.size)
+          next unless option.starts_with?(prefix) && option_allowed?(option, mode, flags, target_count)
           next if flags.includes?(option) && option != "--without"
           next if file && option.in?("-f", "--file")
           puts option
         end
       elsif !pending || pending.in?("--using", "--tools", "--without", "--group")
         if pending
-          return unless option_allowed?(pending, mode, flags, targets.size)
+          return unless option_allowed?(pending, mode, flags, target_count)
         else
-          return if flags.includes?("--check") || flags.includes?("--group") || NO_TARGET.includes?(mode)
-          return if ONE_TARGET.includes?(mode) && !targets.empty?
+          return unless compatible?(mode, flags, target_count + 1)
         end
         ProjectFile.open(file) do |path, label|
           File.open(path) do |io|
@@ -147,11 +156,15 @@ module Ruto
       if option.in?("-q", "--quiet", "--verbose")
         return false if flags.any?(&.in?("-q", "--quiet", "--verbose"))
       end
+      compatible?(mode, flags, target_count, option)
+    end
+
+    private def self.compatible?(mode, flags, target_count, option = nil) : Bool
       MODIFIERS.any? do |action, allowed|
         next false if mode && action != mode
         next false if target_count > 0 && NO_TARGET.includes?(action)
         next false if target_count > 1 && ONE_TARGET.includes?(action)
-        (allowed.includes?(option) || (!mode && option == action)) && flags.all? { |flag| allowed.includes?(flag) }
+        (!option || allowed.includes?(option) || (!mode && option == action)) && flags.all? { |flag| allowed.includes?(flag) }
       end
     end
 

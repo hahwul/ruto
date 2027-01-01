@@ -114,6 +114,27 @@ describe "shell completions" do
     end
   end
 
+  it "stops completing conflicting options regardless of how their values are written" do
+    Project.open("build [cc]:\n  log build\ntest [ld]:\n  log test") do |project|
+      project.tool("log")
+      [
+        %w[--using cc --using], %w[--using=cc --using=ld], %w[--using cc --using ld],
+        %w[--tools=cc --tools=ld], %w[--group Dev --group=Test], %w[--without ld --tools=cc],
+        %w[--json --why], %w[--dry-run --show], %w[--tree --all --using cc], %w[-q --verbose],
+      ].each do |words|
+        project.run(["--complete"] + words + [""]).output.should be_empty, words.inspect
+      end
+      project.run("--complete", "--using=cc", "--using=").output.should be_empty
+      project.run("--complete", "--using=cc", "--using", "cc", "").output.should eq("build\n")
+      project.run("--complete", "--json", "--using=cc", "--d").output.should eq("--dry-run\n")
+      project.run("--complete", "build", "build", "--do").output.should be_empty
+      project.run("--complete", "--all", "build", "").output.should be_empty
+      project.run("--complete", "--lint", "--f").output.should eq("--file\n")
+      project.run("--complete", "--init", "--f").output.should eq("--file\n")
+      project.calls.should be_empty
+    end
+  end
+
   it "keeps explanations, diagnostic JSON and execution profiles in the right modes" do
     Project.open(Project::EXAMPLE) do |project|
       project.run("--complete", "--wh").output.should eq("--why\n")
