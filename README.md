@@ -192,6 +192,17 @@ build → docker
   ✓ build [docker] (Rutofile:11) - found docker (simulated)
 ```
 
+### Tell builds apart when they use the same tool
+
+In the [repository's Rutofile](Rutofile), both builds require Crystal. The first also depends on a task that needs Shards. Run these commands from the repository root to compare the summaries.
+
+| Command | `--why` summary |
+| --- | --- |
+| `bin/ruto --why build --tools crystal,shards` | `build → crystal #1 · Build bin/ruto with Shards.` |
+| `bin/ruto --why build --tools crystal` | `build → crystal #2 · Build bin/ruto directly with Crystal.` |
+
+When candidates share the same conditions, `--why` adds the selected candidate's number from `--show` and the comment above its declaration. Give each implementation a short, distinct comment. Without one, the summary shows the file and line number.
+
 ## Rutofile syntax
 
 ```text

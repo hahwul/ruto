@@ -84,24 +84,41 @@ module Ruto
       plan = @resolver.resolve(name, using_tool, explain: false)
       # The single root follows its dependencies in execution order.
       root = plan.steps.last
-      @output.puts "#{@style.accent(root.task.name)} → #{@style.success(root.task.condition || "unconditional")}"
+      @output << @style.accent(root.task.name) << " → " << @style.success(root.task.condition || "unconditional")
+      if detail = implementation_label(root.task, fallback: root.task.location)
+        @output << ' ' << detail
+      end
+      @output << '\n'
       reported = Set(String).new
       explain(root, reported)
       return if plan.steps.size == 1
 
       @output.puts "\n#{@style.accent("Prerequisites")}"
       plan.steps.each do |step|
-        explain(step, reported) unless step.task == root.task
+        explain(step, reported, implementation_label(step.task)) unless step.task == root.task
       end
     end
 
-    private def explain(step : Selection, reported : Set(String)) : Nil
+    private def implementation_label(task : Task, *, fallback : String? = nil) : String?
+      return unless number = @resolver.candidate_number_if_ambiguous(task)
+      label = @style.accent("##{number}")
+      description = task.doc || fallback
+      description ? "#{label} · #{description}" : label.to_s
+    end
+
+    private def explain(step : Selection, reported : Set(String), detail : String? = nil) : Nil
       @resolver.each_rejection(step.task.name, reported) do |task, causes, depth|
         indent = "  " * Math.min(depth + 1, 12)
         mark = depth.zero? ? "✗" : "↳"
         @output.puts "#{indent}#{@style.warning(mark)} #{@style.task(task)} - #{causes.join(", ")}"
       end
-      @output << "  " << @style.success("✓") << ' ' << @style.task(step.task) << " - " << step.reason << '\n'
+      @output << "  " << @style.success("✓") << ' ' << @style.task(step.task)
+      if detail
+        @output << ' ' << detail << "\n    "
+      else
+        @output << " - "
+      end
+      @output << step.reason << '\n'
       later = @resolver.untried_count(step.task)
       if later > 0
         noun = later == 1 ? "candidate" : "candidates"

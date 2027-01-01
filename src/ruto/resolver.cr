@@ -164,6 +164,20 @@ module Ruto
       @tools.each_key
     end
 
+    # Use the same declaration numbers as --show, even with --using. Comparing
+    # headers here must not probe tools or resolve dependencies after the winner.
+    def candidate_number_if_ambiguous(winner : Task) : Int32?
+      options = @candidates[winner.name]
+      return if options.size == 1
+
+      conditions = winner.conditions.to_set
+      shared = options.any? do |other|
+        other != winner && other.conditions.size == conditions.size &&
+          other.conditions.all? { |condition| conditions.includes?(condition) }
+      end
+      options.index!(winner) + 1 if shared
+    end
+
     # Count only candidates matching the active --using filter, without
     # evaluating any of the declarations after the winner.
     def untried_count(winner : Task) : Int32

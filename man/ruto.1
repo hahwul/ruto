@@ -123,6 +123,9 @@ or rejection.
 A planning error leaves standard output empty in JSON mode.
 .It Fl Fl why Ar task
 Explain the first runnable route and show why earlier candidates were rejected.
+When candidates share the same conditions, include the selected candidate's
+number from --show and its description.
+If the description is missing, show the file and line number.
 Include prerequisite decisions without running checks or commands.
 An unavailable plan exits 2.
 .It Fl Fl tools Ar names

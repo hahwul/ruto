@@ -20,6 +20,16 @@ You can use a [task alias](/rutofile/#task-aliases) anywhere you would type a ta
 - `ruto --doctor --json` exports the project inventory. Add a task name to inspect every candidate for that task.
 - `ruto --tree --all build` shows every reachable alternative. A check mark means available. Only the steps in the execution plan carry `(selected)`. This view also checks inactive branches for undefined tasks and cycles.
 
+### Identify the selected implementation
+
+When several candidates for a task have the same conditions in any order, `--why` includes the selected candidate's number and description. For example, both builds in Ruto's own Rutofile use Crystal. With only Crystal available, `ruto --why build --tools crystal` selects the second build.
+
+```text
+build → crystal #2 · Build bin/ruto directly with Crystal.
+```
+
+The number matches the declaration order in `--show`, even when you use an alias or pin a tool with `--using`. The description comes from the comment above the declaration. If there is no description, the summary shows the file and line number. You can also see these details for selected prerequisites.
+
 ## Preview a plan
 
 ```sh

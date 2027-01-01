@@ -16,11 +16,11 @@ deps [shards]:
 
 # @group Development
 # @alias b
-# Build bin/ruto with Shards or the standalone compiler.
+# Build bin/ruto with Shards.
 build [crystal]: deps
     shards build "$@"
 
-# Build with the Crystal compiler alone.
+# Build bin/ruto directly with Crystal.
 build [crystal]:
     mkdir -p bin
     crystal build src/ruto.cr -o bin/ruto "$@"
