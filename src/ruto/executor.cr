@@ -11,6 +11,7 @@ module Ruto
     private INDENT = " " * (Style::PREFIX.size + Style::LABEL_WIDTH + 2)
 
     @child : Process?
+    @after_child = false
     @cancelled : Signal?
     @profile : Profile?
 
@@ -69,7 +70,7 @@ module Ruto
       if started
         total = Time.instant - started
         if profile = @profile
-          @log.puts unless @quiet
+          separate_output(summary: !@quiet)
           profile.report(@log, @style, total)
         elsif completed
           if @verbose || plan.steps.size > 1 || total >= 1.second
@@ -103,7 +104,10 @@ module Ruto
         end
       end
       task.each_command do |command|
-        @log.puts "#{INDENT}#{@style.accent("$")} #{command.text}" if @verbose
+        if @verbose
+          separate_output
+          @log.puts "#{INDENT}#{@style.accent("$")} #{command.text}"
+        end
         status = shell(command, step.arguments)
         return failed(task, command, status) unless status.success?
       end
@@ -117,10 +121,15 @@ module Ruto
       end
     end
 
+    # Inherited streams leave the cursor position unknown. Separate the next
+    # Ruto line, never two child writes or a quiet task's trailing output.
+    private def separate_output(*, summary = false) : Nil
+      @log.puts if @after_child || summary
+      @after_child = false
+    end
+
     private def progress(word : String, message : String) : Nil
-      # A child can leave the cursor mid-line or at the start of a progress bar.
-      # Separate the summary on stderr without changing the child's stdout.
-      @log.puts if word == "Finished" || word == "Failed"
+      separate_output(summary: word == "Finished" || word == "Failed")
       @log.puts "#{@prefix}#{@style.label(word)}  #{message}"
     end
 
@@ -154,6 +163,7 @@ module Ruto
       argv.push("/bin/sh").concat(arguments) if arguments
       child = @shell.start(argv)
       @child = child
+      @after_child = true
       # Shell startup can yield before we have a child handle to signal.
       if pending = @cancelled
         cancel(pending)

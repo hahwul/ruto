@@ -221,7 +221,33 @@ describe "output modes" do
       result = project.run("s", "first", "second")
       result.code.should eq(0)
       result.output.should eq("one\ntwo")
-      result.error.should start_with("ruto │ Running   first\nruto │ Running   second\n\nruto │ Finished  second, first in ")
+      result.error.should start_with("ruto │ Running   first\n\nruto │ Running   second\n\nruto │ Finished  second, first in ")
+    end
+  end
+
+  it "keeps statuses and verbose commands separate from unterminated child output" do
+    Project.open(<<-RUTO) do |project|
+      first:
+        printf first >&2
+      skip: first
+        ? printf check >&2
+        exit 1
+      run: skip
+        ? printf retry >&2; exit 1
+        printf part >&2
+        printf tail >&2
+      RUTO
+      result = project.run("run")
+      result.code.should eq(0)
+      result.error.should contain("first\nruto │ Checking  skip")
+      result.error.should contain("check\nruto │ Skipped   skip")
+      result.error.should contain("retry\nruto │ Running   run")
+      result.error.should contain("parttail\nruto │ Finished")
+      verbose = project.run("--verbose", "run")
+      verbose.error.should contain("part\n                 $ printf tail >&2")
+      verbose.error.should contain("tail\nruto │ Time")
+      project.run("-q", "run").error.should eq("firstcheckretryparttail")
+      project.run("-q", "--profile", "run").error.should start_with("firstcheckretryparttail\nruto │ Profile\n")
     end
   end
 
@@ -241,8 +267,10 @@ describe "output modes" do
       result.output.should eq("built\n")
       result.error.lines[0...-1].should eq([
         "ruto │ Checking  deps [cc]",
+        "",
         "ruto │ Skipped   deps (check passed)",
         "ruto │ Checking  build",
+        "",
         "ruto │ Running   build",
         "",
       ])

@@ -515,13 +515,14 @@ For example, `ruto build` in `examples/hello` with dependencies already installe
 ```text
 ruto │ Checking  deps [shards]
 I: Dependencies are satisfied
+
 ruto │ Skipped   deps (check passed)
 ruto │ Running   build [crystal]
 
 ruto │ Finished  build in 741.32 ms
 ```
 
-Ruto marks progress with `ruto │` and leaves command output unchanged. By default, `Finished` shows the requested tasks and total execution time when the plan has multiple steps or takes at least one second. A short, single-step run omits that line.
+Ruto marks progress with `ruto │` and leaves command output unchanged. After a shell runs, Ruto starts its next message on a fresh line. This can add a blank line when the command already ended with a newline. By default, `Finished` shows the requested tasks and total execution time when the plan has multiple steps or takes at least one second. A short, single-step run omits that line.
 
 Use `--verbose` to see declaration locations, route choices, check exit codes and timings even for short tasks. With `--profile`, the timing table includes the total instead. If a command fails, Ruto reports the task, exit code and command location even with `--quiet`.
 

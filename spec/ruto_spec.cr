@@ -356,7 +356,7 @@ describe "ruto CLI" do
       project.tool("log", %q(if [ "$1" = check ]; then exit 7; fi))
       result = project.run("x")
       result.code.should eq(0)
-      result.error.lines.first(2).should eq(["ruto │ Checking  x", "ruto │ Running   x"])
+      result.error.lines.first(3).should eq(["ruto │ Checking  x", "", "ruto │ Running   x"])
       result.error.should_not contain("check exited")
       project.calls.should eq(["log check", "log first", "log second"])
     end
