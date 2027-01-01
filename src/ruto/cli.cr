@@ -140,13 +140,15 @@ module Ruto
           group_index += 1
         end
         indent = label ? "  " : ""
-        labels = names.map { |name| list.label(name) }
+        labels = list.labels(names)
         width = Style.column_width(labels)
+        padding = (" " * (width + 2)).to_slice
         names.each_with_index do |name, i|
           text = labels[i]
           @output << indent << @style.accent(text)
           if doc = list.descriptions[name]
-            @output << " " * (Math.max(0, width - text.size) + 2) << doc
+            @output.write(padding[Math.min(width, text.size)..])
+            @output << doc
           end
           @output.puts
         end

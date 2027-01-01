@@ -30,6 +30,10 @@ module Ruto
       @aliases[name]? || [] of String
     end
 
+    def labels(names : Array(String)) : Array(String)
+      @aliases.empty? ? names : names.map { |name| label(name) }
+    end
+
     def label(name : String) : String
       names = @aliases[name]?
       names ? "#{name} (#{names.join(", ")})" : name
@@ -63,7 +67,7 @@ module Ruto
     # only after parsing, in first-task order and first-group order.
     def each_section(filter : String?, & : String?, Array(String) ->) : Nil
       if filter
-        yield filter, @descriptions.keys.select! { |name| member?(name, filter) }
+        yield filter, @descriptions.each_key.select { |name| member?(name, filter) }.to_a
       elsif @groups.empty?
         yield nil, @descriptions.keys
       else
