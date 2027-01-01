@@ -71,7 +71,7 @@ module Ruto
       route_fields(json, task)
       json.field "check", task.check.try(&.text)
       json.field "commands" do
-        json.array { task.commands.each { |command| json.string(command.text) } }
+        json.array { task.each_command { |command| json.string(command.text) } }
       end
     end
 
@@ -100,7 +100,7 @@ module Ruto
         mark = depth.zero? ? "✗" : "↳"
         @output.puts "#{indent}#{@style.warning(mark)} #{@style.task(task)} - #{causes.join(", ")}"
       end
-      @output.puts "  #{@style.success("✓")} #{@style.task(step.task)} - #{step.reason}"
+      @output << "  " << @style.success("✓") << ' ' << @style.task(step.task) << " - " << step.reason << '\n'
       later = @resolver.untried_count(step.task)
       if later > 0
         noun = later == 1 ? "candidate" : "candidates"
@@ -109,6 +109,7 @@ module Ruto
     end
 
     def show(name : String, advice = false) : Int32
+      command_prefix = @style.command_prefix
       invalid = false
       index = 0
       alternatives = [] of String
@@ -145,7 +146,7 @@ module Ruto
         if check = task.check
           @output.puts "   #{@style.warning("?")} #{check.text} (unknown)"
         end
-        task.commands.each { |command| @output.puts "   #{@style.accent("$")} #{command.text}" }
+        task.each_command { |command| @output << command_prefix << command.text << '\n' }
       end
       if advice && (hint = @resolver.file_hint)
         @output.puts hint

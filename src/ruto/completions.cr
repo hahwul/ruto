@@ -38,6 +38,7 @@ module Ruto
       file = nil
       pending = nil
       tool = nil
+      excluded = Set(String).new
       mode = nil
       targets = Set(String).new
       flags = Set(String).new
@@ -47,7 +48,9 @@ module Ruto
           file = word
         when "--using"
           tool = word
-        when "--tools", "--without", "--group"
+        when "--without"
+          word.split(',') { |name| excluded << name.strip }
+        when "--tools", "--group"
           # These values aren't task names.
         when "--completions"
           return
@@ -63,7 +66,7 @@ module Ruto
             pending = word
             next
           when "--using", "--tools", "--without", "--group"
-            return if word == "--group" && flags.includes?(word)
+            return if word.in?("--group", "--tools") && flags.includes?(word)
             flags << word
             pending = word
             next
@@ -74,6 +77,9 @@ module Ruto
           when .starts_with?("--using=")
             flags << "--using"
             tool = word.lchop("--using=")
+          when .starts_with?("--without=")
+            flags << "--without"
+            word.lchop("--without=").split(',') { |name| excluded << name.strip }
           else
             if word.starts_with?('-')
               flags << word.partition('=').first
@@ -89,7 +95,7 @@ module Ruto
       if !pending && prefix.starts_with?("--")
         option, separator, value = prefix.partition('=')
         if !separator.empty? && option.in?("--using", "--tools", "--without", "--group")
-          return if option == "--group" && flags.includes?(option)
+          return if option.in?("--group", "--tools") && flags.includes?(option)
           pending = option
           inline = "#{option}="
           prefix = value
@@ -120,7 +126,7 @@ module Ruto
                 puts inline + name if name.starts_with?(prefix)
               end
             elsif pending
-              suggest_tools(io, label, prefix, inline, pending == "--using" ? targets : Set(String).new)
+              suggest_tools(io, label, prefix, inline, pending == "--using" ? targets : nil, excluded)
             else
               suggest_tasks(io, label, prefix, tool, docs)
             end
@@ -157,29 +163,50 @@ module Ruto
         choices[task.name] ||= task.doc
       end
       choices.each do |name, doc|
-        # Never pass terminal control bytes from a project comment.
-        puts docs && doc ? "#{name}\t#{doc.gsub(/[[:cntrl:]]/, ' ')}" : name
+        STDOUT << name
+        if docs && doc
+          STDOUT << '\t' << description(doc)
+        end
+        STDOUT << '\n'
       end
     end
 
-    private def self.suggest_tools(io, label, prefix, inline, targets : Set(String)) : Nil
-      parts = prefix.split(',')
-      partial = parts.pop
+    # A tab separates the name and its description for shells and editors.
+    # Most comments have no control characters and can be used as-is.
+    private def self.description(text : String) : String
+      text.each_char do |char|
+        return text.gsub(/[[:cntrl:]]/, ' ') if char.control?
+      end
+      text
+    end
+
+    private def self.suggest_tools(io, label, prefix, inline, targets : Set(String)?, excluded : Set(String)) : Nil
+      # Index earlier names once and preserve the typed list verbatim.
+      if targets
+        partial = prefix
+      else
+        previous, _, suffix = prefix.rpartition(',')
+        previous.split(',') { |name| excluded << name.strip } unless previous.empty?
+        partial = suffix.lstrip
+        inline += prefix.byte_slice(0, prefix.bytesize - partial.bytesize)
+      end
       choices = Set(String).new
       # --using pins all named targets, while simulations also affect
       # prerequisites and must offer tools from the entire project.
-      matches = {} of String => Set(String) unless targets.empty?
+      target_count = targets.try(&.size) || 0
+      matches = {} of String => Set(String) if target_count > 1
       Parser.each_task(io, label, include_commands: false) do |task|
-        next if matches && !targets.includes?(task.name)
+        next if task.conditions.empty?
+        next if targets && !targets.empty? && !targets.includes?(task.name)
         task.tools.each do |choice|
-          next unless choice.starts_with?(partial) && !parts.includes?(choice)
+          next unless choice.starts_with?(partial) && !excluded.includes?(choice)
           choices << choice
           (matches[choice] ||= Set(String).new) << task.name if matches
         end
       end
       choices.each do |name|
-        next if matches && matches[name].size != targets.size
-        puts inline + (parts + [name]).join(',')
+        next if matches && matches[name].size != target_count
+        STDOUT << inline << name << '\n'
       end
     end
 

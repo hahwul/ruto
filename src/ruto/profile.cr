@@ -12,24 +12,33 @@ module Ruto
     end
 
     def report(io : IO, style : Style, total : Time::Span) : Nil
-      longest = @samples.max_of?(&.milliseconds) || 0.0
+      longest = 0.0
       width = 5
       @samples.each do |sample|
+        longest = Math.max(longest, sample.milliseconds)
         size = sample.name.size
         width = size if width < size <= 32
       end
-      io.puts "ruto: #{style.accent("profile")}"
+      # Keep progress synchronous. Only batch the final report, which can
+      # contain thousands of rows even if just one task runs a command.
+      rows = IO::Memory.new
+      rows.puts "ruto: #{style.accent("profile")}"
       @samples.each do |sample|
         bar = bar_for(sample.milliseconds, longest)
-        io << "  " << sample.name.ljust(width) << "  " << duration(sample.milliseconds)
-        io << "  " << style.accent(bar) unless bar.empty?
+        rows << "  " << sample.name.ljust(width) << "  " << duration(sample.milliseconds)
+        rows << "  " << style.accent(bar) unless bar.empty?
         case sample.outcome
-        when :skipped then io << "  " << style.warning("skipped")
-        when :failed  then io << "  " << style.error("failed")
+        when :skipped then rows << "  " << style.warning("skipped")
+        when :failed  then rows << "  " << style.error("failed")
         end
-        io << '\n'
+        rows << '\n'
+        if rows.size >= 16 * 1024
+          io.write(rows.to_slice)
+          rows.clear
+        end
       end
-      io.puts "  #{"Total".ljust(width)}  #{duration(total.total_milliseconds)}"
+      rows.puts "  #{"Total".ljust(width)}  #{duration(total.total_milliseconds)}"
+      io.write(rows.to_slice)
     end
 
     private def duration(ms : Float64) : String

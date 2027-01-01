@@ -117,6 +117,12 @@ module Ruto
       groups
     end
 
+    # A task can consist entirely of prerequisites. Reading its body should
+    # leave the lazily allocated command array untouched in that case.
+    def each_command(& : Command ->) : Nil
+      @commands.try &.each { |command| yield command }
+    end
+
     def condition : String?
       @conditions.size > 1 ? @conditions.join(", ") : @conditions.first?
     end

@@ -26,6 +26,10 @@ module Ruto
       "#{accent(task.label)} (#{task.location})"
     end
 
+    def command_prefix : String
+      "   #{accent("$")} "
+    end
+
     def success(text : String)
       text.colorize.green.toggle(@enabled)
     end

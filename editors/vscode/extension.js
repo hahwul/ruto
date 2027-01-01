@@ -1,24 +1,54 @@
 'use strict';
 
 const path = require('node:path');
+const {spawn} = require('node:child_process');
+const {once} = require('node:events');
+const {createInterface} = require('node:readline');
 const execFile = require('node:util').promisify(require('node:child_process').execFile);
+
+// The completion stream has one name and optional description per line.
+// A full JSON export also includes every shell command and can exceed
+// execFile's output limit even for a project with a single task.
+async function taskItems(exe, args, cwd) {
+  const child = spawn(exe, ['--complete-docs', ...args, ''], {
+    cwd, timeout: 10000, stdio: ['ignore', 'pipe', 'ignore']
+  });
+  const lines = createInterface({input: child.stdout, crlfDelay: Infinity});
+  const items = [];
+  lines.on('line', line => {
+    const [label, description = ''] = line.split('\t', 2);
+    items.push({label, description});
+  });
+  const [[code, signal]] = await Promise.all([once(child, 'close'), once(lines, 'close')]);
+  if (signal || code !== 0) throw new Error('Could not read task names from Ruto.');
+  return items;
+}
 
 async function run(vscode, preview) {
   if (!vscode.workspace.isTrusted) return;
   const document = vscode.window.activeTextEditor?.document;
-  const folder = (document && vscode.workspace.getWorkspaceFolder(document.uri))
-    || vscode.workspace.workspaceFolders?.[0];
+  const activeFolder = document && vscode.workspace.getWorkspaceFolder(document.uri);
+  const folder = activeFolder || vscode.workspace.workspaceFolders?.[0];
   if (!folder) throw new Error('Open a workspace folder first.');
-  const isTaskFile = document?.languageId === 'ruto' && !document.isUntitled;
-  if (isTaskFile && document.isDirty) throw new Error('Save the Rutofile first.');
-  const cwd = document && !document.isUntitled && vscode.workspace.getWorkspaceFolder(document.uri)
-    ? path.dirname(document.uri.fsPath) : folder.uri.fsPath;
+  const isTaskFile = document?.languageId === 'ruto';
+  if (isTaskFile && (document.isDirty || document.isUntitled)) throw new Error('Save the Rutofile first.');
+  const version = document?.version;
+  const cwd = activeFolder && !document.isUntitled ? path.dirname(document.uri.fsPath) : folder.uri.fsPath;
   const exe = vscode.workspace.getConfiguration('ruto').get('executable', 'ruto');
   const args = isTaskFile ? ['-f', document.uri.fsPath] : [];
-  const {stdout} = await execFile(exe, [...args, '--list', '--json'], {cwd, timeout: 10000});
-  const items = JSON.parse(stdout).map(task => ({label: task.name, description: task.description || ''}));
+  const items = await taskItems(exe, args, cwd);
+  if (!vscode.workspace.isTrusted) return;
+  if (!items.length) {
+    // Shell completions intentionally suppress missing-file and syntax errors.
+    // Ask the CLI to report the actual problem before declaring a project empty.
+    await execFile(exe, [...args, '--list'], {cwd, timeout: 10000});
+    throw new Error('No tasks defined in this project.');
+  }
   const item = await vscode.window.showQuickPick(items, {placeHolder: preview ? 'Preview a task' : 'Run a task'});
   if (!item || !vscode.workspace.isTrusted) return;
+  if (isTaskFile && (document.isDirty || document.version !== version)) {
+    throw new Error('The Rutofile changed. Save it and select a task again.');
+  }
   if (!/^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(item.label)) throw new Error('Invalid Ruto task name.');
   if (preview) args.push('--dry-run');
   args.push(item.label);

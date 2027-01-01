@@ -16,6 +16,17 @@ describe Ruto::Profile do
     lines[4].should match(/Total\s+3\.00 s$/)
   end
 
+  it "writes every step once across report buffers, followed by the total" do
+    profile = Ruto::Profile.new
+    2000.times { |i| profile.record("step#{i}", 1.millisecond, :completed) }
+    output = IO::Memory.new
+    profile.report(output, Ruto::Style.new(output), 2.seconds)
+    lines = output.to_s.lines
+    lines.shift.should eq("ruto: profile")
+    lines.pop.should match(/Total\s+2\.00 s$/)
+    lines.map(&.split.first).should eq(Array.new(2000) { |i| "step#{i}" })
+  end
+
   it "handles an empty plan and a clock with no measurable elapsed time" do
     profile = Ruto::Profile.new
     output = IO::Memory.new

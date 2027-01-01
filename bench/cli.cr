@@ -64,7 +64,12 @@ end
   end
 end
 
-{"List" => ["--list"], "Preview" => PREVIEW}.each do |label, args|
+{
+  "List"            => ["--list"],
+  "Preview"         => PREVIEW,
+  "Show"            => %w[--show start],
+  "Check format of" => %w[--fmt --check],
+}.each do |label, args|
   measure("#{label} a 100,000-line body", args) do |io|
     io.puts "start:\n    ? echo hi"
     100_000.times { io.puts "    echo ABC \"a b\" # test" }
@@ -78,6 +83,10 @@ end
 
 measure("Complete 30,000 tasks", ["--complete-docs"]) do |io|
   30_000.times { |i| io.puts "# Test #{i}\nt#{i}:\n    echo hello\n    echo bye" }
+end
+
+measure("Complete 20,000 tool choices", ["--complete", "start", "--using", ""]) do |io|
+  20_000.times { |i| io.puts "start [tool#{i}]:\n    :" }
 end
 
 measure("Check formatting of 30,000 tasks", %w[--fmt --check]) do |io|
@@ -123,7 +132,13 @@ measure("5,000 other-OS routes", ["start"]) do |io|
   io.puts "start:\n    :"
 end
 
-{"Preview" => PREVIEW, "Lint" => ["--lint"], "Doctor" => ["--doctor"]}.each do |label, args|
+{
+  "Preview" => PREVIEW,
+  "Lint"    => ["--lint"],
+  "Doctor"  => ["--doctor"],
+  "Explain" => %w[--why start],
+  "Profile" => %w[-q --profile start],
+}.each do |label, args|
   measure("#{label} 10,000 steps", args) do |io|
     io.puts "start: t1"
     (1...9999).each { |i| io.puts "t#{i}: t#{i + 1}" }

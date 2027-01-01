@@ -91,7 +91,7 @@ module Ruto
         end
         @log.puts "ruto: running #{task.name} (#{@style.warning("check exited #{code}")})" unless @quiet
       end
-      task.commands.each do |command|
+      task.each_command do |command|
         @log.puts "   $ #{command.text}" if @verbose
         status = shell(command, step.arguments)
         return failed(task, command, status) unless status.success?
