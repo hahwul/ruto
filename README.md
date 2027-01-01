@@ -58,7 +58,9 @@ export PATH="$HOME/.local/bin:$PATH"
 ruto --version
 ```
 
-Add the `export` line to your shell profile to keep Ruto on your `PATH`. To keep the binary in the checkout, run `shards build --release` and use `bin/ruto`.
+Add the `export` line to your shell profile to keep Ruto on your `PATH`.
+
+For a local build, run `shards build --release` to create `bin/ruto`. To use it in the examples below, run `export PATH="$PWD/bin:$PATH"` from the checkout before changing directories. This applies only to the current shell.
 
 The [installation guide](https://ruto.hahwul.com/installation/) covers custom prefixes, project-local Shards installs and Docker. To build release packages, see [packaging](packaging/README.md).
 

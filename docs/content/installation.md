@@ -69,10 +69,10 @@ The [Chocolatey package](https://community.chocolatey.org/packages/ruto) include
 choco install ruto
 ```
 
-For a manual install, download `ruto-v*-windows-x86_64.exe` and `SHA256SUMS` from the same [GitHub Release](https://github.com/hahwul/ruto/releases/latest). In the download directory, compare the hash with the entry for your file.
+For a manual install, download `ruto-v*-windows-x86_64.exe` and `SHA256SUMS` from the same [GitHub Release](https://github.com/hahwul/ruto/releases/latest) into an empty directory. In that directory, compare the hash with the entry for your file.
 
 ```powershell
-(Get-FileHash .\ruto-v*-windows-x86_64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\ruto-v*-windows-x86_64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
 Select-String -Path .\SHA256SUMS -SimpleMatch 'windows-x86_64.exe'
 ```
 
@@ -143,7 +143,7 @@ development_dependencies:
     github: hahwul/ruto
 ```
 
-To use an adjacent checkout, replace `github: hahwul/ruto` with `path: ../ruto`. Run these commands from your project's root. Ruto's postinstall hook compiles the CLI and [Shards installs the executable](https://github.com/crystal-lang/shards/blob/master/docs/shard.yml.adoc#executables) in `bin/`.
+To use an adjacent checkout, replace `github: hahwul/ruto` with `path: ../ruto`. Run these commands from your project's root. Ruto's [postinstall script](https://github.com/hahwul/ruto/blob/main/shard.yml) compiles the CLI and Shards installs it in `bin/`.
 
 ```sh
 shards install
@@ -172,7 +172,9 @@ For a CLI on your `PATH`, run this from any directory.
 ruto --version
 ```
 
-For a project-local install, run `bin/ruto --version` from the project root. For Docker, use `docker run --rm ruto:local --version`.
+For a local build or Shards install, run `bin/ruto --version` from the project root. To use `ruto` in the quick start, run `export PATH="$PWD/bin:$PATH"` there before changing directories. This applies only to the current shell.
+
+For Docker, use `docker run --rm ruto:local --version`.
 
 You should see `ruto` followed by the version number. If your shell can't find `ruto`, add the directory containing the binary to your `PATH` and reopen your terminal.
 
