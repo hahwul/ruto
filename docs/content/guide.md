@@ -1,10 +1,10 @@
 +++
 toc = true
 title = "Quick start"
-description = "Build Ruto from source and run your first two-line task."
+description = "Install Ruto, compare a local build with Docker and run your first task."
 +++
 
-Write a task once and call it by name from anywhere in your project.
+Two teammates type `ruto build`. One builds locally and the other uses Docker. Try both routes from a single checkout.
 
 ## Install Ruto
 
@@ -17,6 +17,21 @@ ruto --version
 ```
 
 Add the `export` line to your shell profile to keep Ruto on your path. If you prefer a local binary, run `shards build --release` and use `bin/ruto` from the repository root.
+
+## Compare two build routes
+
+Stay in the checkout and select the [hello example](https://github.com/hahwul/ruto/blob/main/examples/hello/Rutofile) with `-f`. Each `--tools` list simulates the executables on one machine. You can try this without Docker installed.
+
+```sh
+ruto -f examples/hello/Rutofile --why build --tools crystal,shards,docker
+ruto -f examples/hello/Rutofile --why build --tools crystal,docker
+```
+
+The first command shows `build → crystal`. The local build comes first and its prerequisite, `deps`, can use Shards.
+
+The second shows `build → docker`. Crystal is still present, but the `deps` line tells you why the local build was skipped. Look for `'shards' missing from simulated tools`.
+
+`--why` runs no checks or task commands. Omit `--tools` to see which route Ruto would choose on your machine.
 
 ## Create a task
 

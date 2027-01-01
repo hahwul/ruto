@@ -1,4 +1,4 @@
-fmt:
+fmt [crystal]:
     crystal tool format
 
 deps [shards]:

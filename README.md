@@ -21,16 +21,37 @@ Ruto (루토, *Run + Route*) is a small task runner written in Crystal. Give a t
 
 ## Quick start
 
-Save these two lines in a file named `Rutofile` in the current directory.
+Try the same build on two simulated machines without installing Docker. Run these commands from the repository root on macOS or Linux with Crystal 1.22.3 or newer and Shards.
+
+```sh
+shards build
+bin/ruto -f examples/hello/Rutofile --why build --tools crystal,shards,docker
+bin/ruto -f examples/hello/Rutofile --why build --tools crystal,docker
+```
+
+The first preview shows **`build → crystal`**. The second leaves Shards out of the simulated tool list and shows **`build → docker`**. Crystal is still present, but the local build needs `deps`, which requires Shards.
+
+`-f` selects the [hello example](examples/hello/Rutofile). `--tools` sets the exact list of available executables for each preview. `--why` explains the choice without running any task or check.
+
+### Create your first task
+
+After [installing Ruto](#build-and-install), run these commands in an empty project directory.
+
+```sh
+ruto --init
+ruto hello
+```
+
+The first command creates a two-line `Rutofile`. The second prints `Hello, Ruto!`.
 
 ```text
 hello:
     echo 'Hello, Ruto!'
 ```
 
-Run `ruto hello` to print `Hello, Ruto!`. Run `ruto` to list tasks and their descriptions. No configuration header is needed. From a subdirectory, the same commands find the nearest project.
+Run `ruto` to list tasks and their descriptions. From a subdirectory, the same commands find the nearest project.
 
-You can also run `ruto --init` to create `Rutofile` in the current directory. It respects your umask on macOS and Linux and refuses to create a second file if any spelling of `Rutofile` already exists.
+`ruto --init` respects your umask on macOS and Linux and refuses to create a second file if any spelling of `Rutofile` already exists in the current directory.
 
 ## Build and install
 
@@ -68,7 +89,7 @@ Ruto uses `/bin/sh` on macOS and Linux. The experimental Windows build uses Git 
 The [hello project](examples/hello/) includes this [Rutofile](examples/hello/Rutofile), a small Crystal app, a spec, a Compose service, and a local release script.
 
 ```text
-fmt:
+fmt [crystal]:
     crystal tool format
 
 deps [shards]:
@@ -391,6 +412,25 @@ Both forms write one JSON object to stdout without running checks or including s
 Unavailable routes are diagnostic information and exit 0. An invalid dependency or cycle encountered during diagnosis returns the report and exits 2. Argument, input and unknown-target errors leave stdout empty and send the error to stderr.
 
 On Unix, file names can contain bytes that JSON cannot represent as UTF-8. If a Rutofile location or executable path cannot be encoded, Ruto exits 2 before writing JSON. Use a relative path with `-f` for a project under such a directory, or adjust `PATH` for an executable.
+
+### Check routes in CI
+
+Swapping two valid declarations can change which build wins while `--lint` still passes. Test the expected steps in order. From the repository root after building Ruto, try these assertions with Bash and jq.
+
+```bash
+set -euo pipefail
+file=examples/hello/Rutofile
+bin/ruto -f "$file" --dry-run --json --tools crystal,shards,docker build |
+  jq -e '[.steps[] | [.name, .conditions]] == [["deps", ["shards"]], ["build", ["crystal"]]]'
+bin/ruto -f "$file" --dry-run --json --tools crystal,docker build |
+  jq -e '[.steps[] | [.name, .conditions]] == [["build", ["docker"]]]'
+bin/ruto -f "$file" --doctor build --json --tools '' |
+  jq -e '.tasks[0].status == "unavailable"'
+```
+
+The first two checks fail if the chosen route or its prerequisites change. The last checks the status explicitly because `--doctor` exits 0 for a missing route.
+
+Run `bin/ruto check-routes` to build the CLI and run the [route checks used in CI](scripts/check-routes.sh) locally. They cover all eight tool combinations for the hello build, its release prerequisites and Ruto's own two Crystal build routes. The script uses simulated tools and needs no Docker daemon.
 
 ## Profile a run
 

@@ -52,6 +52,8 @@ jobs:
             bin/ruto -f "$file" --lint
             bin/ruto -f "$file" --fmt --check
           done
+      - name: Verify build and release routes with simulated tools
+        run: scripts/check-routes.sh
 
   tooling:
     name: Workflows, scripts and editors

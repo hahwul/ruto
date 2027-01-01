@@ -159,7 +159,7 @@ module Ruto
             ruto [OPTIONS] TASK... [-- ARGS]  Pass ARGS to the last named task
             ruto --profile TASK...            Run tasks and summarize timings
             ruto --dry-run TASK... [--json]   Preview the complete plan
-            ruto --why TASK                   Explain the selected route
+            ruto --why TASK [--tools TOOLS]   Explain the selected route
             ruto --tree [--all] TASK          View dependencies or every candidate
             ruto --show TASK                  Inspect every candidate
             ruto --doctor [TASK] [--json]     Diagnose the project or one task

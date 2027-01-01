@@ -123,12 +123,13 @@ describe "ruto --doctor --json" do
       report["target"].raw.should be_nil
       report["simulated"].as_bool.should be_false
       tools = report["tools"].as_a
-      tools.map(&.["name"].as_s).should eq(%w[shards crystal docker])
-      tools.first["available"].as_bool.should be_false
-      tools.first["path"].raw.should be_nil
+      tools.map(&.["name"].as_s).should eq(%w[crystal shards docker])
+      tools[1]["available"].as_bool.should be_false
+      tools[1]["path"].raw.should be_nil
       tools.last["path"].as_s.should eq(File.join(project.path, "docker"))
       tasks = report["tasks"].as_a
       tasks.map(&.["name"].as_s).should eq(%w[fmt deps build test release])
+      tasks.first["status"].as_s.should eq("available")
       tasks[1]["status"].as_s.should eq("unavailable")
       tasks[1]["selected"].raw.should be_nil
       tasks[1]["reason"].as_s.should eq("missing tool 'shards'")

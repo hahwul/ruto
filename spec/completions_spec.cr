@@ -42,8 +42,8 @@ describe "shell completions" do
       project.run("--complete", "b").output.lines.should eq(["build"])
       project.run("--complete", "--show", "b").output.lines.should eq(["build"])
       project.run("--complete", "--do").output.lines.should eq(["--doctor"])
-      project.run("--complete", "--using", "").output.lines.should eq(%w[shards crystal docker])
-      project.run("--complete", "--using", "crystal", "").output.lines.should eq(%w[build test])
+      project.run("--complete", "--using", "").output.lines.should eq(%w[crystal shards docker])
+      project.run("--complete", "--using", "crystal", "").output.lines.should eq(%w[fmt build test])
       project.run("--complete", "-f", "custom file", "sh").output.lines.should eq(["ship"])
       project.run("--complete", "--file=custom file", "--using", "t").output.lines.should eq(["tool"])
       project.run("--complete", "--completions", "z").output.lines.should eq(["zsh"])
@@ -57,7 +57,7 @@ describe "shell completions" do
     Project.open(Project::EXAMPLE) do |project|
       project.run("--complete", "--using", "crystal,").output.should be_empty
       project.run("--complete", "--using=cr").output.lines.should eq(["--using=crystal"])
-      project.run("--complete", "--using=crystal", "").output.lines.should eq(%w[build test])
+      project.run("--complete", "--using=crystal", "").output.lines.should eq(%w[fmt build test])
       project.run("--complete", "--tools=crystal,d").output.lines.should eq(["--tools=crystal,docker"])
       project.run("--complete", "--without", "docker,c").output.lines.should eq(["docker,crystal"])
       project.calls.should be_empty
