@@ -120,6 +120,12 @@ module Ruto
     end
 
     private def self.parse_header(text : String, location : String, doc : String?, groups : Array(String)?) : Task
+      # A plain "name:" needs no captures or dependency splitting.
+      if text.ends_with?(':') && !text.includes?('[')
+        name = text.rchop(':')
+        return Task.new(name, [] of String, [] of String, location, doc, groups) if valid_name?(name)
+      end
+
       header = text.partition('#').first
       unless match = HEADER.match(header)
         raise Error.new("#{location}: invalid task header #{header.inspect}. " \

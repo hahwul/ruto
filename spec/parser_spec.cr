@@ -44,6 +44,17 @@ describe Ruto::Parser do
     tasks.first.commands.first.text.should eq(shell)
   end
 
+  it "applies the same naming rules to plain and annotated headers" do
+    %w[go 1.2 _test clang++ run-local].each do |name|
+      tasks = Ruto::Parser.parse("#{name}:\n  :\n#{name} [sh]:\n  :\n#{name} : # note:\n  :")
+      tasks.map(&.name).should eq([name, name, name])
+      tasks.map(&.condition).should eq([nil, "sh", nil])
+    end
+    %w[+bad -bad .bad a/b bad:dep 개발].each do |name|
+      expect_raises(Ruto::Error) { Ruto::Parser.parse("#{name}:\n  :") }
+    end
+  end
+
   it "allows a task that just groups dependencies" do
     task = Ruto::Parser.parse("all: build test").first
     task.dependencies.should eq(%w[build test])
