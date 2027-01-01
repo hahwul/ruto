@@ -1,11 +1,55 @@
 {% import "partials/ui.html" as ui %}
 <section class="hero wrap">
   <h1>One task,<br><em>many <br>ways!</em></h1>
-  <figure>
-    <img src="{{ base_url }}/art/ember.webp" alt="An orange felt octopus holds two graphite cables by their plugs." width="1254" height="1254" fetchpriority="high">
+  <figure class="ember">
+    <div class="ember-toy">
+      <img src="{{ base_url }}/art/ember.webp" alt="An orange felt octopus holds two graphite cables by their plugs." width="1254" height="1254" fetchpriority="high">
+      <svg class="ember-details" viewBox="0 0 1254 1254" aria-hidden="true" focusable="false">
+        <defs>
+          <image id="ember-felt" href="{{ base_url }}/art/ember.webp" width="1254" height="1254"/>
+          <radialGradient id="ember-edge">
+            <stop offset=".72" stop-color="white"/>
+            <stop offset="1" stop-color="white" stop-opacity="0"/>
+          </radialGradient>
+          <mask id="ember-eyes" maskUnits="userSpaceOnUse" x="430" y="408" width="410" height="120">
+            <circle cx="488" cy="470" r="54" fill="url(#ember-edge)"/>
+            <circle cx="782" cy="466" r="54" fill="url(#ember-edge)"/>
+          </mask>
+          <radialGradient id="ember-light">
+            <stop stop-color="#fff2a8" stop-opacity=".95"/>
+            <stop offset=".4" stop-color="#ffae41" stop-opacity=".65"/>
+            <stop offset="1" stop-color="#ff6516" stop-opacity="0"/>
+          </radialGradient>
+          <g id="ember-charge">
+            <circle r="146" fill="url(#ember-light)"/>
+            <path d="M-52 2q18-32 38-2 M16 2q18-32 37-2" fill="none" stroke="#fff7c0" stroke-width="8" stroke-linecap="round"/>
+          </g>
+          <g id="ember-burst" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M-63-44l-28-16 9-10-24-21 M58-49l24-24 M-94 17l-27-5" stroke="#ff892f" stroke-width="11" fill="none"/>
+            <path d="M-2-125l-25 46h19l-6 29 33-46H0l10-29Z M107-29q2 21 22 23-20 2-22 23-2-21-22-23 20-2 22-23Z" fill="#ffd363"/>
+          </g>
+        </defs>
+        <!-- Fill the eye sockets with felt from just above them, then move the original beads. -->
+        <g mask="url(#ember-eyes)"><use href="#ember-felt" y="110"/></g>
+        <g class="ember-gaze">
+          <g class="ember-beads" mask="url(#ember-eyes)"><use href="#ember-felt"/></g>
+          <path class="ember-lids" d="M460 475q28-29 56 0 M755 471q27-29 54 0" fill="none" stroke="#441508" stroke-linecap="round" stroke-width="12"/>
+        </g>
+        <g transform="translate(135 159) rotate(-19)">
+          <use href="#ember-charge" class="ember-glow"/>
+          <use href="#ember-burst" class="ember-sparks"/>
+        </g>
+        <g transform="translate(1118 159) scale(-1 1) rotate(-19)">
+          <use href="#ember-charge" class="ember-glow"/>
+          <use href="#ember-burst" class="ember-sparks"/>
+        </g>
+      </svg>
+    </div>
+    <button type="button" class="ember-play" aria-label="Make Ember's plugs sparkle" hidden></button>
   </figure>
   <div class="hero-copy">
     <p>You use Crystal. Your teammate uses Docker. With Ruto you both type <strong>ruto build</strong>.</p>
     <div class="actions">{{ ui.start() }}</div>
   </div>
 </section>
+<script type="module" src="{{ base_url }}/ember.js"></script>
