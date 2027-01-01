@@ -22,11 +22,18 @@ module Ruto
 
   class ExecutionPlan
     getter roots : Array(String)
-    getter steps = [] of Selection
+    getter steps : Array(Selection)
 
-    def initialize(@roots : Array(String), selected : Hash(String, Task), & : Task -> Selection)
-      # All roots share one visit set, including tasks requested both directly
-      # and as dependencies. Only walk the candidates on the chosen routes.
+    def initialize(@roots : Array(String), selected : Hash(String, Task), *, ordered = false, & : Task -> Selection)
+      if ordered
+        @steps = Array(Selection).new(selected.size)
+        selected.each_value { |task| @steps << yield task }
+        return
+      end
+
+      # Rejected routes may have already visited runnable prerequisites.
+      # Walk only the winning edges to recover their actual execution order.
+      @steps = [] of Selection
       seen = Set(String).new
       @roots.each do |root|
         next unless seen.add?(root)

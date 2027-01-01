@@ -250,6 +250,28 @@ describe Ruto::Resolver do
     plan.steps.map(&.task.name).should eq(%w[setup shared b a all])
   end
 
+  it "reuses postorder across independent targets, pinned routes and repeat visits" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      first [missing]: extra
+      first [cc]: a common
+      second [cc]: common b
+      a: common
+      b: common
+      common [cc]:
+        :
+      extra:
+        :
+      RUTO
+    resolver = Ruto::Resolver.new(tasks, simulate: Set{"cc"})
+    roots = %w[first second common first]
+    [nil, "cc"].each do |tool|
+      steps = resolver.resolve(roots, tool, ["arg"]).steps
+      steps.map(&.task.name).should eq(%w[common a first b second])
+      steps[2].arguments.should eq(["arg"])
+      steps[2].rejected.size.should eq(tool ? 0 : 1)
+    end
+  end
+
   it "keeps a shared prerequisite at the position required by the winning route" do
     tasks = Ruto::Parser.parse(<<-RUTO)
       build: shared missing

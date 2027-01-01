@@ -79,7 +79,10 @@ module Ruto
       with_selections(names, using_tool) do |roots, selected|
         last = canonical(names.last)
         reported = Set(String).new
-        ExecutionPlan.new(roots, selected) do |task|
+        # Winners enter the hash after their dependencies. If no task
+        # failed, every visited edge belonged to a winning route. A failed
+        # condition alone never visits that candidate's dependencies.
+        ExecutionPlan.new(roots, selected, ordered: @unavailable.empty?) do |task|
           args = task.name == last && !arguments.empty? ? arguments : nil
           forced = @forced.has_key?(task.name) ? using_tool : nil
           # Normal execution never prints rejected routes. Avoid probing tools
