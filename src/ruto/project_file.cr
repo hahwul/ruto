@@ -61,6 +61,12 @@ module Ruto
 
       def line(raw : String, line : String, width : Int32?, header : Task? = nil) : Nil
         return if changed?
+        # Ordinary commands and indented comments only normalize the
+        # prefix and newline. Never buffer a second copy just to check it.
+        if !@output && width && width > 0 && line.byte_at(width) != '?'.ord
+          @changed = width != 4 || !line.starts_with?("    ") || !raw.ends_with?('\n') || raw.ends_with?("\r\n")
+          return
+        end
         io = @output || @row
         if raw.starts_with?('\uFEFF')
           io << '\uFEFF'
