@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="#development"><img src="https://img.shields.io/badge/CONTRIBUTIONS-WELCOME-000000?style=for-the-badge&labelColor=black" alt="Contributions welcome"></a>
-  <a href="https://github.com/hahwul/ruto/releases"><img src="https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fhahwul%2Fruto%2Fmain%2Fshard.yml&query=%24.version&label=version&prefix=v&style=for-the-badge&color=black&labelColor=black&logo=web" alt="Ruto version"></a>
+  <a href="https://github.com/hahwul/ruto/releases"><img src="https://img.shields.io/github/v/release/hahwul/ruto?style=for-the-badge&color=black&labelColor=black&logo=web" alt="Latest Ruto release"></a>
   <a href="https://crystal-lang.org"><img src="https://img.shields.io/badge/Crystal-000000?style=for-the-badge&logo=crystal&logoColor=white" alt="Crystal"></a>
 </p>
 
