@@ -49,6 +49,13 @@ describe Ruto::Linter do
     issues.first.should contain("all [local, b] (Rutofile:2)")
   end
 
+  it "matches long condition sets against smaller and reordered requirements" do
+    tasks = Ruto::Parser.parse("go [c, a]: prep\ngo [b, d, c, e, a]: prep other\nprep:\n  :\nother:\n  :")
+    issues = Ruto::Linter.new(tasks).issues
+    issues.size.should eq(1)
+    issues.first.should contain("go [c, a] (Rutofile:1)")
+  end
+
   it "checks dependencies of every alternative, including unreachable ones" do
     tasks = Ruto::Parser.parse(<<-RUTO, "tasks.ruto")
       build:
@@ -96,6 +103,15 @@ describe Ruto::Linter do
     issues.size.should eq(2)
     issues.first.should contain("Rutofile:4: potential circular dependency: build -> deps -> build")
     issues.last.should contain("other -> other")
+  end
+
+  it "keeps postorder and cycle positions local to each disconnected component" do
+    tasks = Ruto::Parser.parse("top: leaf\nleaf:\n  :\nother: leaf loop\nloop: loop\nlast: leaf")
+    groups = Ruto::Task.by_name(tasks)
+    cycles = [] of String
+    order = Ruto.dependency_order(groups, groups.each_key) { |_, path| cycles << path }
+    cycles.should eq(["loop -> loop"])
+    order.should eq(%w[leaf top loop other last])
   end
 
   it "walks long chains and shared dependencies iteratively" do

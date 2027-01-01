@@ -5,28 +5,53 @@ module Ruto
   record Selection, task : Task, executable : String?, rejected : Array(String),
     arguments : Array(String)? = nil, forced : String? = nil do
     def reason(separator = ", ") : String
-      return "no PATH condition" if !forced && task.conditions.empty? && task.dependencies.empty?
-      details = [] of String
-      details << "forced by --using #{forced}" if forced
-      if task.conditions.empty?
-        details << "no PATH condition"
-      else
-        details << "OS matches #{task.os}" if task.os
-        task.files.each { |file| details << "found file #{file}" }
-        details << "found #{executable}" if executable
+      String.build { |io| write_reason(io, separator) }
+    end
+
+    def write_reason(io : IO, separator = ", ") : Nil
+      prefix = ""
+      if forced
+        io << "forced by --using " << forced
+        prefix = separator
       end
-      details << "dependencies available: #{task.dependencies.join(", ")}" unless task.dependencies.empty?
-      details.join(separator)
+      if task.conditions.empty?
+        io << prefix << "no PATH condition"
+        prefix = separator
+      else
+        if os = task.os
+          io << prefix << "OS matches " << os
+          prefix = separator
+        end
+        task.each_file do |file|
+          io << prefix << "found file " << file
+          prefix = separator
+        end
+        if executable
+          io << prefix << "found " << executable
+          prefix = separator
+        end
+      end
+      unless task.dependencies.empty?
+        io << prefix << "dependencies available: "
+        task.dependencies.join(io, ", ")
+      end
     end
   end
 
   class ExecutionPlan
     getter roots : Array(String)
-    getter steps = [] of Selection
+    getter steps : Array(Selection)
 
-    def initialize(@roots : Array(String), selected : Hash(String, Task), & : Task -> Selection)
-      # All roots share one visit set, including tasks requested both directly
-      # and as dependencies. Only walk the candidates on the chosen routes.
+    def initialize(@roots : Array(String), selected : Hash(String, Task), *, ordered = false, & : Task -> Selection)
+      if ordered
+        @steps = Array(Selection).new(selected.size)
+        selected.each_value { |task| @steps << yield task }
+        return
+      end
+
+      # Rejected routes may have already visited runnable prerequisites.
+      # Walk only the winning edges to recover their actual execution order.
+      @steps = [] of Selection
       seen = Set(String).new
       @roots.each do |root|
         next unless seen.add?(root)
@@ -50,7 +75,9 @@ module Ruto
       steps.each_with_index(1) do |step, number|
         task = step.task
         step.rejected.each { |reason| io.puts "   #{style.warning("rejected")} #{reason}" }
-        io << number << ". " << style.task(task) << "\n   " << step.reason("\n   ") << '\n'
+        io << number << ". " << style.task(task) << "\n   "
+        step.write_reason(io, "\n   ")
+        io.puts
         if arguments = step.arguments
           io.puts "   arguments: #{Process.quote(arguments)}"
         end

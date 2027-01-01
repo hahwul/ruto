@@ -187,13 +187,13 @@ module Ruto
     private def self.suggest_tasks(io, label, prefix, tool, docs) : Nil
       choices = {} of String => String?
       # A route matching --using may precede the alias declaration.
-      aliases = Parser.each_task(io, label, include_commands: false) do |task|
+      aliases = Parser.each_task(io, label, include_commands: false, include_docs: docs) do |task|
         next unless tool ? task.tools.includes?(tool) : task.name.starts_with?(prefix)
         choices[task.name] ||= task.doc
       end
       aliases.each do |other, name|
         next unless other.starts_with?(prefix) && (!tool || choices.has_key?(name))
-        choices[other] = "Alias for #{name}"
+        choices[other] = docs ? "Alias for #{name}" : nil
       end
       choices.each do |name, doc|
         next unless name.starts_with?(prefix)
@@ -240,17 +240,22 @@ module Ruto
     private def self.tool_choices(io, label, targets, partial, excluded)
       choices = Set(String).new
       target_count = targets.try(&.size) || 0
+      # Index tools per target. A large menu shared by two targets needs
+      # two sets, while choices preserves the first occurrence of each tool.
       matches = {} of String => Set(String) if target_count > 1
-      aliases = Parser.each_task(io, label, include_commands: false) do |task|
+      aliases = Parser.each_task(io, label, include_commands: false, include_docs: false) do |task|
         next if task.conditions.empty?
         next if targets && !targets.empty? && !targets.includes?(task.name)
-        task.tools.each do |choice|
+        tools = matches.try &.put_if_absent(task.name) { Set(String).new }
+        task.each_tool do |choice|
           next unless choice.starts_with?(partial) && !excluded.includes?(choice)
           choices << choice
-          (matches[choice] ||= Set(String).new) << task.name if matches
+          tools.try &.add(choice)
         end
       end
-      choices.reject! { |name| matches[name].size != target_count } if matches
+      if matches
+        choices.reject! { |name| matches.size != target_count || !matches.each_value.all?(&.includes?(name)) }
+      end
       {choices, aliases}
     end
 

@@ -22,10 +22,13 @@ module Ruto
       # Keep progress synchronous. Only batch the final report, which can
       # contain thousands of rows even if just one task runs a command.
       rows = IO::Memory.new
+      padding = (" " * (width + 2)).to_slice
       rows.puts style.heading("Profile")
       @samples.each do |sample|
         bar = bar_for(sample.milliseconds, longest)
-        rows << "  " << sample.name.ljust(width) << "  " << duration(sample.milliseconds)
+        rows << "  " << sample.name
+        rows.write(padding[Math.min(width, sample.name.size)..])
+        rows << duration(sample.milliseconds)
         rows << "  " << style.accent(bar) unless bar.empty?
         case sample.outcome
         when :skipped then rows << "  " << style.warning("skipped")
@@ -42,6 +45,8 @@ module Ruto
     end
 
     private def duration(ms : Float64) : String
+      # Dependency-only tasks commonly finish below the display precision.
+      return "   0.00 ms" if 0 <= ms < 0.005
       Style.duration(ms).rjust(10)
     end
 

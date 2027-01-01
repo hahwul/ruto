@@ -92,6 +92,31 @@ describe "project maintenance" do
     end
   end
 
+  it "checks ordinary command bytes and comment indentation without rewriting the file" do
+    Project.open do |project|
+      file = File.join(project.dir, "Rutofile")
+      body = "    echo #{"한" * 50_000}  "
+      ["#{body}\n", "    # note\n#{body}\n", "    ? ok\n#{body}\n"].each do |tail|
+        File.write(file, "go:\n#{tail}")
+        project.run("--fmt", "--check").code.should eq(0)
+      end
+      ["#{body}\r\n", body, "\t:\n", "  # note\n#{body}\n", "    ?  ok\n#{body}\n"].each do |tail|
+        File.write(file, "go:\n#{tail}")
+        project.run("--fmt", "--check").code.should eq(2)
+        File.read(file).should eq("go:\n#{tail}")
+      end
+    end
+  end
+
+  it "compares the entire original before replacing a large file" do
+    body = "  echo some text\n" * 20_000
+    Project.open("go:\n#{body}  echo end") do |project|
+      project.run("--fmt").code.should eq(0)
+      File.read(File.join(project.dir, "Rutofile")).should eq("go:\n#{"    echo some text\n" * 20_000}    echo end\n")
+      project.run("--fmt", "--check").code.should eq(0)
+    end
+  end
+
   it "leaves invalid files alone and follows a link without replacing it" do
     original = "bad syntax\n  echo hello"
     Project.open(original) do |project|

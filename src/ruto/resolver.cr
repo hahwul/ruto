@@ -7,10 +7,11 @@ module Ruto
     # Resume the current candidate after visiting one of its prerequisites.
     private class Frame
       getter name : String
+      getter options : Array(Task)
       getter candidate = 0
       property dependency = 0
 
-      def initialize(@name)
+      def initialize(@name, @options)
       end
 
       def reject : Nil
@@ -78,7 +79,10 @@ module Ruto
       with_selections(names, using_tool) do |roots, selected|
         last = canonical(names.last)
         reported = Set(String).new
-        ExecutionPlan.new(roots, selected) do |task|
+        # Winners enter the hash after their dependencies. If no task
+        # failed, every visited edge belonged to a winning route. A failed
+        # condition alone never visits that candidate's dependencies.
+        ExecutionPlan.new(roots, selected, ordered: @unavailable.empty?) do |task|
           args = task.name == last && !arguments.empty? ? arguments : nil
           forced = @forced.has_key?(task.name) ? using_tool : nil
           # Normal execution never prints rejected routes. Avoid probing tools
@@ -303,10 +307,12 @@ module Ruto
         return chosen
       end
       return if @unavailable.includes?(root)
-      stack = [Frame.new(root)]
+      options = candidates(root)
+      return choose_leaf(options.first) if options.size == 1 && options.first.dependencies.empty?
+      stack = [Frame.new(root, options)]
       active = Set{root}
       while frame = stack.last?
-        task = candidates(frame.name)[frame.candidate]?
+        task = frame.options[frame.candidate]?
         if task
           if frame.dependency.zero? && !available?(task)
             frame.reject
@@ -343,8 +349,19 @@ module Ruto
       raise ex
     end
 
-    private def require_defined(task : Task, name : String) : Nil
-      unless @candidates.has_key?(name)
+    # A single declaration with no outgoing edges can never form a cycle.
+    # Wide trees and doctor inventories need no traversal state for it.
+    private def choose_leaf(task : Task) : Task?
+      if available?(task)
+        @selected[task.name] = task
+      else
+        @unavailable << task.name
+        nil
+      end
+    end
+
+    private def require_defined(task : Task, name : String) : Array(Task)
+      @forced[name]? || @candidates[name]? || begin
         hint = Ruto.dependency_hint(name, @candidates, @aliases, @hints)
         raise Error.new("#{task.location}: undefined task '#{name}' required by '#{task.name}'. " \
                         "Define '#{name}:' or correct the dependency.#{hint}")
@@ -353,12 +370,16 @@ module Ruto
 
     private def visit_dependency(task : Task, name : String, stack : Array(Frame), active : Set(String)) : Nil
       return if @selected.has_key?(name) || @unavailable.includes?(name)
-      require_defined(task, name)
+      options = require_defined(task, name)
+      if options.size == 1 && options.first.dependencies.empty?
+        choose_leaf(options.first)
+        return
+      end
       unless active.add?(name)
         path = stack.map(&.name).push(name).join(" -> ")
         raise Error.new("#{task.location}: circular dependency: #{path}. Remove a dependency from this cycle")
       end
-      stack << Frame.new(name)
+      stack << Frame.new(name, options)
     end
 
     private def file_available?(path : String) : Bool
@@ -366,6 +387,10 @@ module Ruto
     end
 
     private def tool_paths(task : Task) : String?
+      if task.conditions.size == 1
+        task.each_tool { |tool| return @tools[tool] }
+        return
+      end
       return if task.conditions.empty? || task.tools.empty?
       return @tools[task.tools.first] if task.tools.size == 1
       task.tools.join(", ") { |tool| @tools[tool].not_nil! }
@@ -383,8 +408,8 @@ module Ruto
       if os = task.os
         yield :os, os if os != @os
       end
-      task.tools.each { |tool| yield :tool, tool unless executable(tool) }
-      task.files.each { |file| yield :file, file unless file_available?(file) }
+      task.each_tool { |tool| yield :tool, tool unless executable(tool) }
+      task.each_file { |file| yield :file, file unless file_available?(file) }
     end
 
     def missing_conditions(task : Task) : Array(String)

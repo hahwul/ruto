@@ -1,34 +1,33 @@
 require "./resolver"
 
 module Ruto
-  # Traverse an explicit stack so a long task chain never consumes the
-  # process stack. Expand a shared task once, including in the full tree.
+  # Keep one cursor per depth, even when a task has thousands of children.
   class Tree
-    private record Node, name : String, depth : Int32, last : Bool,
-      route : Resolver::Route? = nil
+    private alias Siblings = Array(String) | Array(Resolver::Route)
+    private record Level, entries : Siblings, index : Int32 = 0 do
+      def exhausted? : Bool
+        index == entries.size
+      end
+    end
 
     def initialize(@output : IO)
       @style = Style.new(@output)
       @seen = Set(String).new
-      @branches = [] of Bool
-      @pending = [] of Node
     end
 
     def selected(names : Array(String), resolver : Resolver, using_tool : String?) : Nil
       resolver.with_selections(names, using_tool) do |roots, selected|
-        walk(roots) do |node|
-          task = selected[node.name]
-          if print_name(node.name, @style.route(task))
-            children(task, node.depth)
-          end
+        walk(roots) do |name|
+          task = selected[name]
+          task.dependencies if print_name(name, @style.route(task))
         end
       end
     end
 
     def all(name : String, resolver : Resolver) : Int32
       routes = resolver.all_routes(name)
-      walk([resolver.canonical(name)]) do |node|
-        if route = node.route
+      walk([resolver.canonical(name)]) do |key, route|
+        if route
           task = route.task
           label = @style.condition("[#{task.condition || "unconditional"}]")
           status = if route.blockers.empty?
@@ -37,11 +36,9 @@ module Ruto
                      "#{@style.warning("✗")} #{label} - #{route.blockers.join(", ")}"
                    end
           @output.puts "#{status} #{@style.muted("(#{task.location})")}"
-          children(task, node.depth)
-        elsif print_name(node.name, @style.task_name(node.name).to_s)
-          routes[node.name].reverse_each.with_index do |candidate, i|
-            @pending << Node.new(node.name, node.depth + 1, i.zero?, candidate)
-          end
+          task.dependencies
+        elsif print_name(key, @style.task_name(key).to_s)
+          routes[key]
         end
       end
       0
@@ -49,33 +46,34 @@ module Ruto
 
     private def print_name(name : String, label : String) : Bool
       fresh = @seen.add?(name)
-      @output.puts "#{label}#{fresh ? "" : @style.muted(" (shared)")}"
+      @output << label
+      @output << @style.muted(" (shared)") unless fresh
+      @output.puts
       fresh
     end
 
-    private def children(task : Task, depth : Int32) : Nil
-      task.dependencies.reverse_each.with_index do |dep, index|
-        @pending << Node.new(dep, depth + 1, index.zero?)
-      end
-    end
-
-    private def walk(roots : Array(String), & : Node ->) : Nil
-      roots.reverse_each { |root| @pending << Node.new(root, 0, true) }
-      while node = @pending.pop?
-        depth = node.depth
+    private def walk(roots : Array(String), & : String, Resolver::Route? -> Siblings?) : Nil
+      @seen.clear
+      levels = [Level.new(roots)]
+      while level = levels.last?
+        if level.exhausted?
+          levels.pop
+          next
+        end
+        depth = levels.size - 1
+        item = level.entries[level.index]
+        # Advance before descending. Exhausted ancestors have no more
+        # siblings to connect with a vertical branch.
+        levels[depth] = level.copy_with(index: level.index + 1)
         if depth > 0
-          # Bound line length even for generated projects with huge depth.
           @output.print "[depth #{depth}] " if depth > 32
-          (Math.max(0, depth - 32)...(depth - 1)).each do |i|
-            @output.print @branches[i] ? "    " : "│   "
+          (Math.max(1, depth - 31)...depth).each do |i|
+            @output.print levels[i].exhausted? ? "    " : "│   "
           end
-          @output.print node.last ? "└── " : "├── "
+          @output.print levels[depth].exhausted? ? "└── " : "├── "
         end
-        while @branches.size >= depth && !@branches.empty?
-          @branches.pop
-        end
-        @branches << node.last if depth > 0
-        yield node
+        children = item.is_a?(String) ? yield(item, nil) : yield(item.task.name, item)
+        levels << Level.new(children) if children && !children.empty?
       end
     end
   end

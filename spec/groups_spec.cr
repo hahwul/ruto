@@ -111,6 +111,13 @@ describe "Rutofile groups" do
     end
   end
 
+  it "aligns short labels and leaves two spaces after oversized aliases" do
+    other = "x" * 40
+    Project.open("# Short\na:\n  :\n# @alias #{other}\n# Long\nb:\n  :\n# Last\nlast:\n  :") do |project|
+      project.run.output.should eq("a     Short\nb (#{other})  Long\nlast  Last\n")
+    end
+  end
+
   it "leaves ungrouped projects flat and group inventories empty" do
     Project.open("one:\n  :\ntwo: one") do |project|
       project.run.output.should eq("one\ntwo\n")

@@ -6,6 +6,14 @@ private class SinglePassSource < IO::Memory
   end
 end
 
+private class HeaderObserver
+  getter descriptions = [] of String?
+
+  def line(raw, line, width, header = nil)
+    @descriptions << header.doc if header
+  end
+end
+
 describe Ruto::Parser do
   it "retains every route for an early alias in one pass" do
     source = SinglePassSource.new("prep:\n  :\n# @alias b\nbuild [cc]: prep\n  ? check\n  cc app\nbuild:\n  echo fallback")
@@ -31,6 +39,14 @@ describe Ruto::Parser do
     task.check.should be_nil
     task.dependencies.should be_empty
     task.commands.should eq([Ruto::Command.new("crystal tool format", "Rutofile:2")])
+  end
+
+  it "renders header and check locations only from their original source lines" do
+    task = Ruto::Parser.parse("\n# note\nrun:\n  # body\n  ? ok\n  :", "team:build").first
+    task.location.should eq("team:build:3")
+    task.check.not_nil!.location.should eq("team:build:5")
+    task.description.should eq("run (team:build:3)")
+    Ruto::Task.new("x", [] of String, [] of String, "custom").location.should eq("custom")
   end
 
   it "retains exact command locations across skipped lines and copies" do
@@ -87,10 +103,43 @@ describe Ruto::Parser do
     end
   end
 
+  it "uses the same ASCII name alphabet for the first and later bytes as headers" do
+    128.times do |byte|
+      char = byte.chr
+      [char.to_s, "x#{char}"].each do |name|
+        Ruto::Parser.valid_name?(name).should eq(/\A[A-Za-z0-9_][A-Za-z0-9_.+-]*\z/.matches?(name))
+      end
+    end
+    ["", "ccé", "한글", "sh\xFF"].each { |name| Ruto::Parser.valid_name?(name).should be_false }
+  end
+
+  it "separates condition colons, dependency errors and shell colons" do
+    task = Ruto::Parser.parse("x\t[os:linux, file:d/x]\t : next# : [\n  echo : next\n  a: [x]").first
+    task.conditions.should eq(%w[os:linux file:d/x])
+    task.dependencies.should eq(["next"])
+    task.commands.map(&.text).should eq(["echo : next", "a: [x]"])
+    expect_raises(Ruto::Error, /invalid dependency/) { Ruto::Parser.parse("x: dep [foo]:") }
+    ["x [[sh]:", "x [sh] other:", "x [sh] # :", "x ] [sh]:", "x [sh]]:"].each do |header|
+      expect_raises(Ruto::Error, /invalid task header/) { Ruto::Parser.parse("#{header}\n  :") }
+    end
+  end
+
+  it "stops dependency validation at the first invalid token in wide lines" do
+    line = "run: valid bad/dep" + " other" * 50_000
+    expect_raises(Ruto::Error, /invalid dependency 'bad\/dep'/) { Ruto::Parser.parse(line) }
+    Ruto::Parser.parse("go:\n  #{line}").first.commands.first.text.should eq(line)
+  end
+
   it "allows a task that just groups dependencies" do
     task = Ruto::Parser.parse("all: build test").first
     task.dependencies.should eq(%w[build test])
     task.commands.should be_empty
+  end
+
+  it "detects duplicates as small condition lists grow" do
+    ["cc, cc", "os:macos, cc, ld, os:linux", "file:x, a, b, c, file:x", "a, b, c, d, e, e"].each do |list|
+      expect_raises(Ruto::Error, /duplicate or conflicting/) { Ruto::Parser.parse("x [#{list}]:\n  :") }
+    end
   end
 
   it "rejects late duplicates and OS conflicts across long lists of conditions" do
@@ -104,6 +153,32 @@ describe Ruto::Parser do
       error = expect_raises(Ruto::Error) { Ruto::Parser.parse("#{source}, #{duplicate}]:\n  :") }
       error.message.to_s.should contain("duplicate or conflicting condition '#{duplicate}'")
     end
+  end
+
+  it "keeps descriptions by default for callers observing raw lines" do
+    observer = HeaderObserver.new
+    Ruto::Parser.each_task("# Build\nbuild:\n  :", "Tasks", include_commands: false, formatter: observer) do |task|
+      task.doc.should eq("Build")
+    end
+    observer.descriptions.should eq(["Build"])
+  end
+
+  it "can discard descriptions while preserving annotations and validation" do
+    source = ("# comment\n" * 5000) + "# @group Build\n# note @x\n# @alias b\nbuild:\n  :"
+    task = Ruto::Parser.parse(source, include_docs: false).first
+    task.doc.should be_nil
+    task.groups.should eq(["Build"])
+    task.aliases.should eq(["b"])
+    expect_raises(Ruto::Error, /invalid alias/) do
+      Ruto::Parser.parse("#{source}\n# @alias -", include_docs: false)
+    end
+  end
+
+  it "trims padded annotations and comments with Unicode whitespace" do
+    task = Ruto::Parser.parse("#\t @group\t  개발  \n# @alias  b\n#\u3000설명\u3000\nbuild:\n  :").first
+    task.groups.should eq(["개발"])
+    task.aliases.should eq(["b"])
+    task.doc.should eq("설명")
   end
 
   it "attaches only adjacent top-level comments to a declaration" do
@@ -143,6 +218,14 @@ describe Ruto::Parser do
     expect_raises(Ruto::Error, /Rutofile:2: inconsistent indentation/) do
       Ruto::Parser.parse("run:\n\t echo hello")
     end
+  end
+
+  it "checks every indentation byte while ignoring mixed whitespace on comments" do
+    input = "go:\n \t# note\n    :\n  \t :"
+    expect_raises(Ruto::Error, /Rutofile:4: inconsistent indentation at column 5/) do
+      Ruto::Parser.parse(input, include_commands: false)
+    end
+    Ruto::Parser.parse("go:\n  :\nnext:\n\t\t:").size.should eq(2)
   end
 
   it "ignores blank lines and comment-only files" do

@@ -50,19 +50,20 @@ module Ruto
   # undefined edges at their referring headers when checking each task.
   def self.dependency_order(groups : Hash(String, Array(Task)), roots, & : Task, String ->) : Array(String)
     order = [] of String
-    done = Set(String).new
-    active = {} of String => Int32
+    # Each visited name has its active stack position, or -1 once done.
+    positions = {} of String => Int32
+    stack = [] of Tuple(String, Int32, Int32)
     roots.each do |root|
-      next if done.includes?(root)
-      active[root] = 0
-      stack = [{root, 0, 0}]
+      next if positions.has_key?(root)
+      positions[root] = 0
+      stack << {root, 0, 0}
       while frame = stack.pop?
         name, candidate, index = frame
         if task = groups[name][candidate]?
           if dep = task.dependencies[index]?
             stack << {name, candidate, index + 1}
-            next if done.includes?(dep) || !groups.has_key?(dep)
-            if start = active[dep]?
+            if start = positions[dep]?
+              next if start < 0
               # Only the suffix from the repeated task is part of the cycle.
               # Copying the whole ancestry for every short cycle is quadratic.
               path = String.build do |io|
@@ -70,16 +71,15 @@ module Ruto
                 io << dep
               end
               yield task, path
-            else
-              active[dep] = stack.size
+            elsif groups.has_key?(dep)
+              positions[dep] = stack.size
               stack << {dep, 0, 0}
             end
           else
             stack << {name, candidate + 1, 0}
           end
         else
-          active.delete(name)
-          done << name
+          positions[name] = -1
           order << name
         end
       end
@@ -90,8 +90,7 @@ module Ruto
   struct Command
     getter text : String
 
-    # Share the source filename across body lines. Only a failed command
-    # needs its full location. Checks can reuse a location from validation.
+    # Share the source filename across body lines until a command fails.
     def initialize(@text, @location : String, @line : Int32? = nil)
     end
 
@@ -111,21 +110,31 @@ module Ruto
   class Task
     getter name : String
     getter conditions : Array(String)
-    getter tools : Array(String) { @conditions.reject(&.includes?(':')) }
+    getter tools : Array(String) do
+      result = [] of String
+      each_tool { |tool| result << tool }
+      result
+    end
     getter os : String?
     getter files : Array(String) do
-      @conditions.compact_map { |value| value.lchop("file:") if value.starts_with?("file:") }
+      result = [] of String
+      each_file { |file| result << file }
+      result
     end
     getter dependencies : Array(String)
-    getter location : String
     getter doc : String?
     getter groups : Array(String)?
     getter aliases : Array(String)?
     property check : Command?
     getter commands : Array(Command) { Array(Command).new(1) }
 
-    def initialize(@name, @conditions, @dependencies, @location, @doc = nil, @groups = nil, @aliases = nil)
+    def initialize(@name, @conditions, @dependencies, @location : String, @doc = nil, @groups = nil, @aliases = nil, *, @line : Int32? = nil)
       @os = @conditions.find(&.starts_with?("os:")).try &.lchop("os:")
+    end
+
+    # Most CLI modes never need to render a header location.
+    def location : String
+      @line.try { |number| "#{@location}:#{number}" } || @location
     end
 
     def self.by_name(tasks : Array(Task), aliases : Hash(String, String)? = nil) : Hash(String, Array(Task))
@@ -136,6 +145,16 @@ module Ruto
         task.aliases.try &.each { |other| aliases[other] = task.name } if aliases
       end
       groups
+    end
+
+    # Inspection and availability checks can stop at the first mismatch
+    # without materializing separate arrays for tools and files.
+    def each_tool(& : String ->) : Nil
+      @conditions.each { |value| yield value unless value.includes?(':') }
+    end
+
+    def each_file(& : String ->) : Nil
+      @conditions.each { |value| yield value.lchop("file:") if value.starts_with?("file:") }
     end
 
     # A task can consist entirely of prerequisites. Reading its body should

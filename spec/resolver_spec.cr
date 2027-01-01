@@ -121,6 +121,30 @@ describe Ruto::Resolver do
     end
   end
 
+  it "streams reasons in order with custom separators and JSON escaping" do
+    task = Ruto::Parser.parse("go [os:linux, file:x, cc]: one two").first
+    step = Ruto::Selection.new(task, "/my \"tool\"/cc", [] of String, forced: "cc")
+    parts = ["forced by --using cc", "OS matches linux", "found file x", "found /my \"tool\"/cc", "dependencies available: one, two"]
+    step.reason("\n").should eq(parts.join('\n'))
+    json = JSON.build { |builder| builder.string { |io| step.write_reason(io) } }
+    JSON.parse(json).as_s.should eq(parts.join(", "))
+  end
+
+  it "keeps tool and file order independent of condition placement" do
+    tasks = Ruto::Parser.parse("go [file:first, cc, file:second, ld]:\n  :")
+    resolver = Ruto::Resolver.new(tasks, simulate: Set(String).new)
+    with_temp_dir do |dir|
+      Dir.cd(dir) do
+        resolver.missing_conditions(tasks.first).should eq([
+          "'cc' missing from simulated tools", "'ld' missing from simulated tools",
+          "missing file 'first'", "missing file 'second'",
+        ])
+      end
+    end
+    tasks.first.tools.should eq(%w[cc ld])
+    tasks.first.files.should eq(%w[first second])
+  end
+
   it "stops at the first runnable candidate, even when it has no condition" do
     tasks = Ruto::Parser.parse("x:\n  first\nx [sh]:\n  second\nx:\n  third")
     step = Ruto::Resolver.new(tasks, "/bin").resolve("x").steps.first
@@ -205,6 +229,24 @@ describe Ruto::Resolver do
     plan.steps.last.task.commands.first.text.should eq("echo remote")
   end
 
+  it "retains pinned options when a requested task is reached as a prerequisite first" do
+    tasks = Ruto::Parser.parse("all [cc]: build\nbuild [ld]:\n  ld\nbuild [cc]:\n  cc")
+    resolver = Ruto::Resolver.new(tasks, simulate: Set{"ld", "cc"})
+    pinned = resolver.resolve(%w[all build], "cc")
+    pinned.steps.map(&.task.condition).should eq(%w[cc cc])
+    resolver.resolve("all").steps.first.task.condition.should eq("ld")
+  end
+
+  it "handles available and blocked leaves in both root and dependency positions" do
+    tasks = Ruto::Parser.parse("all: yes no yes\nall: yes\nyes [cc]:\n  :\nno [ld]:\n  :")
+    resolver = Ruto::Resolver.new(tasks, simulate: Set{"cc"})
+    plan = resolver.resolve("all")
+    plan.steps.map(&.task.name).should eq(%w[yes all])
+    plan.steps.last.rejected.size.should eq(2)
+    resolver.each_status.to_a.last[3].should eq("missing tool 'ld'")
+    expect_raises(Ruto::Error, /no runnable candidate/) { resolver.resolve("no") }
+  end
+
   it "visits shared dependencies once in left-to-right, depth-first order" do
     tasks = Ruto::Parser.parse(<<-RUTO)
       all: b a b
@@ -219,6 +261,28 @@ describe Ruto::Resolver do
       RUTO
     plan = Ruto::Resolver.new(tasks).resolve("all")
     plan.steps.map(&.task.name).should eq(%w[setup shared b a all])
+  end
+
+  it "reuses postorder across independent targets, pinned routes and repeat visits" do
+    tasks = Ruto::Parser.parse(<<-RUTO)
+      first [missing]: extra
+      first [cc]: a common
+      second [cc]: common b
+      a: common
+      b: common
+      common [cc]:
+        :
+      extra:
+        :
+      RUTO
+    resolver = Ruto::Resolver.new(tasks, simulate: Set{"cc"})
+    roots = %w[first second common first]
+    [nil, "cc"].each do |tool|
+      steps = resolver.resolve(roots, tool, ["arg"]).steps
+      steps.map(&.task.name).should eq(%w[common a first b second])
+      steps[2].arguments.should eq(["arg"])
+      steps[2].rejected.size.should eq(tool ? 0 : 1)
+    end
   end
 
   it "keeps a shared prerequisite at the position required by the winning route" do

@@ -70,7 +70,8 @@ module Ruto
         if @mode == :groups
           names = File.open(file) { |io| Parser.group_names(io, path) }
           if @json
-            @output.puts names.to_a.to_json
+            names.to_json(@output)
+            @output.puts
           else
             names.each_with_index { |name, index| @output.puts @style.group(name, index) }
           end
@@ -91,7 +92,10 @@ module Ruto
                            when :lint, :tree, :doctor, :why then false
                            else                                  true
                            end
-        tasks = File.open(file) { |io| Parser.parse(io, path, include_commands: include_commands) }
+        include_docs = @json || @mode.in?(:show, :why) || (@mode == :doctor && !@targets.empty?)
+        tasks = File.open(file) do |io|
+          Parser.parse(io, path, include_commands: include_commands, include_docs: include_docs)
+        end
         if tasks.empty? && @mode != :lint && !(@mode == :doctor && @json && @targets.empty?)
           hint = ProjectFile.empty_hint(path)
           raise Error.new(hint) unless @mode == :doctor && @targets.empty?
@@ -136,13 +140,15 @@ module Ruto
           group_index += 1
         end
         indent = label ? "  " : ""
-        labels = names.map { |name| list.label(name) }
+        labels = list.labels(names)
         width = Style.column_width(labels)
+        padding = (" " * (width + 2)).to_slice
         names.each_with_index do |name, i|
           text = labels[i]
           @output << indent << @style.accent(text)
           if doc = list.descriptions[name]
-            @output << " " * (Math.max(0, width - text.size) + 2) << doc
+            @output.write(padding[Math.min(width, text.size)..])
+            @output << doc
           end
           @output.puts
         end

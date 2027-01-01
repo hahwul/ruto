@@ -91,11 +91,19 @@ measure("Complete 20,000 tool choices", ["--complete", "start", "--using", ""]) 
   20_000.times { |i| io.puts "start [tool#{i}]:\n    :" }
 end
 
+measure("Complete 20,000 shared tools", ["--complete", "start", "test", "--using", ""]) do |io|
+  20_000.times { |i| io.puts "start [tool#{i}]:\n    :\ntest [tool#{i}]:\n    :" }
+end
+
 measure("Check formatting of 30,000 tasks", %w[--fmt --check]) do |io|
   io.puts "base:\n    :"
   30_000.times do |i|
     io.puts "# @group Build\nt#{i} [sh, file:foo]: base  # compile\n    ? test -e t#{i}\n    echo built"
   end
+end
+
+measure("Reject a malformed wide header", ["--list"], expected: 2) do |io|
+  io.puts "start: bad/dep" + " other" * 100_000
 end
 
 measure("Lint 5,000 similar routes", ["--lint"]) do |io|
@@ -117,6 +125,10 @@ end
 measure("5,000 tasks using one tool") do |io|
   io.puts "start: " + 5000.times.map { |i| "t#{i}" }.join(' ')
   5000.times { |i| io.puts "t#{i} [sh]:\n    :" }
+end
+
+measure("Diagnose 30,000 independent tasks", ["--doctor"]) do |io|
+  30_000.times { |i| io.puts "t#{i} [sh]:\n    :" }
 end
 
 measure("Tree with 30,000 prerequisites", %w[--tree start]) do |io|

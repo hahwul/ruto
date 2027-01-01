@@ -29,7 +29,7 @@ module Ruto
       if check
         formatter = Formatter.new
         File.open(path) do |io|
-          Parser.each_task(io, label, include_commands: false, formatter: formatter) { }
+          Parser.each_task(io, label, include_commands: false, include_docs: false, formatter: formatter) { }
         end
         return false unless formatter.changed?
         command = label == DEFAULT ? "ruto --fmt" : Process.quote(["ruto", "-f", label, "--fmt"])
@@ -40,11 +40,12 @@ module Ruto
       # disk until the entire source has passed syntax validation.
       source = File.read(path)
       formatted = String.build(source.bytesize) do |io|
-        Parser.each_task(source, label, include_commands: false, formatter: Formatter.new(io)) { }
+        Parser.each_task(source, label, include_commands: false, include_docs: false, formatter: Formatter.new(io)) { }
       end
       return false if source == formatted
       stage(path, formatted, File.info(path).permissions.value) do |temp|
-        raise Error.new("#{label} changed while formatting. Try again") unless File.read(path) == source
+        unchanged = File.open(path) { |io| IO.same_content?(io, IO::Memory.new(source)) }
+        raise Error.new("#{label} changed while formatting. Try again") unless unchanged
         File.rename(temp, path)
       end
       true
@@ -61,6 +62,12 @@ module Ruto
 
       def line(raw : String, line : String, width : Int32?, header : Task? = nil) : Nil
         return if changed?
+        # Ordinary commands and indented comments only normalize the
+        # prefix and newline. Never buffer a second copy just to check it.
+        if !@output && width && width > 0 && line.byte_at(width) != '?'.ord
+          @changed = width != 4 || !line.starts_with?("    ") || !raw.ends_with?('\n') || raw.ends_with?("\r\n")
+          return
+        end
         io = @output || @row
         if raw.starts_with?('\uFEFF')
           io << '\uFEFF'

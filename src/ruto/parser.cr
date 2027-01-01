@@ -3,12 +3,14 @@ require "./task_list"
 
 module Ruto
   module Parser
-    private NAME       = "[A-Za-z0-9_][A-Za-z0-9_.+-]*"
-    private HEADER     = /\A[ \t]*(#{NAME})[ \t]*(?:\[([^\[\]]*)\][ \t]*)?:(.*)\z/
-    private DEPENDENCY = /\A#{NAME}\z/
-
     def self.valid_name?(value : String) : Bool
-      DEPENDENCY.matches?(value)
+      # Task names, dependencies and executables share one ASCII alphabet.
+      return false if value.empty? || value.byte_at(0).chr.in?('.', '+', '-')
+      value.each_byte do |byte|
+        char = byte.chr
+        return false unless char.ascii_alphanumeric? || char.in?('_', '.', '+', '-')
+      end
+      true
     end
 
     def self.tool_list(value : String) : Set(String)
@@ -20,16 +22,17 @@ module Ruto
     end
 
     # A task name retains the commands for all candidates of that task only.
-    def self.parse(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool | String = true) : Array(Task)
+    def self.parse(source : String | IO, filename : String = "Rutofile", *,
+                   include_commands : Bool | String = true, include_docs : Bool = true) : Array(Task)
       tasks = [] of Task
-      aliases = each_task(source, filename, include_commands: include_commands) { |task| tasks << task }
+      aliases = each_task(source, filename, include_commands: include_commands, include_docs: include_docs) { |task| tasks << task }
       # Only a late alias can have earlier bodies that were not retained.
       if include_commands.is_a?(String) && (target = aliases[include_commands]?)
         first = tasks.find! { |task| task.name == target }
         unless first.aliases.try(&.includes?(include_commands))
           source.rewind if source.is_a?(IO)
           tasks.clear
-          aliases = each_task(source, filename, include_commands: target) { |task| tasks << task }
+          aliases = each_task(source, filename, include_commands: target, include_docs: include_docs) { |task| tasks << task }
         end
       end
       # Resolve forward references after the last declaration. Formatting
@@ -58,7 +61,7 @@ module Ruto
     # the whole file before returning any of them.
     def self.group_names(source : String | IO, filename : String = "Rutofile") : Set(String)
       names = Set(String).new
-      each_task(source, filename, include_commands: false) do |task|
+      each_task(source, filename, include_commands: false, include_docs: false) do |task|
         if labels = task.groups
           names.concat(labels)
         end
@@ -68,11 +71,13 @@ module Ruto
 
     # Inspection still validates the whole file. Track the position in the
     # body independently so it need not retain any shell text or locations.
-    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String, formatter = nil, & : Task ->) : Hash(String, String)
+    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String,
+                       formatter = nil, include_docs : Bool = true, & : Task ->) : Hash(String, String)
       current = nil
       keep_commands = false
       body = :empty
-      indent = nil
+      indent_width = nil
+      indent_byte = nil
       comments = [] of String
       groups = nil
       pending_aliases = nil
@@ -88,20 +93,22 @@ module Ruto
         line = line.lchop('\uFEFF') if number == 1
         if line.starts_with?('#')
           formatter.try &.line(raw, line, 0)
-          comment = line.lchop('#').strip
+          # Annotations still affect names and validation in every mode.
+          next if !include_docs && !line.includes?('@')
+          comment = comment_value(line, 1)
           if comment == "@group" || comment.starts_with?("@group ") || comment.starts_with?("@group\t")
-            group = comment.lchop("@group").strip
+            group = comment_value(comment, "@group".bytesize)
             if group.empty? || group.starts_with?('-') || group.matches?(/[[:cntrl:]]/)
               raise Error.new("#{filename}:#{number}: invalid group name. Use '# @group Development' above a task")
             end
             (groups ||= [] of String) << group
           elsif comment == "@alias" || comment.starts_with?("@alias ") || comment.starts_with?("@alias\t")
-            other = comment.lchop("@alias").strip
+            other = comment_value(comment, "@alias".bytesize)
             unless valid_name?(other)
               raise Error.new("#{filename}:#{number}: invalid alias. Use '# @alias b' above a task")
             end
             (pending_aliases ||= {} of String => Int32)[other] = number
-          else
+          elsif include_docs
             comments << comment
           end
           next
@@ -119,7 +126,7 @@ module Ruto
         if width.zero?
           yield finish(current, body) if current
           doc = comments.size > 1 ? comments.join(' ').strip.presence : comments.first?.try(&.presence)
-          current = parse_header(line, "#{filename}:#{number}", doc, groups, pending_aliases.try(&.keys))
+          current = parse_header(line, filename, number, doc, groups, pending_aliases.try(&.keys))
           if owner = aliases[current.name]?
             raise Error.new("#{current.location}: task '#{current.name}' conflicts with an alias for '#{owner}'")
           end
@@ -137,24 +144,24 @@ module Ruto
           end
           keep_commands = include_commands.is_a?(String) ? include_commands == current.name : include_commands
           body = :empty
-          indent = nil
+          indent_width = nil
+          indent_byte = nil
         elsif current
-          indent ||= line.byte_slice(0, width)
-          if width != indent.bytesize || !line.starts_with?(indent) || (indent.includes?(' ') && indent.includes?('\t'))
+          indent_width ||= width
+          indent_byte ||= line.byte_at(0)
+          if width != indent_width || !line.to_slice[0, width].all? { |byte| byte == indent_byte }
             raise Error.new("#{filename}:#{number}: inconsistent indentation at column #{width + 1}. " \
                             "Use the same spaces or tabs throughout '#{current.name}'")
           end
           # A separated colon can be a shell argument, as in "echo :".
-          if line.byte_index(':', width + 1) && (header = HEADER.match(line.partition('#').first)) &&
-             (header[2]? || header[0].matches?(/\S:/)) &&
-             header[3].split.all? { |dep| DEPENDENCY.matches?(dep) }
-            raise Error.new("#{filename}:#{number}: unexpected indentation before task '#{header[1]}'. " \
+          if line.byte_index(':', width + 1) && (header = header_parts(before_comment(line), width)) &&
+             valid_dependencies?(header[2])
+            raise Error.new("#{filename}:#{number}: unexpected indentation before task '#{header[0]}'. " \
                             "Start task headers at the left margin")
           end
           if line.byte_at(width) == '?'.ord
-            location = "#{filename}:#{number}"
-            check = parse_check(current, line.byte_slice(width + 1), location, body)
-            current.check = Command.new(check, location) if keep_commands
+            check = parse_check(current, line.byte_slice(width + 1), filename, number, body)
+            current.check = Command.new(check, filename, number) if keep_commands
             body = :check
           else
             current.commands << Command.new(line.byte_slice(width), filename, number) if keep_commands
@@ -172,6 +179,15 @@ module Ruto
       aliases
     end
 
+    # Skip common padding before taking a slice, then let strip handle
+    # any Unicode whitespace and trailing spaces.
+    private def self.comment_value(text : String, start : Int32) : String
+      while start < text.bytesize && text.byte_at(start).in?(' '.ord, '\t'.ord)
+        start += 1
+      end
+      text.byte_slice(start).strip
+    end
+
     private def self.finish(task : Task, body : Symbol) : Task
       if body == :check || (body == :empty && task.dependencies.empty?)
         raise Error.new("#{task.location}: '#{task.label}' has no body. Add an indented command")
@@ -179,53 +195,96 @@ module Ruto
       task
     end
 
-    private def self.parse_header(text : String, location : String, doc : String?, groups : Array(String)?, aliases : Array(String)?) : Task
-      header = text.partition('#').first
-      # A name followed directly by a colon needs no captures. Both forms
-      # share the same dependency parsing and validation below.
-      if !header.includes?('[') && (colon = header.byte_index(':')) &&
-         valid_name?(name = header.byte_slice(0, colon))
-        tail = header.byte_slice(colon + 1)
-      elsif match = HEADER.match(header)
-        name, raw, tail = match[1], match[2]?, match[3]
+    private def self.before_comment(line : String) : String
+      (index = line.byte_index('#')) ? line.byte_slice(0, index) : line
+    end
+
+    # Only ASCII delimiters can end a field. Colons inside conditions
+    # belong to os: or file:, and brackets after the colon are dependencies
+    # to validate separately. Indented "echo :" remains a shell command.
+    private def self.header_parts(header : String, start = 0)
+      return unless colon = header.byte_index(':', start)
+      if (open = header.byte_index('[', start)) && open < colon
+        return unless close = header.byte_index(']', open + 1)
+        raw = header.byte_slice(open + 1, close - open - 1)
+        return if raw.includes?('[')
+        colon = close + 1
+        while colon < header.bytesize && header.byte_at(colon).in?(' '.ord, '\t'.ord)
+          colon += 1
+        end
+        return unless colon < header.bytesize && header.byte_at(colon) == ':'.ord
+        name_end = open
       else
-        raise Error.new("#{location}: invalid task header #{header.inspect}. " \
+        name_end = colon
+      end
+      if start.zero? || raw
+        while name_end > start && header.byte_at(name_end - 1).in?(' '.ord, '\t'.ord)
+          name_end -= 1
+        end
+      end
+      name = header.byte_slice(start, name_end - start)
+      return unless valid_name?(name)
+      {name, raw, header.byte_slice(colon + 1)}
+    end
+
+    private def self.valid_dependencies?(tail : String) : Bool
+      tail.split { |dep| return false unless valid_name?(dep) }
+      true
+    end
+
+    private def self.parse_header(text : String, filename : String, number : Int32, doc : String?, groups : Array(String)?, aliases : Array(String)?) : Task
+      header = before_comment(text)
+      unless parts = header_parts(header)
+        raise Error.new("#{filename}:#{number}: invalid task header #{header.inspect}. " \
                         "Expected 'name [executable]: dependencies'. Indent shell commands")
       end
 
-      conditions = [] of String
-      if raw
-        seen = Set(String).new if raw.includes?(',')
-        raw.split(',') do |item|
-          value = item.strip
-          unless valid_name?(value) || value.in?("os:linux", "os:macos", "os:windows") ||
-                 value.matches?(/\Afile:[a-zA-Z0-9_.+\-][a-zA-Z0-9_.+\/\-]*\z/)
-            raise Error.new("#{location}: invalid task header. Expected 'name [executable]: dependencies'. " \
-                            "Use comma-separated tools, os:linux, os:macos, os:windows, or file:path")
-          end
-          # All OS values occupy the same slot, unlike tools and files.
-          if seen && !seen.add?(value.starts_with?("os:") ? "os:" : value)
-            raise Error.new("#{location}: duplicate or conflicting condition '#{value}'")
-          end
-          conditions << value
-        end
-      end
-      dependencies = tail.split
-      dependencies.each do |dep|
+      name, raw, tail = parts
+      conditions = raw ? parse_conditions(raw, filename, number) : [] of String
+      # Stop at the first malformed name even on very wide headers.
+      dependencies = [] of String
+      tail.split do |dep|
         unless valid_name?(dep)
-          raise Error.new("#{location}: invalid dependency '#{dep}'. Separate task names with spaces")
+          raise Error.new("#{filename}:#{number}: invalid dependency '#{dep}'. Separate task names with spaces")
         end
+        dependencies << dep
       end
-      Task.new(name, conditions, dependencies, location, doc, groups, aliases)
+      Task.new(name, conditions, dependencies, filename, doc, groups, aliases, line: number)
     end
 
-    private def self.parse_check(task : Task, text : String, location : String, body : Symbol) : String
+    private def self.parse_conditions(raw : String, filename : String, number : Int32) : Array(String)
+      return [raw] if valid_name?(raw)
+      conditions = [] of String
+      has_os = false
+      seen = nil
+      raw.split(',') do |item|
+        value = item.strip
+        unless valid_name?(value) || value.in?("os:linux", "os:macos", "os:windows") ||
+               value.matches?(/\Afile:[a-zA-Z0-9_.+\-][a-zA-Z0-9_.+\/\-]*\z/)
+          raise Error.new("#{filename}:#{number}: invalid task header. Expected 'name [executable]: dependencies'. " \
+                          "Use comma-separated tools, os:linux, os:macos, os:windows, or file:path")
+        end
+        # A linear check is cheaper for the usual short list. Index
+        # longer lists once, keeping all OS values in the same slot.
+        seen = conditions.to_set if conditions.size == 4
+        os = value.starts_with?("os:")
+        duplicate = seen ? !seen.add?(value) : conditions.includes?(value)
+        if duplicate || (os && has_os)
+          raise Error.new("#{filename}:#{number}: duplicate or conflicting condition '#{value}'")
+        end
+        has_os ||= os
+        conditions << value
+      end
+      conditions
+    end
+
+    private def self.parse_check(task : Task, text : String, filename : String, number : Int32, body : Symbol) : String
       unless body == :empty
-        raise Error.new("#{location}: a '?' check is allowed only once, before the first command of '#{task.name}'")
+        raise Error.new("#{filename}:#{number}: a '?' check is allowed only once, before the first command of '#{task.name}'")
       end
       check = text.lstrip(" \t")
       if check.empty? || check.starts_with?('#')
-        raise Error.new("#{location}: missing check command. Write '? command' before the body")
+        raise Error.new("#{filename}:#{number}: missing check command. Write '? command' before the body")
       end
       check
     end
