@@ -16,6 +16,19 @@ describe Ruto::Profile do
     lines[4].should match(/Total\s+3\.00 s$/)
   end
 
+  it "keeps sub-millisecond rounding and padding consistent across the display threshold" do
+    profile = Ruto::Profile.new
+    output = IO::Memory.new
+    times = [0, 4999, 5000, 5001, 12000]
+    times.each { |ns| profile.record("build", ns.nanoseconds, :completed) }
+    profile.report(output, Ruto::Style.new(output), 1.millisecond)
+    lines = output.to_s.lines
+    times.each_with_index do |ns, i|
+      duration = Ruto::Style.duration(ns.nanoseconds.total_milliseconds).rjust(10)
+      lines[i + 1].should start_with("  build  #{duration}")
+    end
+  end
+
   it "writes every step once across report buffers, followed by the total" do
     profile = Ruto::Profile.new
     2000.times { |i| profile.record("step#{i}", 1.millisecond, :completed) }
