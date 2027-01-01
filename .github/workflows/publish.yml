@@ -73,6 +73,14 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*
           fi
+  ghcr:
+    needs: release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-ghcr.yml
+    with:
+      version: ${{ github.ref_name }}
   homebrew:
     needs: release
     runs-on: ubuntu-24.04

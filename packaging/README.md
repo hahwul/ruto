@@ -10,9 +10,9 @@ for packaging changes on `main` and pull requests, version tags, and manual
 
 Pushing a `vVERSION` tag matching `shard.yml` also calls
 [Publish Ruto](../.github/workflows/publish.yml). After all packages and checksums
-are ready, it creates a GitHub Release and independently publishes Homebrew,
-AUR and Chocolatey packages. Branch and pull request builds only upload
-artifacts. No credential is needed to build locally.
+are ready, it creates a GitHub Release and independently publishes to Homebrew,
+AUR, Chocolatey and GHCR. The Packages workflow only uploads artifacts on
+branches and pull requests. No credential is needed to build locally.
 
 To retry publication, run **Publish Ruto** on the version tag and provide the
 successful **Packages** run ID. It verifies the tag, source revision, workflow,
@@ -25,12 +25,30 @@ assets on an existing release.
 | Arch User Repository | `ruto`, x86_64 and aarch64 | `AUR_SSH_PRIVATE_KEY` |
 | Homebrew | `hahwul/homebrew-ruto`, formula `ruto` | `RUTO_PUBLISH_TOKEN` |
 | Chocolatey | `ruto`, x86_64 | `CHOCOLATEY_KEY` |
+| GitHub Container Registry | `ghcr.io/hahwul/ruto`, linux/amd64 and linux/arm64 | Built-in `GITHUB_TOKEN` with `packages: write` |
 
 Store ownership and approval are managed separately from these workflows.
 
 The amd64 and arm64 `.snap` files are distributed only through GitHub Releases.
 Snap Store uploads are disabled. Ruto uses classic confinement because tasks
 launch host executables and use host projects.
+
+## Container images
+
+[GHCR Publish](../.github/workflows/publish-ghcr.yml) builds `:main` from
+source when the CLI, version, Docker recipe or workflow changes on `main`.
+For releases, each native runner verifies its Linux archive against
+`SHA256SUMS` and uses the packaged executable in the Alpine image. Both
+images must pass `ruto --version` before the workflow publishes a shared tag.
+
+The latest GitHub release gets the full version, minor version and `latest`
+tags (for example, `0.1.0`, `0.1` and `latest`). To publish an existing release
+without resubmitting other packages, run **GHCR Publish** on `main` with its
+version. An older release gets only its full version tag.
+
+```sh
+gh workflow run publish-ghcr.yml --ref main -f version=v0.1.0
+```
 
 ## Local builds
 

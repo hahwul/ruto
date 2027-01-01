@@ -4,7 +4,7 @@ title = "Installation"
 description = "Install Ruto with Homebrew, a Linux package, Chocolatey or a standalone binary. Build from source or add Ruto to a Crystal project."
 +++
 
-Use [Homebrew](#homebrew) on macOS or Linux, a [Linux package](#linux-packages) for your distribution, or [Chocolatey on Windows](#windows). You can also [download an archive](#standalone-archives) or [build from source](#build-from-source).
+Use [Homebrew](#homebrew) on macOS or Linux, a [Linux package](#linux-packages) for your distribution, or [Chocolatey on Windows](#windows). You can also [download an archive](#standalone-archives), [build from source](#build-from-source) or [run Ruto in Docker](#docker).
 
 ## Homebrew
 
@@ -152,16 +152,20 @@ bin/ruto --version
 
 ## Docker
 
-Build the image locally from the root of a [Ruto checkout](https://github.com/hahwul/ruto).
+The [GitHub Container Registry image](https://github.com/hahwul/ruto/pkgs/container/ruto) supports Linux on amd64 and arm64. Run these commands from a project with a Rutofile to lint it and inspect its tasks.
+
+```sh
+docker run --rm -v "$PWD:/work:ro" ghcr.io/hahwul/ruto:latest --lint
+docker run --rm -v "$PWD:/work:ro" ghcr.io/hahwul/ruto:latest --doctor
+```
+
+Ruto sees the tools installed inside the container. The project is mounted read-only at `/work`. Remove `:ro` for tasks that write files.
+
+Use `0.1.0` to pin a release, `0.1` to follow patch releases in that series, or `main` for the development build. To build the image locally, run this from the root of a [Ruto checkout](https://github.com/hahwul/ruto).
 
 ```sh
 docker build -f packaging/docker/Dockerfile -t ruto:local .
-```
-
-From a project with a Rutofile, mount the project at `/work` and inspect its tasks. Ruto sees the tools installed inside the container.
-
-```sh
-docker run --rm -v "$PWD:/work" ruto:local --doctor
+docker run --rm ruto:local --version
 ```
 
 ## Verify the installation
@@ -174,7 +178,7 @@ ruto --version
 
 For a local build or Shards install, run `bin/ruto --version` from the project root. To use `ruto` in the quick start, run `export PATH="$PWD/bin:$PATH"` there before changing directories. This applies only to the current shell.
 
-For Docker, use `docker run --rm ruto:local --version`.
+For Docker, use `docker run --rm ghcr.io/hahwul/ruto:latest --version`.
 
 You should see `ruto` followed by the version number. If your shell can't find `ruto`, add the directory containing the binary to your `PATH` and reopen your terminal.
 

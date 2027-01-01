@@ -46,6 +46,16 @@ choco install ruto
 
 You can also [download and verify](https://ruto.hahwul.com/installation/#windows) `ruto-v*-windows-x86_64.exe`, rename it to `ruto.exe` and put it on your `PATH`. Tasks need Git for Windows or another `sh.exe` on your `PATH`.
 
+### Docker
+
+To lint a project with the [Linux amd64 or arm64 image](https://github.com/hahwul/ruto/pkgs/container/ruto), run this from the directory containing its Rutofile.
+
+```sh
+docker run --rm -v "$PWD:/work:ro" ghcr.io/hahwul/ruto:latest --lint
+```
+
+Ruto discovers tools inside the container. See the [Docker guide](https://ruto.hahwul.com/installation/#docker) for version tags and local builds.
+
 ### From source
 
 On macOS or Linux with [Crystal](https://crystal-lang.org/install/) 1.22.3 or newer and Shards, build and install Ruto under `$HOME/.local`.
@@ -62,7 +72,7 @@ Add the `export` line to your shell profile to keep Ruto on your `PATH`.
 
 For a local build, run `shards build --release` to create `bin/ruto`. To use it in the examples below, run `export PATH="$PWD/bin:$PATH"` from the checkout before changing directories. This applies only to the current shell.
 
-The [installation guide](https://ruto.hahwul.com/installation/) covers custom prefixes, project-local Shards installs and Docker. To build release packages, see [packaging](packaging/README.md).
+The [installation guide](https://ruto.hahwul.com/installation/) covers custom prefixes and project-local Shards installs. To build release packages, see [packaging](packaging/README.md).
 
 ## Quick start
 
