@@ -205,6 +205,14 @@ describe Ruto::Resolver do
     plan.steps.last.task.commands.first.text.should eq("echo remote")
   end
 
+  it "retains pinned options when a requested task is reached as a prerequisite first" do
+    tasks = Ruto::Parser.parse("all [cc]: build\nbuild [ld]:\n  ld\nbuild [cc]:\n  cc")
+    resolver = Ruto::Resolver.new(tasks, simulate: Set{"ld", "cc"})
+    pinned = resolver.resolve(%w[all build], "cc")
+    pinned.steps.map(&.task.condition).should eq(%w[cc cc])
+    resolver.resolve("all").steps.first.task.condition.should eq("ld")
+  end
+
   it "visits shared dependencies once in left-to-right, depth-first order" do
     tasks = Ruto::Parser.parse(<<-RUTO)
       all: b a b

@@ -7,10 +7,11 @@ module Ruto
     # Resume the current candidate after visiting one of its prerequisites.
     private class Frame
       getter name : String
+      getter options : Array(Task)
       getter candidate = 0
       property dependency = 0
 
-      def initialize(@name)
+      def initialize(@name, @options)
       end
 
       def reject : Nil
@@ -303,10 +304,10 @@ module Ruto
         return chosen
       end
       return if @unavailable.includes?(root)
-      stack = [Frame.new(root)]
+      stack = [Frame.new(root, candidates(root))]
       active = Set{root}
       while frame = stack.last?
-        task = candidates(frame.name)[frame.candidate]?
+        task = frame.options[frame.candidate]?
         if task
           if frame.dependency.zero? && !available?(task)
             frame.reject
@@ -343,8 +344,8 @@ module Ruto
       raise ex
     end
 
-    private def require_defined(task : Task, name : String) : Nil
-      unless @candidates.has_key?(name)
+    private def require_defined(task : Task, name : String) : Array(Task)
+      @forced[name]? || @candidates[name]? || begin
         hint = Ruto.dependency_hint(name, @candidates, @aliases, @hints)
         raise Error.new("#{task.location}: undefined task '#{name}' required by '#{task.name}'. " \
                         "Define '#{name}:' or correct the dependency.#{hint}")
@@ -353,12 +354,12 @@ module Ruto
 
     private def visit_dependency(task : Task, name : String, stack : Array(Frame), active : Set(String)) : Nil
       return if @selected.has_key?(name) || @unavailable.includes?(name)
-      require_defined(task, name)
+      options = require_defined(task, name)
       unless active.add?(name)
         path = stack.map(&.name).push(name).join(" -> ")
         raise Error.new("#{task.location}: circular dependency: #{path}. Remove a dependency from this cycle")
       end
-      stack << Frame.new(name)
+      stack << Frame.new(name, options)
     end
 
     private def file_available?(path : String) : Bool
