@@ -158,11 +158,17 @@ module Ruto
     # Buffer matches until the entire file has passed syntax validation.
     private def self.suggest_tasks(io, label, prefix, tool, docs) : Nil
       choices = {} of String => String?
-      Parser.each_task(io, label, include_commands: false) do |task|
-        next unless task.name.starts_with?(prefix) && (!tool || task.tools.includes?(tool))
+      # A route matching --using may precede the alias declaration.
+      aliases = Parser.each_task(io, label, include_commands: false) do |task|
+        next unless tool ? task.tools.includes?(tool) : task.name.starts_with?(prefix)
         choices[task.name] ||= task.doc
       end
+      aliases.each do |other, name|
+        next unless other.starts_with?(prefix) && (!tool || choices.has_key?(name))
+        choices[other] = "Alias for #{name}"
+      end
       choices.each do |name, doc|
+        next unless name.starts_with?(prefix)
         STDOUT << name
         if docs && doc
           STDOUT << '\t' << description(doc)
@@ -190,12 +196,24 @@ module Ruto
         partial = suffix.lstrip
         inline += prefix.byte_slice(0, prefix.bytesize - partial.bytesize)
       end
-      choices = Set(String).new
       # --using pins all named targets, while simulations also affect
       # prerequisites and must offer tools from the entire project.
+      # Read again only for an aliased target, which may be declared after
+      # its first route. Ignore unrelated tasks when ordering suggestions.
+      choices, aliases = tool_choices(io, label, targets, partial, excluded)
+      if targets && targets.any? { |name| aliases.has_key?(name) }
+        canonical = targets.map { |name| aliases[name]? || name }.to_set
+        io.rewind
+        choices, _ = tool_choices(io, label, canonical, partial, excluded)
+      end
+      choices.each { |name| STDOUT << inline << name << '\n' }
+    end
+
+    private def self.tool_choices(io, label, targets, partial, excluded)
+      choices = Set(String).new
       target_count = targets.try(&.size) || 0
       matches = {} of String => Set(String) if target_count > 1
-      Parser.each_task(io, label, include_commands: false) do |task|
+      aliases = Parser.each_task(io, label, include_commands: false) do |task|
         next if task.conditions.empty?
         next if targets && !targets.empty? && !targets.includes?(task.name)
         task.tools.each do |choice|
@@ -204,10 +222,8 @@ module Ruto
           (matches[choice] ||= Set(String).new) << task.name if matches
         end
       end
-      choices.each do |name|
-        next if matches && matches[name].size != target_count
-        STDOUT << inline << name << '\n'
-      end
+      choices.reject! { |name| matches[name].size != target_count } if matches
+      {choices, aliases}
     end
 
     private BASH = <<-'SCRIPT'

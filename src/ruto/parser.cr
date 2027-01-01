@@ -14,14 +14,32 @@ module Ruto
     # A task name retains the commands for all candidates of that task only.
     def self.parse(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool | String = true) : Array(Task)
       tasks = [] of Task
-      each_task(source, filename, include_commands: include_commands) { |task| tasks << task }
+      aliases = each_task(source, filename, include_commands: include_commands) { |task| tasks << task }
+      # An alias can first appear on the last route. Revisit only alias
+      # inspections so --show still discards unrelated command bodies.
+      if include_commands.is_a?(String) && (target = aliases[include_commands]?)
+        source.rewind if source.is_a?(IO)
+        tasks.clear
+        aliases = each_task(source, filename, include_commands: target) { |task| tasks << task }
+      end
+      # Resolve forward references after the last declaration. Formatting
+      # uses each_task directly and keeps the spelling from the source.
+      unless aliases.empty?
+        tasks.each { |task| task.dependencies.map! { |dep| aliases[dep]? || dep } }
+      end
       tasks
     end
 
     def self.listing(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool = false) : TaskList
       list = TaskList.new
-      each_task(source, filename, include_commands: include_commands) do |task|
+      aliases = each_task(source, filename, include_commands: include_commands) do |task|
         list.add(task, keep_candidate: include_commands)
+      end
+      aliases.each { |other, name| list.add_alias(name, other) }
+      if include_commands && !aliases.empty?
+        list.candidates.each_value do |variants|
+          variants.each { |task| task.dependencies.map! { |dep| aliases[dep]? || dep } }
+        end
       end
       list
     end
@@ -40,13 +58,16 @@ module Ruto
 
     # Inspection still validates the whole file. Track the position in the
     # body independently so it need not retain any shell text or locations.
-    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String, formatter = nil, & : Task ->) : Nil
+    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String, formatter = nil, & : Task ->) : Hash(String, String)
       current = nil
       keep_commands = false
       body = :empty
       indent = nil
       comments = [] of String
       groups = nil
+      pending_aliases = nil
+      aliases = {} of String => String
+      names = Set(String).new
       # Formatting needs the original line ending for a byte-exact check.
       source.each_line(chomp: formatter.nil?).with_index(1) do |raw, number|
         line = formatter && raw.ends_with?('\n') ? raw.chomp : raw
@@ -64,6 +85,12 @@ module Ruto
               raise Error.new("#{filename}:#{number}: invalid group name. Use '# @group Development' above a task")
             end
             (groups ||= [] of String) << group
+          elsif comment == "@alias" || comment.starts_with?("@alias ") || comment.starts_with?("@alias\t")
+            other = comment.lchop("@alias").strip
+            unless valid_name?(other)
+              raise Error.new("#{filename}:#{number}: invalid alias. Use '# @alias b' above a task")
+            end
+            (pending_aliases ||= {} of String => Int32)[other] = number
           else
             comments << comment
           end
@@ -75,13 +102,27 @@ module Ruto
           formatter.try &.line(raw, line, width)
           comments.clear
           groups = nil
+          pending_aliases = nil
           next
         end
 
         if width.zero?
           yield finish(current, body) if current
           doc = comments.size > 1 ? comments.join(' ').strip.presence : comments.first?.try(&.presence)
-          current = parse_header(line, "#{filename}:#{number}", doc, groups)
+          current = parse_header(line, "#{filename}:#{number}", doc, groups, pending_aliases.try(&.keys))
+          if owner = aliases[current.name]?
+            raise Error.new("#{current.location}: task '#{current.name}' conflicts with an alias for '#{owner}'")
+          end
+          names << current.name
+          pending_aliases.try &.each do |other, line_number|
+            if names.includes?(other)
+              raise Error.new("#{filename}:#{line_number}: alias '#{other}' conflicts with a task name")
+            end
+            if (owner = aliases[other]?) && owner != current.name
+              raise Error.new("#{filename}:#{line_number}: alias '#{other}' already belongs to '#{owner}'")
+            end
+            aliases[other] = current.name
+          end
           keep_commands = include_commands.is_a?(String) ? include_commands == current.name : include_commands
           body = :empty
           indent = nil
@@ -113,8 +154,10 @@ module Ruto
         formatter.try &.line(raw, line, width, width.zero? ? current : nil)
         comments.clear
         groups = nil
+        pending_aliases = nil
       end
       yield finish(current, body) if current
+      aliases
     end
 
     private def self.finish(task : Task, body : Symbol) : Task
@@ -124,7 +167,7 @@ module Ruto
       task
     end
 
-    private def self.parse_header(text : String, location : String, doc : String?, groups : Array(String)?) : Task
+    private def self.parse_header(text : String, location : String, doc : String?, groups : Array(String)?, aliases : Array(String)?) : Task
       header = text.partition('#').first
       # A name followed directly by a colon needs no captures. Both forms
       # share the same dependency parsing and validation below.
@@ -161,7 +204,7 @@ module Ruto
           raise Error.new("#{location}: invalid dependency '#{dep}'. Separate task names with spaces")
         end
       end
-      Task.new(name, conditions, dependencies, location, doc, groups)
+      Task.new(name, conditions, dependencies, location, doc, groups, aliases)
     end
 
     private def self.parse_check(task : Task, text : String, location : String, body : Symbol) : String

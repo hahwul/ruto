@@ -103,17 +103,21 @@ module Ruto
     getter location : String
     getter doc : String?
     getter groups : Array(String)?
+    getter aliases : Array(String)?
     property check : Command?
     getter commands : Array(Command) { Array(Command).new(1) }
 
-    def initialize(@name, @conditions, @dependencies, @location, @doc = nil, @groups = nil)
+    def initialize(@name, @conditions, @dependencies, @location, @doc = nil, @groups = nil, @aliases = nil)
       @os = @conditions.find(&.starts_with?("os:")).try &.lchop("os:")
     end
 
-    def self.by_name(tasks : Array(Task)) : Hash(String, Array(Task))
+    def self.by_name(tasks : Array(Task), aliases : Hash(String, String)? = nil) : Hash(String, Array(Task))
       # Most names have a single declaration. Grow only for alternatives.
       groups = {} of String => Array(Task)
-      tasks.each { |task| groups.put_if_absent(task.name) { Array(Task).new(1) } << task }
+      tasks.each do |task|
+        groups.put_if_absent(task.name) { Array(Task).new(1) } << task
+        task.aliases.try &.each { |other| aliases[other] = task.name } if aliases
+      end
       groups
     end
 

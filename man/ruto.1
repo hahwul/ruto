@@ -57,6 +57,19 @@ line per group in the comment block immediately above a task.
 All declarations of a task share their groups.
 Ungrouped tasks appear first.
 .Pp
+Use one
+.Ql # @alias NAME
+line per alias in the same comment block.
+Aliases follow task naming rules and apply to every route for that task.
+They may appear in dependencies and on the command line.
+An alias cannot match a task name or belong to two different tasks.
+For example, with
+.Ql # @alias b
+above build,
+.Ql ruto b \-\- \-\-release
+passes the same arguments as
+.Ql ruto build \-\- \-\-release .
+.Pp
 Each task has a name, optional conditions, a colon, and optional dependencies.
 Indent command lines consistently.
 A leading question mark checks whether the task is satisfied after prerequisites
@@ -86,7 +99,7 @@ Use "$@" to forward them.
 Bypass discovery and read Ruto syntax from the given file.
 .It Fl l , Fl Fl list
 List tasks by group in declaration order.
-Add --json for one entry per task with its groups and all candidates.
+Add --json for one entry per task with its aliases, groups and all candidates.
 .It Fl Fl groups
 List group names, one per line or as a JSON array with --json.
 .It Fl Fl group Ar name

@@ -27,7 +27,7 @@ module Ruto
 
     def all(name : String, resolver : Resolver) : Int32
       routes = resolver.all_routes(name)
-      walk([name]) do |node|
+      walk([resolver.canonical(name)]) do |node|
         if route = node.route
           task = route.task
           label = task.condition.try { |condition| "[#{condition}]" } || "[unconditional]"

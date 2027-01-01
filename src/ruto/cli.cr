@@ -127,11 +127,13 @@ module Ruto
         end
         indent = label ? "  " : ""
         # A single very long name should not pad every other line.
-        width = names.max_of? { |name| name.size <= LIST_COLUMN_LIMIT ? name.size : 0 } || 0
-        names.each do |name|
-          @output << indent << @style.accent(name)
+        labels = names.map { |name| list.label(name) }
+        width = labels.max_of? { |text| text.size <= LIST_COLUMN_LIMIT ? text.size : 0 } || 0
+        names.each_with_index do |name, i|
+          text = labels[i]
+          @output << indent << @style.accent(text)
           if doc = list.descriptions[name]
-            @output << " " * (Math.max(0, width - name.size) + 2) << doc
+            @output << " " * (Math.max(0, width - text.size) + 2) << doc
           end
           @output.puts
         end
@@ -192,7 +194,7 @@ module Ruto
         opts.on("--verbose", "Show choices, commands, and elapsed time") { @verbose = true }
         opts.on("--profile", "Report task times and total execution time on stderr") { @profile = true }
         opts.on("--json", "Print listings, --dry-run or --doctor as JSON") { @json = true }
-        opts.on("-l", "--list", "List task names and descriptions (default)") { mode(:list) }
+        opts.on("-l", "--list", "List tasks, aliases and descriptions (default)") { mode(:list) }
         opts.on("--groups", "List group names in declaration order") { mode(:groups) }
         opts.on("--group NAME", "Show only tasks in NAME without running them") do |name|
           raise Error.new("missing group name. Use --group NAME") if name.blank? || name.starts_with?('-')

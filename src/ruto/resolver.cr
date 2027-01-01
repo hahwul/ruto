@@ -20,6 +20,7 @@ module Ruto
     end
 
     @candidates : Hash(String, Array(Task))
+    @aliases = {} of String => String
     @forced = {} of String => Array(Task)
     @selected = {} of String => Task
     @unavailable = Set(String).new
@@ -32,7 +33,11 @@ module Ruto
     def initialize(tasks : Array(Task), @path : String? = ENV["PATH"]?,
                    @simulate : Set(String)? = nil, @without : Set(String)? = nil, @os : String = HOST_OS,
                    @file : String? = nil)
-      @candidates = Task.by_name(tasks)
+      @candidates = Task.by_name(tasks, @aliases)
+    end
+
+    def canonical(name : String) : String
+      @aliases[name]? || name
     end
 
     def invocation(*, inspection = false) : String
@@ -71,9 +76,10 @@ module Ruto
 
     def resolve(names : Array(String), using_tool : String? = nil, arguments = [] of String, *, explain = true) : ExecutionPlan
       with_selections(names, using_tool) do |roots, selected|
+        last = canonical(names.last)
         reported = Set(String).new
         ExecutionPlan.new(roots, selected) do |task|
-          args = task.name == names.last && !arguments.empty? ? arguments : nil
+          args = task.name == last && !arguments.empty? ? arguments : nil
           forced = @forced.has_key?(task.name) ? using_tool : nil
           # Normal execution never prints rejected routes. Avoid probing tools
           # skipped by short-circuit conditions just to build an unused message.
@@ -90,7 +96,7 @@ module Ruto
       raise Error.new("expected at least one task") if names.empty?
       reset
       # Pin all explicit targets before visiting any dependency.
-      roots = names.uniq
+      roots = @aliases.empty? ? names.uniq : names.map { |name| canonical(name) }.uniq!
       roots.each do |name|
         options = candidates(name)
         if using_tool
@@ -125,6 +131,7 @@ module Ruto
     # Evaluate every candidate, but a winner or an invalid definition ends
     # automatic selection. Later candidates remain useful for diagnostics.
     def each_candidate(name : String, & : Route ->) : Nil
+      name = canonical(name)
       reset
       reported = Set(String).new
       invalid = {} of String => String
@@ -167,6 +174,7 @@ module Ruto
     # The full tree includes disabled alternatives as well as chosen paths.
     # Validate the graph first, then use the execution resolver for decisions.
     def all_routes(root : String) : Hash(String, Array(Route))
+      root = canonical(root)
       reset
       candidates(root)
       order = Ruto.dependency_order(@candidates, [root]) do |task, path|

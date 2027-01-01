@@ -13,6 +13,7 @@ module Ruto
               json.field "name", name
               json.field "description", list.descriptions[name]
               json.field "groups", list.groups_for(name)
+              json.field "aliases", list.aliases_for(name)
               json.field "candidates" do
                 json.array do
                   variants.each do |task|
@@ -83,7 +84,7 @@ module Ruto
       plan = @resolver.resolve(name, using_tool, explain: false)
       # The single root follows its dependencies in execution order.
       root = plan.steps.last
-      @output.puts "#{@style.accent(name)} → #{@style.success(root.task.condition || "unconditional")}"
+      @output.puts "#{@style.accent(root.task.name)} → #{@style.success(root.task.condition || "unconditional")}"
       reported = Set(String).new
       explain(root, reported)
       return if plan.steps.size == 1
@@ -109,6 +110,7 @@ module Ruto
     end
 
     def show(name : String, advice = false) : Int32
+      name = @resolver.canonical(name)
       command_prefix = @style.command_prefix
       invalid = false
       index = 0
@@ -245,7 +247,7 @@ module Ruto
                 problem = routes.find(&.invalid)
                 invalid = !problem.nil?
                 reason = (problem || routes.first).blockers.first? if invalid || !winner
-                diagnostic(json, target, winner, invalid, reason, routes)
+                diagnostic(json, routes.first.task.name, winner, invalid, reason, routes)
               end
             end
           end

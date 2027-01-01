@@ -205,6 +205,27 @@ The [Node.js](examples/node/Rutofile), [Python](examples/python/Rutofile) and [G
 
 `ruto --fmt` normalizes header spacing, four-space indentation, check markers and LF line endings. It preserves comments and shell text, including trailing command whitespace. It validates syntax before writing. `ruto --fmt --check` leaves the file untouched and returns 2 when formatting is needed.
 
+## Task aliases
+
+Use `# @alias NAME` directly above a task to give it a shorter name. Repeat the annotation for more aliases.
+
+```text
+# @alias b
+# @alias compile
+# Build the app.
+build [crystal]:
+    crystal build src/app.cr "$@"
+
+build [docker]:
+    docker compose run --rm build "$@"
+
+check: b
+```
+
+`ruto b -- --release` and `ruto compile -- --release` work just like `ruto build -- --release`. Each alias covers every implementation, so `ruto --using docker b` selects the Docker route. Dependencies can use aliases too. Running `ruto check build` builds the app once.
+
+Aliases follow the same case-sensitive naming rules as tasks. Each alias must belong to one task and cannot be a task name. Repeating an alias for the same task is fine. The list shows `build (b, compile)`, and shell completion suggests all three names.
+
 ## Task groups
 
 Add `# @group NAME` to the comment block immediately above a task. Use one line per group. Other lines in the block describe the task.
@@ -393,7 +414,7 @@ Times vary by machine. Each row measures the task's own check and commands. Shar
 | `ruto`, `ruto -l`, `ruto --list` | List tasks and descriptions by group in declaration order |
 | `ruto --groups [--json]` | List group names, one per line or as a JSON array |
 | `ruto --group NAME [--json]` | List tasks in one group without running them |
-| `ruto --list --json` | Export names, descriptions, groups and ordered candidates |
+| `ruto --list --json` | Export names, aliases, descriptions, groups and ordered candidates |
 | `ruto --init` | Create a two-line Rutofile in the current directory or at `-f FILE` |
 | `ruto --fmt [--check]` | Format the project file or check its formatting |
 | `ruto TASK...` | Run one or more tasks and their dependencies |
@@ -427,7 +448,7 @@ Use `-f FILE` to bypass discovery and read a relative or absolute path. The file
 
 Task processes inherit stdin, stdout, and stderr. Ruto writes progress and errors to stderr so task output can be piped. It suggests close matches for misspelled tasks, conditions, and options.
 
-`--list --json` returns an array in declaration order with one entry per task name. Each entry has `name`, nullable `description`, a `groups` array (empty for ungrouped tasks), and `candidates`. Filtering with `--group NAME` keeps all groups and candidates of each matching task. Each candidate includes `location`, `description`, `conditions`, `dependencies`, nullable `check`, and `commands`. This output is independent of tool availability and never contains Ruto's ANSI formatting. It includes the literal command text, as does verbose mode.
+`--list --json` returns an array in declaration order with one entry per task name. Each entry has `name`, nullable `description`, and arrays for `aliases`, `groups` and `candidates`. Filtering with `--group NAME` keeps all aliases, groups and candidates of each matching task. Each candidate includes `location`, `description`, `conditions`, `dependencies`, nullable `check`, and `commands`. This output is independent of tool availability and never contains Ruto's ANSI formatting. It includes the literal command text, as does verbose mode.
 
 Ruto automatically colors task names and status messages on compatible terminals. It checks stdout and stderr separately, so redirected output stays plain even when diagnostics use color. Set `NO_COLOR=1` to disable colors, for example `NO_COLOR=1 ruto --list`. Ruto also disables colors when `TERM=dumb`. Shell completion scripts and suggestions always use plain text. Task commands control their own output.
 

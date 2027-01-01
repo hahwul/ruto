@@ -15,6 +15,7 @@ deps [shards]:
     shards install
 
 # @group Development
+# @alias b
 # Build bin/ruto with Shards or the standalone compiler.
 build [crystal]: deps
     shards build "$@"
@@ -25,6 +26,7 @@ build [crystal]:
     crystal build src/ruto.cr -o bin/ruto "$@"
 
 # @group Development
+# @alias t
 # Run specs. Use -- ./file.cr for a path in your directory.
 test [crystal]:
     case "$1" in ./*|../*) cd "${RUTO_INVOCATION_DIR:-.}" || exit 1 ;; esac; crystal spec "$@"

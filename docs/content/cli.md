@@ -6,11 +6,13 @@ description = "List, inspect, simulate and run tasks from the terminal."
 
 Run `ruto` to list tasks. Run `ruto build test` to plan both tasks together. Only the last target receives arguments after `--`.
 
+You can use a [task alias](/rutofile/#task-aliases) anywhere you would type a task name. JSON reports keep the spelling you entered in `targets` (dry run) or `target` (doctor). Steps, dependencies and task records use the declared task name.
+
 ## Inspect a project
 
 - `ruto --groups` lists the group names in declaration order. Add `--json` for a JSON array.
 - `ruto --group Development` shows one group. Quote names containing spaces. Press Tab after `--group ` to complete a name.
-- `ruto --list --json` prints one entry per task with its `groups` array and all candidates. Add `--group NAME` to filter by membership without running commands.
+- `ruto --list --json` prints one entry per task with its `aliases` and `groups` arrays and all candidates. Add `--group NAME` to filter by membership without running commands.
 - `ruto --why build` explains the first runnable choice, earlier rejections and their dependencies. It stops at the winner and never starts a shell.
 - `ruto --show build` shows all candidates and their commands.
 - `ruto --doctor` lists tools and task availability. Blocked tasks show a cause for each of the first two routes, such as `missing tool 'shards'` or `blocked by 'deps'`.

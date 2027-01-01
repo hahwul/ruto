@@ -16,6 +16,29 @@ deps [shards]:
     shards install
 ```
 
+## Task aliases
+
+Add one `# @alias NAME` per line to the comment block directly above a task. A blank line ends the block.
+
+```rutofile
+# @alias t
+# @alias spec
+# Run the tests.
+test [crystal]:
+    crystal spec "$@"
+
+test [docker]:
+    docker compose run --rm test "$@"
+
+check: t
+```
+
+Use `ruto t -- --verbose` or `ruto spec -- --verbose` to pass the same arguments as `ruto test -- --verbose`. Both aliases cover all routes, including the Docker route. Try `ruto --dry-run --using docker t` to preview it.
+
+Aliases work in dependencies and inspection commands. Ruto runs each task once, even if you request both `check` and `test`. The list shows `test (t, spec)` and shell completion offers all three names.
+
+Alias names are case-sensitive and follow task naming rules. An alias cannot match a task name or belong to two different tasks. Repeating it for the same task is fine.
+
 ## Task groups
 
 Put `# @group NAME` in the comment block directly above a task. Repeat the annotation for each group. A blank line ends the block.
