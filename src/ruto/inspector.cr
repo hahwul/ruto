@@ -28,6 +28,7 @@ module Ruto
     end
 
     def self.plan_json(plan : ExecutionPlan, output : IO, targets, tools, without) : Nil
+      plan.steps.each { |step| validate_tool_path(step.executable) }
       JSON.build(output) do |json|
         json.object do
           json.field "targets", targets
@@ -51,6 +52,12 @@ module Ruto
         end
       end
       output.puts
+    end
+
+    protected def self.validate_tool_path(path : String?) : Nil
+      if path && !path.valid_encoding?
+        raise Error.new("--json requires UTF-8 executable paths. Check PATH")
+      end
     end
 
     protected def self.route_fields(json : JSON::Builder, task : Task) : Nil
@@ -156,24 +163,7 @@ module Ruto
     def doctor(tasks : Array(Task)) : Int32
       invalid = false
       blocked = false
-      statuses = String.build do |io|
-        @resolver.each_status do |name, task, error, reason|
-          io << "  " << @style.accent(name) << "  "
-          if error
-            invalid = true
-            io << @style.error("invalid") << " - " << error
-          elsif task
-            io << @style.success("available")
-            if condition = task.condition
-              io << " via " << condition
-            end
-          else
-            blocked = true
-            io << @style.warning("unavailable") << " - " << reason
-          end
-          io << '\n'
-        end
-      end
+      statuses = @resolver.each_status
       tools = declared_tools(tasks)
       @output.puts @style.accent("Tools") unless tools.empty?
       tools.each do |tool|
@@ -189,7 +179,22 @@ module Ruto
       end
       @output.puts unless tools.empty?
       @output.puts @style.accent("Tasks")
-      @output.print statuses
+      statuses.each do |(name, task, error, reason)|
+        @output << "  " << @style.accent(name) << "  "
+        if error
+          invalid = true
+          @output << @style.error("invalid") << " - " << error
+        elsif task
+          @output << @style.success("available")
+          if condition = task.condition
+            @output << " via " << condition
+          end
+        else
+          blocked = true
+          @output << @style.warning("unavailable") << " - " << reason
+        end
+        @output.puts
+      end
       @output.puts "\nTo inspect unavailable candidates, run\n  #{@resolver.invocation(inspection: true)} --show TASK" if blocked
       invalid ? 2 : 0
     end
@@ -204,7 +209,15 @@ module Ruto
       # Validate the requested name before writing any JSON. Only a focused
       # diagnosis inspects candidates after the winner, as in the text report.
       routes = [] of Resolver::Route
-      @resolver.each_candidate(target) { |route| routes << route } if target
+      if target
+        @resolver.each_candidate(target) { |route| routes << route }
+        names = @resolver.inspected_tools.to_a
+      else
+        statuses = @resolver.each_status
+        names = declared_tools(tasks)
+      end
+      # Report path errors before emitting the first byte of JSON.
+      names.each { |name| self.class.validate_tool_path(@resolver.executable(name)) }
       invalid = false
       JSON.build(@output) do |json|
         json.object do
@@ -218,23 +231,22 @@ module Ruto
           end
           json.field "tasks" do
             json.array do
-              if target
+              if statuses
+                statuses.each do |(name, task, error, reason)|
+                  invalid ||= !error.nil?
+                  diagnostic(json, name, task, !error.nil?, error || reason)
+                end
+              else
                 winner = routes.find(&.selected).try(&.task)
                 problem = routes.find(&.invalid)
                 invalid = !problem.nil?
                 reason = (problem || routes.first).blockers.first? if invalid || !winner
                 diagnostic(json, target, winner, invalid, reason, routes)
-              else
-                @resolver.each_status do |name, task, error, reason|
-                  invalid ||= !error.nil?
-                  diagnostic(json, name, task, !error.nil?, error || reason)
-                end
               end
             end
           end
           json.field "tools" do
             json.array do
-              names = target ? @resolver.inspected_tools : declared_tools(tasks)
               names.each do |name|
                 path = @resolver.executable(name)
                 json.object do

@@ -72,6 +72,46 @@ describe "ruto --why" do
 end
 
 describe "ruto --doctor --json" do
+  {% if flag?(:linux) %}
+    it "rejects non-UTF-8 tool paths before writing JSON without affecting execution" do
+      Project.open("safe:\n  :\nother [cc]:\n  echo ok") do |project|
+        project.tool("cc")
+        path = File.join(project.dir, "tools\xFF")
+        File.symlink(project.path, path)
+        [%w[--doctor --json], %w[--doctor other --json], %w[--dry-run other --json]].each do |args|
+          result = project.run(args, path: path)
+          result.code.should eq(2)
+          result.output.should be_empty
+          result.error.should contain("UTF-8 executable paths")
+        end
+        project.run("--doctor", "safe", "--json", path: path).code.should eq(0)
+        project.run("--dry-run", "safe", "--json", path: path).code.should eq(0)
+        project.run("--doctor", "--json", "--tools", "cc", path: path).code.should eq(0)
+        project.run("other", path: path).output.should eq("ok\n")
+      end
+    end
+
+    it "rejects a non-UTF-8 discovered location and accepts a relative filename" do
+      Project.open do |project|
+        dir = File.join(project.dir, "app\xFF")
+        child = File.join(dir, "child")
+        Dir.mkdir_p(child)
+        File.write(File.join(dir, "Rutofile"), "run:\n  echo hi\n")
+        [%w[--list --json], %w[--doctor --json], %w[--dry-run run --json]].each do |args|
+          result = project.run(args, cwd: child)
+          result.code.should eq(2)
+          result.output.should be_empty
+          result.error.should contain("UTF-8 Rutofile path")
+          relative = project.run(["-f", "../Rutofile"] + args, cwd: child)
+          relative.code.should eq(0)
+          relative.output.should contain("../Rutofile:1")
+        end
+        project.run("--groups", "--json", cwd: child).output.should eq("[]\n")
+        project.run("run", cwd: child).output.should eq("hi\n")
+      end
+    end
+  {% end %}
+
   it "exports the project inventory with real paths, selections and immediate blockers" do
     Project.open(Project::EXAMPLE) do |project|
       project.tool("crystal")

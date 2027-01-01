@@ -199,20 +199,24 @@ module Ruto
     # Share decisions across the inventory. Full plans for every root would
     # repeatedly traverse the same dependency chains.
     def each_status(& : String, Task?, String?, String? ->) : Nil
+      each_status.each { |status| yield *status }
+    end
+
+    # Start one inventory now, but evaluate tasks lazily so a caller can
+    # inspect tools first and reuse those PATH lookups for every task.
+    def each_status
       reset
       invalid = {} of String => String
-      @candidates.each_key do |name|
+      @candidates.each_key.map do |name|
         if origin = invalid[name]?
-          yield name, nil, "see '#{origin}'", nil
-          next
+          next {name, nil, "see '#{origin}'", nil}
         end
         begin
           task = choose(name, invalid)
         rescue ex : Error
-          yield name, nil, ex.message, nil
-          next
+          next {name, nil, ex.message, nil}
         end
-        yield name, task, nil, task ? nil : blocker_summary(name)
+        {name, task, nil, task ? nil : blocker_summary(name)}
       end
     end
 
