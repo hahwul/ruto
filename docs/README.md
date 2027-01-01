@@ -19,7 +19,9 @@ certificate is ready.
 
 The [symbol](static/favicon.svg), [white wordmark](static/logo.svg), [black wordmark](static/logo-light.svg), [mascot](static/art/ember.webp) and [link preview](static/art/ember-card.png) ship with regular builds. The SVGs have transparent backgrounds. Use the white lettering on dark surfaces and the black lettering on light surfaces.
 
-The shared palette and lettering live in `static/styles/ember.css`. The homepage uses `templates/partials/ember.html` and `static/styles/ember-home.css`. Use `toc = true` in the front matter for longer articles.
+The shared palette and lettering live in `static/styles/ember.css`. Use `toc = true` in the front matter for longer articles.
+
+The homepage uses [Ember's template](templates/partials/ember.html), [styles](static/styles/ember-home.css) and [interactions](static/ember.js). The eyes and plug effects use the mascot's 1254 × 1254 coordinates. If you replace the artwork, check the SVG masks and plug positions against the new image.
 
 ## Working on the site
 
