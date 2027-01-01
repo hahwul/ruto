@@ -93,15 +93,15 @@ module Ruto
           formatter.try &.line(raw, line, 0)
           # Annotations still affect names and validation in every mode.
           next if !include_docs && !line.includes?('@')
-          comment = line.lchop('#').strip
+          comment = comment_value(line, 1)
           if comment == "@group" || comment.starts_with?("@group ") || comment.starts_with?("@group\t")
-            group = comment.lchop("@group").strip
+            group = comment_value(comment, "@group".bytesize)
             if group.empty? || group.starts_with?('-') || group.matches?(/[[:cntrl:]]/)
               raise Error.new("#{filename}:#{number}: invalid group name. Use '# @group Development' above a task")
             end
             (groups ||= [] of String) << group
           elsif comment == "@alias" || comment.starts_with?("@alias ") || comment.starts_with?("@alias\t")
-            other = comment.lchop("@alias").strip
+            other = comment_value(comment, "@alias".bytesize)
             unless valid_name?(other)
               raise Error.new("#{filename}:#{number}: invalid alias. Use '# @alias b' above a task")
             end
@@ -175,6 +175,15 @@ module Ruto
       end
       yield finish(current, body) if current
       aliases
+    end
+
+    # Skip common padding before taking a slice, then let strip handle
+    # any Unicode whitespace and trailing spaces.
+    private def self.comment_value(text : String, start : Int32) : String
+      while start < text.bytesize && text.byte_at(start).in?(' '.ord, '\t'.ord)
+        start += 1
+      end
+      text.byte_slice(start).strip
     end
 
     private def self.finish(task : Task, body : Symbol) : Task

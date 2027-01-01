@@ -152,6 +152,13 @@ describe Ruto::Parser do
     end
   end
 
+  it "trims padded annotations and comments with Unicode whitespace" do
+    task = Ruto::Parser.parse("#\t @group\t  개발  \n# @alias  b\n#\u3000설명\u3000\nbuild:\n  :").first
+    task.groups.should eq(["개발"])
+    task.aliases.should eq(["b"])
+    task.doc.should eq("설명")
+  end
+
   it "attaches only adjacent top-level comments to a declaration" do
     tasks = Ruto::Parser.parse(<<-RUTO)
       # File notes
