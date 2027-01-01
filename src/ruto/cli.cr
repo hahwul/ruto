@@ -70,7 +70,8 @@ module Ruto
         if @mode == :groups
           names = File.open(file) { |io| Parser.group_names(io, path) }
           if @json
-            @output.puts names.to_a.to_json
+            names.to_json(@output)
+            @output.puts
           else
             names.each_with_index { |name, index| @output.puts @style.group(name, index) }
           end

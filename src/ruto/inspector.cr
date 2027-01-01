@@ -12,8 +12,8 @@ module Ruto
             json.object do
               json.field "name", name
               json.field "description", list.descriptions[name]
-              json.field "groups", list.groups_for(name)
-              json.field "aliases", list.aliases_for(name)
+              json.field("groups") { json.array { list.each_group(name) { |group| json.string(group) } } }
+              json.field("aliases") { json.array { list.each_alias(name) { |other| json.string(other) } } }
               json.field "candidates" do
                 json.array do
                   variants.each do |task|
@@ -33,8 +33,8 @@ module Ruto
       JSON.build(output) do |json|
         json.object do
           json.field "targets", targets
-          json.field "tools", tools.try(&.to_a)
-          json.field "without", without.try(&.to_a)
+          json.field "tools", tools
+          json.field "without", without
           json.field "steps" do
             json.array do
               plan.steps.each do |step|
@@ -42,7 +42,7 @@ module Ruto
                   json.field "name", step.task.name
                   task_fields(json, step.task)
                   json.field "check_status", step.task.check ? "unknown" : nil
-                  json.field "arguments", step.arguments || [] of String
+                  json.field "arguments", step.arguments || Tuple.new
                   json.field "forced_by", step.forced
                   json.field "reason", step.reason
                   json.field "rejected", step.rejected
@@ -264,8 +264,8 @@ module Ruto
           json.field "simulated", @resolver.simulated?
           json.field "simulation" do
             json.object do
-              json.field "tools", simulate.try(&.to_a)
-              json.field "without", without.try(&.to_a)
+              json.field "tools", simulate
+              json.field "without", without
             end
           end
           json.field "tasks" do

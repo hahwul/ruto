@@ -15,11 +15,15 @@ module Ruto
     def add(task : Task, *, keep_candidate : Bool) : Nil
       @descriptions[task.name] ||= task.doc
       task.groups.try &.each { |label| add_group(task.name, label) }
-      (@candidates[task.name] ||= [] of Task) << task if keep_candidate
+      @candidates.put_if_absent(task.name) { Array(Task).new(1) } << task if keep_candidate
     end
 
     def add_alias(name : String, other : String) : Nil
       (@aliases[name] ||= [] of String) << other
+    end
+
+    def each_alias(name : String, & : String ->) : Nil
+      @aliases[name]?.try &.each { |other| yield other }
     end
 
     def aliases_for(name : String) : Array(String)
@@ -41,6 +45,10 @@ module Ruto
       else
         labels << label
       end
+    end
+
+    def each_group(name : String, & : String ->) : Nil
+      @memberships[name]?.try &.each { |label| yield label }
     end
 
     def groups_for(name : String) : Array(String)
