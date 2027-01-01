@@ -12,6 +12,17 @@ describe Ruto::Parser do
     task.commands.should eq([Ruto::Command.new("crystal tool format", "Rutofile:2")])
   end
 
+  it "retains exact command locations across skipped lines and copies" do
+    source = "build:\n  :\n" + "  # comment\n" * 1000 + "  exit 17\n"
+    command = Ruto::Parser.parse(IO::Memory.new(source), "team:build").first.commands.last
+    expected = Ruto::Command.new("exit 17", "team:build:1003")
+    command.location.should eq(expected.location)
+    command.clone.should eq(expected)
+    command.hash.should eq(expected.hash)
+    command.copy_with(text: "exit 1").location.should eq(expected.location)
+    command.copy_with(location: "new:2").location.should eq("new:2")
+  end
+
   it "preserves declaration order, checks, and dependency order across comments" do
     tasks = Ruto::Parser.parse(<<-RUTO)
       # Local build

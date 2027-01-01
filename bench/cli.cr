@@ -64,9 +64,11 @@ end
   end
 end
 
-measure("List a 100,000-line body", ["--list"]) do |io|
-  io.puts "start:\n    ? echo hi"
-  100_000.times { io.puts "    echo ABC \"a b\" # test" }
+{"List" => ["--list"], "Preview" => PREVIEW}.each do |label, args|
+  measure("#{label} a 100,000-line body", args) do |io|
+    io.puts "start:\n    ? echo hi"
+    100_000.times { io.puts "    echo ABC \"a b\" # test" }
+  end
 end
 
 measure("Show a task beside a large body", %w[--show start]) do |io|
