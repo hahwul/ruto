@@ -247,7 +247,7 @@ module Ruto
         next if task.conditions.empty?
         next if targets && !targets.empty? && !targets.includes?(task.name)
         tools = matches.try &.put_if_absent(task.name) { Set(String).new }
-        task.tools.each do |choice|
+        task.each_tool do |choice|
           next unless choice.starts_with?(partial) && !excluded.includes?(choice)
           choices << choice
           tools.try &.add(choice)

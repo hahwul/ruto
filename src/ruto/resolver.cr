@@ -384,6 +384,10 @@ module Ruto
     end
 
     private def tool_paths(task : Task) : String?
+      if task.conditions.size == 1
+        task.each_tool { |tool| return @tools[tool] }
+        return
+      end
       return if task.conditions.empty? || task.tools.empty?
       return @tools[task.tools.first] if task.tools.size == 1
       task.tools.join(", ") { |tool| @tools[tool].not_nil! }
@@ -401,8 +405,8 @@ module Ruto
       if os = task.os
         yield :os, os if os != @os
       end
-      task.tools.each { |tool| yield :tool, tool unless executable(tool) }
-      task.files.each { |file| yield :file, file unless file_available?(file) }
+      task.each_tool { |tool| yield :tool, tool unless executable(tool) }
+      task.each_file { |file| yield :file, file unless file_available?(file) }
     end
 
     def missing_conditions(task : Task) : Array(String)

@@ -12,7 +12,7 @@ module Ruto
         details << "no PATH condition"
       else
         details << "OS matches #{task.os}" if task.os
-        task.files.each { |file| details << "found file #{file}" }
+        task.each_file { |file| details << "found file #{file}" }
         details << "found #{executable}" if executable
       end
       details << "dependencies available: #{task.dependencies.join(", ")}" unless task.dependencies.empty?

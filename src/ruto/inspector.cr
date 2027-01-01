@@ -240,7 +240,7 @@ module Ruto
 
     private def declared_tools(tasks : Array(Task)) : Set(String)
       tools = Set(String).new
-      tasks.each { |task| tools.concat(task.tools) unless task.conditions.empty? }
+      tasks.each { |task| task.each_tool { |tool| tools << tool } }
       tools
     end
 

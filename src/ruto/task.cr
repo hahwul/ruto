@@ -110,10 +110,16 @@ module Ruto
   class Task
     getter name : String
     getter conditions : Array(String)
-    getter tools : Array(String) { @conditions.reject(&.includes?(':')) }
+    getter tools : Array(String) do
+      result = [] of String
+      each_tool { |tool| result << tool }
+      result
+    end
     getter os : String?
     getter files : Array(String) do
-      @conditions.compact_map { |value| value.lchop("file:") if value.starts_with?("file:") }
+      result = [] of String
+      each_file { |file| result << file }
+      result
     end
     getter dependencies : Array(String)
     getter doc : String?
@@ -139,6 +145,16 @@ module Ruto
         task.aliases.try &.each { |other| aliases[other] = task.name } if aliases
       end
       groups
+    end
+
+    # Inspection and availability checks can stop at the first mismatch
+    # without materializing separate arrays for tools and files.
+    def each_tool(& : String ->) : Nil
+      @conditions.each { |value| yield value unless value.includes?(':') }
+    end
+
+    def each_file(& : String ->) : Nil
+      @conditions.each { |value| yield value.lchop("file:") if value.starts_with?("file:") }
     end
 
     # A task can consist entirely of prerequisites. Reading its body should
