@@ -87,6 +87,16 @@ describe Ruto::Parser do
     end
   end
 
+  it "uses the same ASCII name alphabet for the first and later bytes as headers" do
+    128.times do |byte|
+      char = byte.chr
+      [char.to_s, "x#{char}"].each do |name|
+        Ruto::Parser.valid_name?(name).should eq(/\A[A-Za-z0-9_][A-Za-z0-9_.+-]*\z/.matches?(name))
+      end
+    end
+    ["", "ccé", "한글", "sh\xFF"].each { |name| Ruto::Parser.valid_name?(name).should be_false }
+  end
+
   it "allows a task that just groups dependencies" do
     task = Ruto::Parser.parse("all: build test").first
     task.dependencies.should eq(%w[build test])

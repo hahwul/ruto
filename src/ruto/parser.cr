@@ -3,12 +3,17 @@ require "./task_list"
 
 module Ruto
   module Parser
-    private NAME       = "[A-Za-z0-9_][A-Za-z0-9_.+-]*"
-    private HEADER     = /\A[ \t]*(#{NAME})[ \t]*(?:\[([^\[\]]*)\][ \t]*)?:(.*)\z/
-    private DEPENDENCY = /\A#{NAME}\z/
+    private NAME   = "[A-Za-z0-9_][A-Za-z0-9_.+-]*"
+    private HEADER = /\A[ \t]*(#{NAME})[ \t]*(?:\[([^\[\]]*)\][ \t]*)?:(.*)\z/
 
     def self.valid_name?(value : String) : Bool
-      DEPENDENCY.matches?(value)
+      # Match NAME without invoking the regex engine for every dependency.
+      return false if value.empty? || value.byte_at(0).chr.in?('.', '+', '-')
+      value.each_byte do |byte|
+        char = byte.chr
+        return false unless char.ascii_alphanumeric? || char.in?('_', '.', '+', '-')
+      end
+      true
     end
 
     def self.tool_list(value : String) : Set(String)
@@ -147,7 +152,7 @@ module Ruto
           # A separated colon can be a shell argument, as in "echo :".
           if line.byte_index(':', width + 1) && (header = HEADER.match(line.partition('#').first)) &&
              (header[2]? || header[0].matches?(/\S:/)) &&
-             header[3].split.all? { |dep| DEPENDENCY.matches?(dep) }
+             header[3].split.all? { |dep| valid_name?(dep) }
             raise Error.new("#{filename}:#{number}: unexpected indentation before task '#{header[1]}'. " \
                             "Start task headers at the left margin")
           end
