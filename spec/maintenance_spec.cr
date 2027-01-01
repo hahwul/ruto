@@ -65,6 +65,33 @@ describe "project maintenance" do
     end
   end
 
+  it "validates past an early formatting difference without altering the file" do
+    original = "first:\r\n\t:\r\n" + "    # comment\n" * 2000 + "last:\n  ? missing-body\n"
+    Project.open(original) do |project|
+      result = project.run("--fmt", "--check")
+      result.code.should eq(2)
+      result.error.should contain("Rutofile:2003: 'last' has no body")
+      File.read(File.join(project.dir, "Rutofile")).should eq(original)
+    end
+  end
+
+  it "checks line endings, BOMs and long Unicode comments byte for byte" do
+    Project.open do |project|
+      path = File.join(project.dir, "Rutofile")
+      ["", "\uFEFF", "\uFEFF\n", "\uFEFFgo:  # #{"메모" * 5000}\n    # note\n    ? test x\n    echo 😃  \n"].each do |source|
+        File.write(path, source)
+        project.run("--fmt", "--check").code.should eq(0)
+        project.run("--fmt").code.should eq(0)
+        File.read(path).should eq(source)
+      end
+      ["go:\n    :", "go:\r\n    :\n", "go:\n    :\n \t\n"].each do |source|
+        File.write(path, source)
+        project.run("--fmt", "--check").code.should eq(2)
+        File.read(path).should eq(source)
+      end
+    end
+  end
+
   it "leaves invalid files alone and follows a link without replacing it" do
     original = "bad syntax\n  echo hello"
     Project.open(original) do |project|

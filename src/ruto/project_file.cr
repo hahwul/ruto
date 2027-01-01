@@ -26,39 +26,23 @@ module Ruto
 
     def self.format(file : String, label : String, check : Bool) : Bool
       path = File.realpath(file)
-      source = File.read(path)
-      # Validate first. Rebuild headers from parsed data and leave all bytes
-      # after the command prefix alone, including trailing shell whitespace.
-      headers = formatted_headers(source, label).each
-      formatted = String.build(source.bytesize) do |io|
-        io << '\uFEFF' if source.starts_with?('\uFEFF')
-        source.lchop('\uFEFF').each_line do |line|
-          text = line.lstrip(" \t")
-          if text.empty?
-            io.puts
-          elsif line.starts_with?('#')
-            io.puts line
-          elsif text == line
-            io << headers.next.as(String)
-            if idx = line.index('#')
-              io << "  " << line[idx..]
-            end
-            io.puts
-          else
-            io << "    "
-            if text.starts_with?('?')
-              io << "? "
-              text = text.lchop('?').lstrip(" \t")
-            end
-            io.puts text
-          end
-        end
-      end
-      return false if source == formatted
       if check
+        formatter = Formatter.new
+        File.open(path) do |io|
+          Parser.each_task(io, label, include_commands: false, formatter: formatter) { }
+        end
+        return false unless formatter.changed?
         command = label == DEFAULT ? "ruto --fmt" : Process.quote(["ruto", "-f", label, "--fmt"])
         raise Error.new("#{label} needs formatting. To format it, run\n  #{command}")
       end
+
+      # Keep the original for the concurrent edit check. Nothing reaches
+      # disk until the entire source has passed syntax validation.
+      source = File.read(path)
+      formatted = String.build(source.bytesize) do |io|
+        Parser.each_task(source, label, include_commands: false, formatter: Formatter.new(io)) { }
+      end
+      return false if source == formatted
       stage(path, formatted, File.info(path).permissions.value) do |temp|
         raise Error.new("#{label} changed while formatting. Try again") unless File.read(path) == source
         File.rename(temp, path)
@@ -66,16 +50,50 @@ module Ruto
       true
     end
 
-    # Only the normalized header needs to survive until the second pass.
-    private def self.formatted_headers(source : String, label : String) : Array(String)
-      headers = [] of String
-      Parser.each_task(source, label, include_commands: false) do |task|
-        headers << String.build do |io|
-          io << task.label << ':'
-          task.dependencies.each { |dep| io << ' ' << dep }
+    # Write mode emits each line once. Check mode compares one line at a
+    # time and leaves the parser running to catch later syntax errors.
+    private class Formatter
+      getter? changed = false
+      @row = IO::Memory.new
+
+      def initialize(@output : IO? = nil)
+      end
+
+      def line(raw : String, line : String, width : Int32?, header : Task? = nil) : Nil
+        return if changed?
+        io = @output || @row
+        if raw.starts_with?('\uFEFF')
+          io << '\uFEFF'
+          return if raw == "\uFEFF"
+        end
+        if header
+          io << header.label << ':'
+          header.dependencies.each { |dep| io << ' ' << dep }
+          if idx = line.byte_index('#')
+            io << "  "
+            io.write(line.to_slice[idx..])
+          end
+        elsif width
+          if width.zero?
+            io << line
+          else
+            io << "    "
+            if line.byte_at(width) == '?'.ord
+              io << "? "
+              width += 1
+              while width < line.bytesize && line.byte_at(width).in?(' '.ord, '\t'.ord)
+                width += 1
+              end
+            end
+            io.write(line.to_slice[width..])
+          end
+        end
+        io << '\n'
+        unless @output
+          @changed = @row.to_slice != raw.to_slice
+          @row.clear
         end
       end
-      headers
     end
 
     private def self.stage(path, contents, permissions = nil, &)

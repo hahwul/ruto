@@ -40,20 +40,23 @@ module Ruto
 
     # Inspection still validates the whole file. Track the position in the
     # body independently so it need not retain any shell text or locations.
-    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String, & : Task ->) : Nil
+    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String, formatter = nil, & : Task ->) : Nil
       current = nil
       keep_commands = false
       body = :empty
       indent = nil
       comments = [] of String
       groups = nil
-      source.each_line.with_index(1) do |line, number|
+      # Formatting needs the original line ending for a byte-exact check.
+      source.each_line(chomp: formatter.nil?).with_index(1) do |raw, number|
+        line = formatter && raw.ends_with?('\n') ? raw.chomp : raw
         if !line.valid_encoding? || line.includes?('\0')
           raise Error.new("#{filename}:#{number}: expected UTF-8 text without NUL bytes")
         end
 
         line = line.lchop('\uFEFF') if number == 1
         if line.starts_with?('#')
+          formatter.try &.line(raw, line, 0)
           comment = line.lchop('#').strip
           if comment == "@group" || comment.starts_with?("@group ") || comment.starts_with?("@group\t")
             group = comment.lchop("@group").strip
@@ -69,6 +72,7 @@ module Ruto
         # Locate the body without copying shell text that inspection discards.
         width = line.to_slice.index { |byte| byte != ' '.ord && byte != '\t'.ord }
         if !width || line.byte_at(width) == '#'.ord
+          formatter.try &.line(raw, line, width)
           comments.clear
           groups = nil
           next
@@ -106,6 +110,7 @@ module Ruto
         else
           raise Error.new("#{filename}:#{number}: unexpected indentation. Start a task at the left margin with 'name:'")
         end
+        formatter.try &.line(raw, line, width, width.zero? ? current : nil)
         comments.clear
         groups = nil
       end
