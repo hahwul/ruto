@@ -128,6 +128,13 @@ describe "shell completions" do
     end
   end
 
+  it "keeps one field separator per described task and removes control characters" do
+    Project.open("# 한글\t설명\e 끝\u0085ok\nrun:\n  :\nplain:\n  :") do |project|
+      project.run("--complete-docs", "").output.should eq("run\t한글 설명  끝 ok\nplain\n")
+      project.run("--complete", "").output.should eq("run\nplain\n")
+    end
+  end
+
   it "returns no partial task or tool suggestions for a malformed final body" do
     Project.open("first [cc]:\n  cc\nlast:\n  :\n  ? late") do |project|
       project.run("--complete-docs", "f").output.should be_empty

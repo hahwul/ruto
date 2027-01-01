@@ -163,9 +163,21 @@ module Ruto
         choices[task.name] ||= task.doc
       end
       choices.each do |name, doc|
-        # Never pass terminal control bytes from a project comment.
-        puts docs && doc ? "#{name}\t#{doc.gsub(/[[:cntrl:]]/, ' ')}" : name
+        STDOUT << name
+        if docs && doc
+          STDOUT << '\t' << description(doc)
+        end
+        STDOUT << '\n'
       end
+    end
+
+    # A tab separates the name and its description for shells and editors.
+    # Most comments have no control characters and can be used as-is.
+    private def self.description(text : String) : String
+      text.each_char do |char|
+        return text.gsub(/[[:cntrl:]]/, ' ') if char.control?
+      end
+      text
     end
 
     private def self.suggest_tools(io, label, prefix, inline, targets : Set(String)?, excluded : Set(String)) : Nil
@@ -181,7 +193,8 @@ module Ruto
       choices = Set(String).new
       # --using pins all named targets, while simulations also affect
       # prerequisites and must offer tools from the entire project.
-      matches = {} of String => Set(String) if targets && targets.size > 1
+      target_count = targets.try(&.size) || 0
+      matches = {} of String => Set(String) if target_count > 1
       Parser.each_task(io, label, include_commands: false) do |task|
         next if task.conditions.empty?
         next if targets && !targets.empty? && !targets.includes?(task.name)
@@ -192,7 +205,7 @@ module Ruto
         end
       end
       choices.each do |name|
-        next if matches && targets && matches[name].size != targets.size
+        next if matches && matches[name].size != target_count
         STDOUT << inline << name << '\n'
       end
     end
