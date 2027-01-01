@@ -108,6 +108,15 @@ describe "project maintenance" do
     end
   end
 
+  it "compares the entire original before replacing a large file" do
+    body = "  echo some text\n" * 20_000
+    Project.open("go:\n#{body}  echo end") do |project|
+      project.run("--fmt").code.should eq(0)
+      File.read(File.join(project.dir, "Rutofile")).should eq("go:\n#{"    echo some text\n" * 20_000}    echo end\n")
+      project.run("--fmt", "--check").code.should eq(0)
+    end
+  end
+
   it "leaves invalid files alone and follows a link without replacing it" do
     original = "bad syntax\n  echo hello"
     Project.open(original) do |project|

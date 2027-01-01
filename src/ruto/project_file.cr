@@ -44,7 +44,8 @@ module Ruto
       end
       return false if source == formatted
       stage(path, formatted, File.info(path).permissions.value) do |temp|
-        raise Error.new("#{label} changed while formatting. Try again") unless File.read(path) == source
+        unchanged = File.open(path) { |io| IO.same_content?(io, IO::Memory.new(source)) }
+        raise Error.new("#{label} changed while formatting. Try again") unless unchanged
         File.rename(temp, path)
       end
       true
