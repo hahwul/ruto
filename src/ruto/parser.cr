@@ -74,7 +74,8 @@ module Ruto
       current = nil
       keep_commands = false
       body = :empty
-      indent = nil
+      indent_width = nil
+      indent_byte = nil
       comments = [] of String
       groups = nil
       pending_aliases = nil
@@ -141,10 +142,12 @@ module Ruto
           end
           keep_commands = include_commands.is_a?(String) ? include_commands == current.name : include_commands
           body = :empty
-          indent = nil
+          indent_width = nil
+          indent_byte = nil
         elsif current
-          indent ||= line.byte_slice(0, width)
-          if width != indent.bytesize || !line.starts_with?(indent) || (indent.includes?(' ') && indent.includes?('\t'))
+          indent_width ||= width
+          indent_byte ||= line.byte_at(0)
+          if width != indent_width || !line.to_slice[0, width].all? { |byte| byte == indent_byte }
             raise Error.new("#{filename}:#{number}: inconsistent indentation at column #{width + 1}. " \
                             "Use the same spaces or tabs throughout '#{current.name}'")
           end

@@ -191,6 +191,14 @@ describe Ruto::Parser do
     end
   end
 
+  it "checks every indentation byte while ignoring mixed whitespace on comments" do
+    input = "go:\n \t# note\n    :\n  \t :"
+    expect_raises(Ruto::Error, /Rutofile:4: inconsistent indentation at column 5/) do
+      Ruto::Parser.parse(input, include_commands: false)
+    end
+    Ruto::Parser.parse("go:\n  :\nnext:\n\t\t:").size.should eq(2)
+  end
+
   it "ignores blank lines and comment-only files" do
     Ruto::Parser.parse("\n# comment\n  # comment\n\t\n").should be_empty
   end
