@@ -44,6 +44,17 @@ describe Ruto::Parser do
     tasks.first.commands.first.text.should eq(shell)
   end
 
+  it "applies the same naming rules to plain and annotated headers" do
+    %w[go 1.2 _test clang++ run-local].each do |name|
+      tasks = Ruto::Parser.parse("#{name}:\n  :\n#{name} [sh]:\n  :\n#{name} : # note:\n  :")
+      tasks.map(&.name).should eq([name, name, name])
+      tasks.map(&.condition).should eq([nil, "sh", nil])
+    end
+    %w[+bad -bad .bad a/b bad:dep 개발].each do |name|
+      expect_raises(Ruto::Error) { Ruto::Parser.parse("#{name}:\n  :") }
+    end
+  end
+
   it "allows a task that just groups dependencies" do
     task = Ruto::Parser.parse("all: build test").first
     task.dependencies.should eq(%w[build test])
@@ -120,6 +131,24 @@ describe Ruto::Parser do
     listing = expect_raises(Ruto::Error) { Ruto::Parser.listing(IO::Memory.new(source)) }
     listing.message.should eq(parsing.message)
     listing.message.to_s.should contain("Rutofile:3")
+  end
+
+  it "keeps all routes for a focused inspection and validates other bodies" do
+    source = "run [cc]: prep\r\n\t? check\r\n\tcc app\r\nprep:\n  ? ok\n  echo 준비\nrun:\n  echo 😀  "
+    tasks = Ruto::Parser.parse(IO::Memory.new(source), include_commands: "run")
+    tasks.map(&.name).should eq(%w[run prep run])
+    tasks.first.check.should eq(Ruto::Command.new("check", "Rutofile:2"))
+    tasks.first.commands.should eq([Ruto::Command.new("cc app", "Rutofile:3")])
+    tasks[1].check.should be_nil
+    tasks[1].commands.should be_empty
+    tasks.last.commands.should eq([Ruto::Command.new("echo 😀  ", "Rutofile:8")])
+
+    ["  ? late", "  next [cc]: prep", " \twrong", "  bad\xFF"].each do |line|
+      invalid = "#{source}\nother:\n  echo ok\n#{line}"
+      full = expect_raises(Ruto::Error) { Ruto::Parser.parse(invalid) }
+      focused = expect_raises(Ruto::Error) { Ruto::Parser.parse(invalid, include_commands: "run") }
+      focused.message.should eq(full.message)
+    end
   end
 
   it "keeps headers and validates every body without retaining commands for inspection" do

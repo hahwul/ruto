@@ -1,6 +1,31 @@
 require "./cli_helper"
 
 describe "project discovery and validation" do
+  {% unless flag?(:win32) %}
+    it "rejects non-UTF-8 input before printing a preview and preserves literal shell arguments" do
+      Project.open("run:\n  printf '%s' \"$1\"") do |project|
+        invalid = "arg\xFF"
+        [
+          ["--using", invalid, "run"], ["--dry-run", "--tools", "sh,#{invalid}", "run"],
+          ["-f", invalid], [invalid, "--help"], ["--dry-run", "run", "--", invalid],
+          ["--json", "--dry-run", "run", "--", invalid],
+        ].each do |args|
+          result = project.run(args)
+          result.code.should eq(2)
+          result.output.should be_empty
+          result.error.should contain("UTF-8")
+        end
+        completion = project.run("--complete", "-f", invalid, "")
+        completion.code.should eq(0)
+        completion.output.should be_empty
+        completion.error.should be_empty
+        literal = project.run("run", "--", invalid)
+        literal.code.should eq(0)
+        literal.output.should eq(invalid)
+      end
+    end
+  {% end %}
+
   it "finds the nearest extensionless Rutofile in any case and preserves its spelling" do
     Project.open("parent:\n    echo parent") do |project|
       nested = File.join(project.path, "nested")

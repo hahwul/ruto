@@ -29,8 +29,8 @@ module Ruto
       source = File.read(path)
       # Validate first. Rebuild headers from parsed data and leave all bytes
       # after the command prefix alone, including trailing shell whitespace.
-      tasks = Parser.parse(source, label, include_commands: false).each
-      formatted = String.build do |io|
+      headers = formatted_headers(source, label).each
+      formatted = String.build(source.bytesize) do |io|
         io << '\uFEFF' if source.starts_with?('\uFEFF')
         source.lchop('\uFEFF').each_line do |line|
           text = line.lstrip(" \t")
@@ -39,9 +39,7 @@ module Ruto
           elsif line.starts_with?('#')
             io.puts line
           elsif text == line
-            task = tasks.next.as(Task)
-            io << task.label << ':'
-            task.dependencies.each { |dep| io << ' ' << dep }
+            io << headers.next.as(String)
             if idx = line.index('#')
               io << "  " << line[idx..]
             end
@@ -66,6 +64,18 @@ module Ruto
         File.rename(temp, path)
       end
       true
+    end
+
+    # Only the normalized header needs to survive until the second pass.
+    private def self.formatted_headers(source : String, label : String) : Array(String)
+      headers = [] of String
+      Parser.each_task(source, label, include_commands: false) do |task|
+        headers << String.build do |io|
+          io << task.label << ':'
+          task.dependencies.each { |dep| io << ' ' << dep }
+        end
+      end
+      headers
     end
 
     private def self.stage(path, contents, permissions = nil, &)
