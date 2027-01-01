@@ -141,6 +141,17 @@ describe Ruto::Parser do
     end
   end
 
+  it "can discard descriptions while preserving annotations and validation" do
+    source = ("# comment\n" * 5000) + "# @group Build\n# note @x\n# @alias b\nbuild:\n  :"
+    task = Ruto::Parser.parse(source, include_docs: false).first
+    task.doc.should be_nil
+    task.groups.should eq(["Build"])
+    task.aliases.should eq(["b"])
+    expect_raises(Ruto::Error, /invalid alias/) do
+      Ruto::Parser.parse("#{source}\n# @alias -", include_docs: false)
+    end
+  end
+
   it "attaches only adjacent top-level comments to a declaration" do
     tasks = Ruto::Parser.parse(<<-RUTO)
       # File notes

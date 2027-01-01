@@ -22,16 +22,16 @@ module Ruto
     end
 
     # A task name retains the commands for all candidates of that task only.
-    def self.parse(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool | String = true) : Array(Task)
+    def self.parse(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool | String = true, include_docs : Bool = true) : Array(Task)
       tasks = [] of Task
-      aliases = each_task(source, filename, include_commands: include_commands) { |task| tasks << task }
+      aliases = each_task(source, filename, include_commands: include_commands, include_docs: include_docs) { |task| tasks << task }
       # Only a late alias can have earlier bodies that were not retained.
       if include_commands.is_a?(String) && (target = aliases[include_commands]?)
         first = tasks.find! { |task| task.name == target }
         unless first.aliases.try(&.includes?(include_commands))
           source.rewind if source.is_a?(IO)
           tasks.clear
-          aliases = each_task(source, filename, include_commands: target) { |task| tasks << task }
+          aliases = each_task(source, filename, include_commands: target, include_docs: include_docs) { |task| tasks << task }
         end
       end
       # Resolve forward references after the last declaration. Formatting
@@ -60,7 +60,7 @@ module Ruto
     # the whole file before returning any of them.
     def self.group_names(source : String | IO, filename : String = "Rutofile") : Set(String)
       names = Set(String).new
-      each_task(source, filename, include_commands: false) do |task|
+      each_task(source, filename, include_commands: false, include_docs: false) do |task|
         if labels = task.groups
           names.concat(labels)
         end
@@ -70,7 +70,7 @@ module Ruto
 
     # Inspection still validates the whole file. Track the position in the
     # body independently so it need not retain any shell text or locations.
-    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String, formatter = nil, & : Task ->) : Hash(String, String)
+    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String, formatter = nil, include_docs : Bool = formatter.nil?, & : Task ->) : Hash(String, String)
       current = nil
       keep_commands = false
       body = :empty
@@ -90,6 +90,8 @@ module Ruto
         line = line.lchop('\uFEFF') if number == 1
         if line.starts_with?('#')
           formatter.try &.line(raw, line, 0)
+          # Annotations still affect names and validation in every mode.
+          next if !include_docs && !line.includes?('@')
           comment = line.lchop('#').strip
           if comment == "@group" || comment.starts_with?("@group ") || comment.starts_with?("@group\t")
             group = comment.lchop("@group").strip
@@ -103,7 +105,7 @@ module Ruto
               raise Error.new("#{filename}:#{number}: invalid alias. Use '# @alias b' above a task")
             end
             (pending_aliases ||= {} of String => Int32)[other] = number
-          else
+          elsif include_docs
             comments << comment
           end
           next

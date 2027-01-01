@@ -91,7 +91,10 @@ module Ruto
                            when :lint, :tree, :doctor, :why then false
                            else                                  true
                            end
-        tasks = File.open(file) { |io| Parser.parse(io, path, include_commands: include_commands) }
+        include_docs = @json || @mode.in?(:show, :why) || (@mode == :doctor && !@targets.empty?)
+        tasks = File.open(file) do |io|
+          Parser.parse(io, path, include_commands: include_commands, include_docs: include_docs)
+        end
         if tasks.empty? && @mode != :lint && !(@mode == :doctor && @json && @targets.empty?)
           hint = ProjectFile.empty_hint(path)
           raise Error.new(hint) unless @mode == :doctor && @targets.empty?
