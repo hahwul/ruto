@@ -1,6 +1,24 @@
 require "./cli_helper"
 
 describe "task aliases" do
+  it "suggests a misspelled alias for targets and dependencies without running it" do
+    Project.open("release: deploy-pro\n# @alias deploy-prod\nship:\n  log ship") do |project|
+      project.tool("log")
+      [%w[deploy-pro], %w[--why deploy-pro], %w[release], %w[--lint]].each do |args|
+        result = project.run(args)
+        result.code.should eq(2)
+        result.error.should contain("Did you mean 'deploy-prod'?")
+      end
+      project.calls.should be_empty
+    end
+  end
+
+  it "prefers a task name over an equally close alias" do
+    Project.open("# @alias tests\nrun:\n  :\ntest:\n  :") do |project|
+      project.run("testx").error.should contain("Did you mean 'test'?")
+    end
+  end
+
   it "shares every route, forwards arguments to checks and bodies, and runs the task only once" do
     Project.open(<<-RUTO) do |project|
       ship: b

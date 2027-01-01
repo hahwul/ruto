@@ -5,8 +5,10 @@ module Ruto
   class Linter
     @candidates : Hash(String, Array(Task))
 
+    @aliases = {} of String => String
+
     def initialize(tasks : Array(Task))
-      @candidates = Task.by_name(tasks)
+      @candidates = Task.by_name(tasks, @aliases)
     end
 
     def issues : Array(String)
@@ -22,7 +24,7 @@ module Ruto
             if seen && !seen.add?(dep)
               problems << "#{task.location}: duplicate dependency '#{dep}' in '#{task.label}'"
             elsif !@candidates.has_key?(dep)
-              hint = Ruto.dependency_hint(dep, @candidates, hints)
+              hint = Ruto.dependency_hint(dep, @candidates, @aliases, hints)
               problems << "#{task.location}: undefined task '#{dep}' required by '#{task.name}'.#{hint}"
             end
           end

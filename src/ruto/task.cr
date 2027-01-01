@@ -37,10 +37,11 @@ module Ruto
 
   # Bulk diagnostics must not scan all names for every broken reference.
   # Bound optional spelling comparisons while still reporting every error.
-  def self.dependency_hint(name : String, tasks : Hash(String, Array(Task)), hints : Hash(String, String)) : String
+  def self.dependency_hint(name : String, tasks : Hash(String, Array(Task)),
+                           aliases : Hash(String, String), hints : Hash(String, String)) : String
     hints.fetch(name) do
-      return "" if hints.size.to_i64 * tasks.size >= 250_000
-      hints[name] = suggestion(name, tasks.each_key)
+      return "" if hints.size.to_i64 * (tasks.size + aliases.size) >= 250_000
+      hints[name] = suggestion(name, tasks.each_key.chain(aliases.each_key))
     end
   end
 

@@ -289,7 +289,7 @@ module Ruto
 
     private def candidates(name : String) : Array(Task)
       @forced[name]? || @candidates[name]? || begin
-        hint = Ruto.suggestion(name, @candidates.each_key)
+        hint = Ruto.suggestion(name, @candidates.each_key.chain(@aliases.each_key))
         raise UsageError.new("undefined task '#{name}'", "To list available tasks, run", hint, invocation)
       end
     end
@@ -341,7 +341,7 @@ module Ruto
 
     private def require_defined(task : Task, name : String) : Nil
       unless @candidates.has_key?(name)
-        hint = Ruto.dependency_hint(name, @candidates, @hints)
+        hint = Ruto.dependency_hint(name, @candidates, @aliases, @hints)
         raise Error.new("#{task.location}: undefined task '#{name}' required by '#{task.name}'. " \
                         "Define '#{name}:' or correct the dependency.#{hint}")
       end
