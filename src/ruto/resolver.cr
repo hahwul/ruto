@@ -117,14 +117,18 @@ module Ruto
     def each_candidate(name : String, & : Route ->) : Nil
       reset
       reported = Set(String).new
+      invalid = {} of String => String
       decided = false
       candidates(name).each do |task|
         @selected.delete(name)
         @unavailable.delete(name)
         @forced[name] = [task]
         begin
-          blocked = choose(name) ? [] of String : rejections(name, reported, under_header: true)
+          blocked = choose(name, invalid, origin: task.location) ? [] of String : rejections(name, reported, under_header: true)
         rescue ex : Error
+          # Only the root changes between candidates. Reuse broken prerequisites
+          # but allow a later route to diagnose its own back edge to the root.
+          invalid.delete(name)
           decided = true
           yield Route.new(task, [ex.message.to_s], false, invalid: true)
           next
@@ -253,7 +257,7 @@ module Ruto
       end
     end
 
-    private def choose(root : String, invalid : Hash(String, String)? = nil) : Task?
+    private def choose(root : String, invalid : Hash(String, String)? = nil, *, origin : String = root) : Task?
       if chosen = @selected[root]?
         return chosen
       end
@@ -270,7 +274,8 @@ module Ruto
 
           if dependency = task.dependencies[frame.dependency]?
             frame.dependency += 1
-            if invalid && (origin = invalid[dependency]?)
+            if invalid && (previous = invalid[dependency]?)
+              origin = previous
               raise Error.new("#{task.location}: invalid dependency '#{dependency}' (see '#{origin}')")
             end
             visit_dependency(task, dependency, stack, active)
@@ -290,9 +295,9 @@ module Ruto
       end
       @selected[root]?
     rescue ex : Error
-      # Doctor should report a broken chain once, even for very deep cycles.
+      # Point back to the first diagnosis instead of tracing a shared chain again.
       if invalid && stack
-        stack.each { |entry| invalid[entry.name] = root }
+        stack.each { |entry| invalid[entry.name] = origin }
       end
       raise ex
     end

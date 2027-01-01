@@ -42,6 +42,25 @@ describe Ruto::Resolver do
     expect_raises(Ruto::Error, /circular dependency/) { resolver.resolve("t0") }
   end
 
+  it "reports a shared invalid chain once while inspecting alternative routes" do
+    source = String.build do |io|
+      io.puts "run: first\nrun: second\nrun: second\nrun: run\nrun:\n  echo ok"
+      io.puts "first: t0\nsecond: t500"
+      1000.times { |i| io.puts "t#{i}: t#{i + 1}" }
+      io.puts "t1000: t0"
+    end
+    resolver = Ruto::Resolver.new(Ruto::Parser.parse(source, "Tasks"))
+    routes = [] of Ruto::Resolver::Route
+    resolver.each_candidate("run") { |route| routes << route }
+    routes.map(&.status).should eq(%w[invalid invalid invalid invalid available])
+    routes.any?(&.selected).should be_false
+    routes[0].blockers.first.should contain("t999 -> t1000 -> t0")
+    routes[1].blockers.should eq(["Tasks:8: invalid dependency 't500' (see 'Tasks:1')"])
+    routes[2].blockers.should eq(["Tasks:3: invalid dependency 'second' (see 'Tasks:1')"])
+    routes[3].blockers.first.should contain("circular dependency: run -> run")
+    expect_raises(Ruto::Error, /circular dependency: second -> t500/) { resolver.resolve("second") }
+  end
+
   it "plans a 25,000-task chain without relying on the process stack" do
     source = String.build do |io|
       24_999.times { |i| io << "t#{i}: t#{i + 1}\n" }

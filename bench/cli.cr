@@ -81,6 +81,12 @@ measure("Show 250 routes sharing a block", %w[--show start]) do |io|
   io.puts "t499 [missing]:\n    :"
 end
 
+measure("Diagnose 500 routes to a cycle", %w[--doctor start --json], expected: 2) do |io|
+  500.times { io.puts "start: t0" }
+  999.times { |i| io.puts "t#{i}: t#{i + 1}" }
+  io.puts "t999: t998"
+end
+
 measure("5,000 tasks using one tool") do |io|
   io.puts "start: " + 5000.times.map { |i| "t#{i}" }.join(' ')
   5000.times { |i| io.puts "t#{i} [sh]:\n    :" }
