@@ -120,20 +120,21 @@ module Ruto
     end
 
     private def self.parse_header(text : String, location : String, doc : String?, groups : Array(String)?) : Task
-      # A plain "name:" needs no captures or dependency splitting.
-      if text.ends_with?(':') && !text.includes?('[')
-        name = text.rchop(':')
-        return Task.new(name, [] of String, [] of String, location, doc, groups) if valid_name?(name)
-      end
-
       header = text.partition('#').first
-      unless match = HEADER.match(header)
+      # A name followed directly by a colon needs no captures. Both forms
+      # share the same dependency parsing and validation below.
+      if !header.includes?('[') && (colon = header.byte_index(':')) &&
+         valid_name?(name = header.byte_slice(0, colon))
+        tail = header.byte_slice(colon + 1)
+      elsif match = HEADER.match(header)
+        name, raw, tail = match[1], match[2]?, match[3]
+      else
         raise Error.new("#{location}: invalid task header #{header.inspect}. " \
                         "Expected 'name [executable]: dependencies'. Indent shell commands")
       end
 
       conditions = [] of String
-      if raw = match[2]?
+      if raw
         seen = Set(String).new if raw.includes?(',')
         raw.split(',') do |item|
           value = item.strip
@@ -149,13 +150,13 @@ module Ruto
           conditions << value
         end
       end
-      dependencies = match[3].split
-      dependencies.each do |name|
-        unless DEPENDENCY.matches?(name)
-          raise Error.new("#{location}: invalid dependency '#{name}'. Separate task names with spaces")
+      dependencies = tail.split
+      dependencies.each do |dep|
+        unless valid_name?(dep)
+          raise Error.new("#{location}: invalid dependency '#{dep}'. Separate task names with spaces")
         end
       end
-      Task.new(match[1], conditions, dependencies, location, doc, groups)
+      Task.new(name, conditions, dependencies, location, doc, groups)
     end
 
     private def self.parse_check(task : Task, text : String, location : String, body : Symbol) : String
