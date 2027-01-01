@@ -1,6 +1,92 @@
 require "./cli_helper"
 
 describe "ruto --why" do
+  it "identifies the selected implementation when two candidates use the same tool" do
+    Project.open(<<-RUTO) do |project|
+      deps [pkg]:
+          cc prepare
+      # Build with the package manager.
+      build [cc]: deps
+          cc managed
+      # Build with the compiler alone.
+      build [cc]:
+          ? cc check
+          cc standalone
+      build [cc]: undefined
+      RUTO
+      project.tool("cc")
+      project.tool("pkg")
+      local = project.run("--why", "build")
+      local.code.should eq(0)
+      local.output.lines.first.should eq("build → cc #1 · Build with the package manager.")
+      local.output.should contain("Skipped 2 later candidates")
+      local.output.should_not contain("compiler alone")
+
+      fallback = project.run("--why", "build", "--without", "pkg")
+      fallback.code.should eq(0)
+      fallback.output.lines[1].should eq("build → cc #2 · Build with the compiler alone.")
+      fallback.output.should contain("requires deps")
+      fallback.output.should contain("Skipped 1 later candidate")
+      fallback.output.should_not contain("cc check")
+      fallback.output.should_not contain("cc standalone")
+      project.calls.should be_empty
+    end
+  end
+
+  it "uses the --show number and source location through an alias and a pinned tool" do
+    Project.open do |project|
+      File.write(File.join(project.dir, "Team tasks"), <<-RUTO)
+        build [docker]:
+            docker build
+        build [cc]: deps
+            cc managed
+        # @alias b
+        build [cc]:
+            cc standalone
+        deps [pkg]:
+            pkg install
+        RUTO
+      project.tool("cc")
+      project.tool("docker")
+      result = project.run("-f", "Team tasks", "--why", "b", "--using", "cc")
+      result.code.should eq(0)
+      result.output.lines.first.should eq("build → cc #3 · Team tasks:6")
+      result.output.should contain("forced by --using cc")
+      result.output.should_not contain("docker")
+      project.run("-f", "Team tasks", "--show", "b").output.should contain("3. build [cc] (Team tasks:6)")
+      project.calls.should be_empty
+    end
+  end
+
+  it "identifies a shared prerequisite once even when its conditions are reordered" do
+    Project.open(<<-RUTO) do |project|
+      all: build test
+      test: build
+      build [cc, ld]: deps
+          cc managed
+      # Link directly.
+      build [ld, cc]:
+          cc standalone
+      deps [pkg]:
+          pkg install
+      RUTO
+      result = project.run("--why", "all", "--tools", "cc,ld")
+      result.code.should eq(0)
+      result.output.lines[1].should eq("all → unconditional")
+      result.output.should contain("✓ build [ld, cc] (Rutofile:6) #2 · Link directly.\n    found ld (simulated), cc (simulated)")
+      result.output.lines.count(&.includes?("#2")).should eq(1)
+    end
+  end
+
+  it "distinguishes unconditional candidates with identical descriptions" do
+    Project.open("# Run.\nrun: setup\n# Run.\nrun:\n    :\nsetup [cc]:\n    :") do |project|
+      project.run("--why", "run").output.lines.first.should eq("run → unconditional #2 · Run.")
+      project.tool("cc")
+      project.run("--why", "run").output.lines.first.should eq("run → unconditional #1 · Run.")
+      project.calls.should be_empty
+    end
+  end
+
   it "traces rejected prerequisites to the missing tool and stops at the winner" do
     Project.open(<<-RUTO) do |project|
       build [cc]: deps
@@ -16,7 +102,7 @@ describe "ruto --why" do
       project.tool("log")
       explained = project.run("--why", "build", "--tools", "cc,docker,later")
       explained.code.should eq(0)
-      explained.output.should contain("build → docker")
+      explained.output.lines[1].should eq("build → docker")
       explained.output.should contain("✗ build [cc] (Rutofile:1) - requires deps")
       explained.output.should contain("↳ deps (Rutofile:7) - requires prepare")
       explained.output.should contain("↳ prepare [make] (Rutofile:8) - 'make' missing from simulated tools")
