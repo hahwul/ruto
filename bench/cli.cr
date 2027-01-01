@@ -91,6 +91,10 @@ measure("Complete 20,000 tool choices", ["--complete", "start", "--using", ""]) 
   20_000.times { |i| io.puts "start [tool#{i}]:\n    :" }
 end
 
+measure("Complete 20,000 shared tools", ["--complete", "start", "test", "--using", ""]) do |io|
+  20_000.times { |i| io.puts "start [tool#{i}]:\n    :\ntest [tool#{i}]:\n    :" }
+end
+
 measure("Check formatting of 30,000 tasks", %w[--fmt --check]) do |io|
   io.puts "base:\n    :"
   30_000.times do |i|

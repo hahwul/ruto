@@ -75,6 +75,14 @@ describe "shell completions" do
     end
   end
 
+  it "intersects repeated tool menus in first-seen order across named targets" do
+    Project.open("a [x, z]:\n  :\nb [y, z, x]:\n  :\na [y, x]:\n  :\nc:\n  :") do |project|
+      project.run("--complete", "b", "a", "--using", "").output.lines.should eq(%w[x z y])
+      project.run("--complete", "a", "c", "--using", "").output.should be_empty
+      project.run("--complete", "a", "unknown", "--using", "").output.should be_empty
+    end
+  end
+
   it "completes only tools declared on every named target when --using comes last" do
     Project.open(Project::EXAMPLE) do |project|
       project.run("--complete", "build", "--using", "").output.lines.should eq(%w[crystal docker])
