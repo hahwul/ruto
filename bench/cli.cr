@@ -123,6 +123,10 @@ measure("5,000 tasks using one tool") do |io|
   5000.times { |i| io.puts "t#{i} [sh]:\n    :" }
 end
 
+measure("Diagnose 30,000 independent tasks", ["--doctor"]) do |io|
+  30_000.times { |i| io.puts "t#{i} [sh]:\n    :" }
+end
+
 measure("Tree with 30,000 prerequisites", %w[--tree start]) do |io|
   io.puts "start: " + 30_000.times.map { |i| "t#{i}" }.join(' ')
   30_000.times { |i| io.puts "t#{i} [sh]:\n    :" }

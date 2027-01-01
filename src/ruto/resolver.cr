@@ -304,7 +304,9 @@ module Ruto
         return chosen
       end
       return if @unavailable.includes?(root)
-      stack = [Frame.new(root, candidates(root))]
+      options = candidates(root)
+      return choose_leaf(options.first) if options.size == 1 && options.first.dependencies.empty?
+      stack = [Frame.new(root, options)]
       active = Set{root}
       while frame = stack.last?
         task = frame.options[frame.candidate]?
@@ -344,6 +346,17 @@ module Ruto
       raise ex
     end
 
+    # A single declaration with no outgoing edges can never form a cycle.
+    # Wide trees and doctor inventories need no traversal state for it.
+    private def choose_leaf(task : Task) : Task?
+      if available?(task)
+        @selected[task.name] = task
+      else
+        @unavailable << task.name
+        nil
+      end
+    end
+
     private def require_defined(task : Task, name : String) : Array(Task)
       @forced[name]? || @candidates[name]? || begin
         hint = Ruto.dependency_hint(name, @candidates, @aliases, @hints)
@@ -355,6 +368,10 @@ module Ruto
     private def visit_dependency(task : Task, name : String, stack : Array(Frame), active : Set(String)) : Nil
       return if @selected.has_key?(name) || @unavailable.includes?(name)
       options = require_defined(task, name)
+      if options.size == 1 && options.first.dependencies.empty?
+        choose_leaf(options.first)
+        return
+      end
       unless active.add?(name)
         path = stack.map(&.name).push(name).join(" -> ")
         raise Error.new("#{task.location}: circular dependency: #{path}. Remove a dependency from this cycle")

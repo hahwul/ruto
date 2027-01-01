@@ -213,6 +213,16 @@ describe Ruto::Resolver do
     resolver.resolve("all").steps.first.task.condition.should eq("ld")
   end
 
+  it "handles available and blocked leaves in both root and dependency positions" do
+    tasks = Ruto::Parser.parse("all: yes no yes\nall: yes\nyes [cc]:\n  :\nno [ld]:\n  :")
+    resolver = Ruto::Resolver.new(tasks, simulate: Set{"cc"})
+    plan = resolver.resolve("all")
+    plan.steps.map(&.task.name).should eq(%w[yes all])
+    plan.steps.last.rejected.size.should eq(2)
+    resolver.each_status.to_a.last[3].should eq("missing tool 'ld'")
+    expect_raises(Ruto::Error, /no runnable candidate/) { resolver.resolve("no") }
+  end
+
   it "visits shared dependencies once in left-to-right, depth-first order" do
     tasks = Ruto::Parser.parse(<<-RUTO)
       all: b a b
