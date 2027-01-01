@@ -4,14 +4,15 @@ require "./task_list"
 module Ruto
   module Parser
     private NAME       = "[A-Za-z0-9_][A-Za-z0-9_.+-]*"
-    private HEADER     = /\A(#{NAME})[ \t]*(?:\[([^\[\]]*)\][ \t]*)?:(.*)\z/
+    private HEADER     = /\A[ \t]*(#{NAME})[ \t]*(?:\[([^\[\]]*)\][ \t]*)?:(.*)\z/
     private DEPENDENCY = /\A#{NAME}\z/
 
     def self.valid_name?(value : String) : Bool
       DEPENDENCY.matches?(value)
     end
 
-    def self.parse(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool = true) : Array(Task)
+    # A task name retains the commands for all candidates of that task only.
+    def self.parse(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool | String = true) : Array(Task)
       tasks = [] of Task
       each_task(source, filename, include_commands: include_commands) { |task| tasks << task }
       tasks
@@ -39,8 +40,9 @@ module Ruto
 
     # Inspection still validates the whole file. Track the position in the
     # body independently so it need not retain any shell text or locations.
-    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool, & : Task ->) : Nil
+    def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String, & : Task ->) : Nil
       current = nil
+      keep_commands = false
       body = :empty
       indent = nil
       comments = [] of String
@@ -51,7 +53,6 @@ module Ruto
         end
 
         line = line.lchop('\uFEFF') if number == 1
-        text = line.lstrip(" \t")
         if line.starts_with?('#')
           comment = line.lchop('#').strip
           if comment == "@group" || comment.starts_with?("@group ") || comment.starts_with?("@group\t")
@@ -65,39 +66,41 @@ module Ruto
           end
           next
         end
-        if text.empty? || text.starts_with?('#')
+        # Locate the body without copying shell text that inspection discards.
+        width = line.to_slice.index { |byte| byte != ' '.ord && byte != '\t'.ord }
+        if !width || line.byte_at(width) == '#'.ord
           comments.clear
           groups = nil
           next
         end
 
-        if text == line
+        if width.zero?
           yield finish(current, body) if current
           doc = comments.size > 1 ? comments.join(' ').strip.presence : comments.first?.try(&.presence)
-          current = parse_header(text, "#{filename}:#{number}", doc, groups)
+          current = parse_header(line, "#{filename}:#{number}", doc, groups)
+          keep_commands = include_commands.is_a?(String) ? include_commands == current.name : include_commands
           body = :empty
           indent = nil
         elsif current
-          width = line.bytesize - text.bytesize
           indent ||= line.byte_slice(0, width)
           if width != indent.bytesize || !line.starts_with?(indent) || (indent.includes?(' ') && indent.includes?('\t'))
             raise Error.new("#{filename}:#{number}: inconsistent indentation at column #{width + 1}. " \
                             "Use the same spaces or tabs throughout '#{current.name}'")
           end
           # A separated colon can be a shell argument, as in "echo :".
-          if text.includes?(':') && (header = HEADER.match(text.partition('#').first)) &&
+          if line.byte_index(':', width + 1) && (header = HEADER.match(line.partition('#').first)) &&
              (header[2]? || header[0].matches?(/\S:/)) &&
              header[3].split.all? { |dep| DEPENDENCY.matches?(dep) }
             raise Error.new("#{filename}:#{number}: unexpected indentation before task '#{header[1]}'. " \
                             "Start task headers at the left margin")
           end
-          if text.starts_with?('?')
+          if line.byte_at(width) == '?'.ord
             location = "#{filename}:#{number}"
-            check = parse_check(current, text, location, body)
-            current.check = Command.new(check, location) if include_commands
+            check = parse_check(current, line.byte_slice(width + 1), location, body)
+            current.check = Command.new(check, location) if keep_commands
             body = :check
           else
-            current.commands << Command.new(text, "#{filename}:#{number}") if include_commands
+            current.commands << Command.new(line.byte_slice(width), "#{filename}:#{number}") if keep_commands
             body = :commands
           end
         else
@@ -153,7 +156,7 @@ module Ruto
       unless body == :empty
         raise Error.new("#{location}: a '?' check is allowed only once, before the first command of '#{task.name}'")
       end
-      check = text.lchop('?').lstrip(" \t")
+      check = text.lstrip(" \t")
       if check.empty? || check.starts_with?('#')
         raise Error.new("#{location}: missing check command. Write '? command' before the body")
       end

@@ -122,6 +122,24 @@ describe Ruto::Parser do
     listing.message.to_s.should contain("Rutofile:3")
   end
 
+  it "keeps all routes for a focused inspection and validates other bodies" do
+    source = "run [cc]: prep\r\n\t? check\r\n\tcc app\r\nprep:\n  ? ok\n  echo 준비\nrun:\n  echo 😀  "
+    tasks = Ruto::Parser.parse(IO::Memory.new(source), include_commands: "run")
+    tasks.map(&.name).should eq(%w[run prep run])
+    tasks.first.check.should eq(Ruto::Command.new("check", "Rutofile:2"))
+    tasks.first.commands.should eq([Ruto::Command.new("cc app", "Rutofile:3")])
+    tasks[1].check.should be_nil
+    tasks[1].commands.should be_empty
+    tasks.last.commands.should eq([Ruto::Command.new("echo 😀  ", "Rutofile:8")])
+
+    ["  ? late", "  next [cc]: prep", " \twrong", "  bad\xFF"].each do |line|
+      invalid = "#{source}\nother:\n  echo ok\n#{line}"
+      full = expect_raises(Ruto::Error) { Ruto::Parser.parse(invalid) }
+      focused = expect_raises(Ruto::Error) { Ruto::Parser.parse(invalid, include_commands: "run") }
+      focused.message.should eq(full.message)
+    end
+  end
+
   it "keeps headers and validates every body without retaining commands for inspection" do
     source = "# Build\nbuild [cc]: prep\n  ? test -f app\n" + ("  cc main.c\n" * 1000) + "prep:\n  :"
     tasks = Ruto::Parser.parse(IO::Memory.new(source), "Tasks", include_commands: false)

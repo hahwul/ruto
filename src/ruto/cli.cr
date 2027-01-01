@@ -82,7 +82,11 @@ module Ruto
           print_list(list, path)
           return 0
         end
-        include_commands = !@mode.in?(:lint, :tree, :doctor, :why)
+        include_commands = case @mode
+                           when :show                       then @targets.first
+                           when :lint, :tree, :doctor, :why then false
+                           else                                  true
+                           end
         tasks = File.open(file) { |io| Parser.parse(io, path, include_commands: include_commands) }
         if tasks.empty? && @mode != :lint && !(@mode == :doctor && @json && @targets.empty?)
           hint = ProjectFile.empty_hint(path)
