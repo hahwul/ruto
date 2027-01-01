@@ -64,6 +64,17 @@ describe "shell completions" do
     end
   end
 
+  it "keeps list spacing and excludes tools already named across repeated --without options" do
+    Project.open("run [cc, clang, sh]:\n  :\nother [bash, cc]:\n  :") do |project|
+      project.run("--complete", "--without", "cc", "--without=sh", "--without", "").output.lines.should eq(%w[clang bash])
+      project.run("--complete", "--without=sh, cc", "--without=clang, ").output.should eq("--without=clang, bash\n")
+      project.run("--complete", "--tools", "cc, cl").output.should eq("cc, clang\n")
+      project.run("--complete", "--tools=cc", "--tools", "").output.should be_empty
+      project.run("--complete", "--tools", "sh", "--tools=").output.should be_empty
+      project.run("--complete", "run", "--using", "").output.lines.should eq(%w[cc clang sh])
+    end
+  end
+
   it "completes only tools declared on every named target when --using comes last" do
     Project.open(Project::EXAMPLE) do |project|
       project.run("--complete", "build", "--using", "").output.lines.should eq(%w[crystal docker])
