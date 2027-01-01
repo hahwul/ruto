@@ -49,6 +49,13 @@ describe Ruto::Linter do
     issues.first.should contain("all [local, b] (Rutofile:2)")
   end
 
+  it "matches long condition sets against smaller and reordered requirements" do
+    tasks = Ruto::Parser.parse("go [c, a]: prep\ngo [b, d, c, e, a]: prep other\nprep:\n  :\nother:\n  :")
+    issues = Ruto::Linter.new(tasks).issues
+    issues.size.should eq(1)
+    issues.first.should contain("go [c, a] (Rutofile:1)")
+  end
+
   it "checks dependencies of every alternative, including unreachable ones" do
     tasks = Ruto::Parser.parse(<<-RUTO, "tasks.ruto")
       build:
