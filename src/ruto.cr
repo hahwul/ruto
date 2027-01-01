@@ -1,8 +1,9 @@
 require "./ruto/cli"
 
-# Batch redirected reports. Interactive terminals are synchronous and task
-# output goes straight to the inherited file descriptor.
+# Batch report fragments even on terminals. Task output still goes straight
+# to the inherited file descriptor, and progress on stderr stays synchronous.
 begin
+  STDOUT.sync = false
   STDOUT.flush_on_newline = false
   status = Ruto::CLI.run(ARGV)
   # Crystal ignores errors during its final process-wide flush.

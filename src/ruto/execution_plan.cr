@@ -5,6 +5,7 @@ module Ruto
   record Selection, task : Task, executable : String?, rejected : Array(String),
     arguments : Array(String)? = nil, forced : String? = nil do
     def reason : String
+      return "no PATH condition" if !forced && task.conditions.empty? && task.dependencies.empty?
       details = [] of String
       details << "forced by --using #{forced}" if forced
       if task.conditions.empty?
@@ -47,14 +48,14 @@ module Ruto
       steps.each_with_index(1) do |step, number|
         task = step.task
         step.rejected.each { |reason| io.puts "   #{style.warning("rejected")} #{reason}" }
-        io.puts "#{number}. #{style.task(task)} - #{step.reason}"
+        io << number << ". " << style.task(task) << " - " << step.reason << '\n'
         if arguments = step.arguments
           io.puts "   arguments: #{Process.quote(arguments)}"
         end
         if check = task.check
           io.puts "   #{style.warning("?")} #{check.text} (unknown, run body only if nonzero)"
         end
-        task.commands.each { |command| io.puts "   #{style.accent("$")} #{command.text}" }
+        task.commands.each { |command| io << "   " << style.accent("$") << ' ' << command.text << '\n' }
       end
     end
   end

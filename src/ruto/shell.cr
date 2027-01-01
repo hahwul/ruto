@@ -35,24 +35,28 @@ module Ruto
   # started in its own group can safely receive a group-wide signal.
   class Shell
     {% if flag?(:darwin) || flag?(:linux) %}
-      @group_env : Pointer(Pointer(UInt8))?
+      @spawn_env : Pointer(Pointer(UInt8))?
+      @own_group = false
     {% end %}
 
     def initialize(@environment : Hash(String, String))
       {% if flag?(:darwin) || flag?(:linux) %}
-        # A terminal must retain its foreground group for input and Ctrl-C.
-        unless {STDIN, STDOUT, STDERR}.any? { |io| io.closed? || io.tty? }
-          @group_env = Crystal::System::Env.make_envp(@environment, false)
-          # Match Process.new with inherited descriptors for redirected pipes.
-          {STDIN, STDOUT, STDERR}.each { |io| IO::FileDescriptor.set_blocking(io.fd, true) }
+        streams = {STDIN, STDOUT, STDERR}
+        unless streams.any?(&.closed?)
+          # Terminal input and Ctrl-C require the caller's foreground group.
+          @own_group = streams.none?(&.tty?)
+          @spawn_env = Crystal::System::Env.make_envp(@environment, false)
+          # Crystal can reopen a terminal on a private descriptor. The shell
+          # inherits the original descriptors, just as it does with Process.new.
+          3.times { |fd| IO::FileDescriptor.set_blocking(fd, true) }
         end
       {% end %}
     end
 
     def start(argv : Array(String)) : Process
       {% if flag?(:darwin) || flag?(:linux) %}
-        if envp = @group_env
-          return start_group(shell_path, argv, envp)
+        if envp = @spawn_env
+          return spawn_shell(shell_path, argv, envp)
         end
       {% end %}
       Process.new(shell_path, argv, env: @environment,
@@ -61,7 +65,7 @@ module Ruto
 
     def signal(child : Process, signal : Signal) : Nil
       {% if flag?(:darwin) || flag?(:linux) %}
-        return Process.signal(signal, -child.pid) if @group_env
+        return Process.signal(signal, -child.pid) if @own_group
       {% end %}
       child.signal(signal)
     end
@@ -71,7 +75,7 @@ module Ruto
         # A pipeline stage can be midway through fork when the group is
         # signalled. Reach that last child as the shell exits. The group
         # normally no longer exists, so this final signal is best effort.
-        LibC.kill(-child.pid, signal.value) if @group_env
+        LibC.kill(-child.pid, signal.value) if @own_group
       {% end %}
     end
 
@@ -86,20 +90,22 @@ module Ruto
     end
 
     {% if flag?(:darwin) || flag?(:linux) %}
-      private def start_group(path : String, arguments : Array(String), envp : UInt8**) : Process
+      private def spawn_shell(path : String, arguments : Array(String), envp : UInt8**) : Process
         argv = [path.to_unsafe]
         arguments.each { |arg| argv << arg.check_no_null_byte.to_unsafe }
         argv << Pointer(UInt8).null
 
         check LibSpawn.init(out attr)
         begin
-          # The default group of zero means a new group with the child's PID.
           # Clear inherited signal masks and undo Crystal's ignored SIGPIPE.
           LibC.sigemptyset(out defaults)
           check LibSpawn.setmask(pointerof(attr), pointerof(defaults))
           LibC.sigaddset(pointerof(defaults), LibC::SIGPIPE)
           check LibSpawn.setdefault(pointerof(attr), pointerof(defaults))
-          check LibSpawn.setflags(pointerof(attr), LibSpawn::SETPGROUP | LibSpawn::SETSIGDEF | LibSpawn::SETSIGMASK)
+          flags = LibSpawn::SETSIGDEF | LibSpawn::SETSIGMASK
+          # With SETPGROUP, the default group of zero uses the child's PID.
+          flags |= LibSpawn::SETPGROUP if @own_group
+          check LibSpawn.setflags(pointerof(attr), flags.to_i16)
           check LibSpawn.launch(out pid, path, nil, pointerof(attr), argv, envp)
           Process.new(Crystal::System::Process.new(pid))
         ensure

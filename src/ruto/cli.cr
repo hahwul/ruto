@@ -78,6 +78,11 @@ module Ruto
           end
           return 0
         end
+        # An ancestor's directory name need not be UTF-8 on Unix, even
+        # when every argument and the Rutofile itself are valid text.
+        if @json && !path.valid_encoding?
+          raise Error.new("--json requires a UTF-8 Rutofile path. Use -f with a relative path")
+        end
         if @mode == :list
           list = File.open(file) { |io| Parser.listing(io, path, include_commands: @json) }
           print_list(list, path)
@@ -342,7 +347,7 @@ module Ruto
       when :tree
         tree = Tree.new(@output)
         return tree.all(@targets.first, resolver) if @all
-        tree.selected(@targets, resolver.resolve(@targets, @using_tool, explain: false))
+        tree.selected(@targets, resolver, @using_tool)
       else
         plan = resolver.resolve(@targets, @using_tool, @arguments, explain: @dry_run || @verbose)
         if !@json && (@dry_run || @verbose) && (directory = Dir.current) != invocation_dir

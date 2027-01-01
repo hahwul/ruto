@@ -100,7 +100,7 @@ module Ruto
             current.check = Command.new(check, location) if keep_commands
             body = :check
           else
-            current.commands << Command.new(line.byte_slice(width), "#{filename}:#{number}") if keep_commands
+            current.commands << Command.new(line.byte_slice(width), filename, number) if keep_commands
             body = :commands
           end
         else

@@ -354,6 +354,8 @@ Both forms write one JSON object to stdout without running checks or including s
 
 Unavailable routes are diagnostic information and exit 0. An invalid dependency or cycle encountered during diagnosis returns the report and exits 2. Argument, input and unknown-target errors leave stdout empty and send the error to stderr.
 
+On Unix, file names can contain bytes that JSON cannot represent as UTF-8. If a Rutofile location or executable path cannot be encoded, Ruto exits 2 before writing JSON. Use a relative path with `-f` for a project under such a directory, or adjust `PATH` for an executable.
+
 ## Profile a run
 
 `ruto --profile release` **executes** the plan and writes a timing summary to stderr. Use `ruto -q --profile release` to hide progress and keep the summary. Task stdout stays available for pipes.
