@@ -98,6 +98,15 @@ describe Ruto::Linter do
     issues.last.should contain("other -> other")
   end
 
+  it "keeps postorder and cycle positions local to each disconnected component" do
+    tasks = Ruto::Parser.parse("top: leaf\nleaf:\n  :\nother: leaf loop\nloop: loop\nlast: leaf")
+    groups = Ruto::Task.by_name(tasks)
+    cycles = [] of String
+    order = Ruto.dependency_order(groups, groups.each_key) { |_, path| cycles << path }
+    cycles.should eq(["loop -> loop"])
+    order.should eq(%w[leaf top loop other last])
+  end
+
   it "walks long chains and shared dependencies iteratively" do
     input = String.build do |io|
       10_000.times { |i| io.puts "task#{i}: task#{i + 1} shared" }

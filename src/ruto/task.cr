@@ -50,19 +50,20 @@ module Ruto
   # undefined edges at their referring headers when checking each task.
   def self.dependency_order(groups : Hash(String, Array(Task)), roots, & : Task, String ->) : Array(String)
     order = [] of String
-    done = Set(String).new
-    active = {} of String => Int32
+    # Each visited name has its active stack position, or -1 once done.
+    positions = {} of String => Int32
+    stack = [] of Tuple(String, Int32, Int32)
     roots.each do |root|
-      next if done.includes?(root)
-      active[root] = 0
-      stack = [{root, 0, 0}]
+      next if positions.has_key?(root)
+      positions[root] = 0
+      stack << {root, 0, 0}
       while frame = stack.pop?
         name, candidate, index = frame
         if task = groups[name][candidate]?
           if dep = task.dependencies[index]?
             stack << {name, candidate, index + 1}
-            next if done.includes?(dep) || !groups.has_key?(dep)
-            if start = active[dep]?
+            if start = positions[dep]?
+              next if start < 0
               # Only the suffix from the repeated task is part of the cycle.
               # Copying the whole ancestry for every short cycle is quadratic.
               path = String.build do |io|
@@ -70,16 +71,15 @@ module Ruto
                 io << dep
               end
               yield task, path
-            else
-              active[dep] = stack.size
+            elsif groups.has_key?(dep)
+              positions[dep] = stack.size
               stack << {dep, 0, 0}
             end
           else
             stack << {name, candidate + 1, 0}
           end
         else
-          active.delete(name)
-          done << name
+          positions[name] = -1
           order << name
         end
       end
