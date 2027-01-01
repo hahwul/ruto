@@ -97,6 +97,17 @@ describe Ruto::Parser do
     ["", "ccé", "한글", "sh\xFF"].each { |name| Ruto::Parser.valid_name?(name).should be_false }
   end
 
+  it "separates condition colons, dependency errors and shell colons" do
+    task = Ruto::Parser.parse("x\t[os:linux, file:d/x]\t : next# : [\n  echo : next\n  a: [x]").first
+    task.conditions.should eq(%w[os:linux file:d/x])
+    task.dependencies.should eq(["next"])
+    task.commands.map(&.text).should eq(["echo : next", "a: [x]"])
+    expect_raises(Ruto::Error, /invalid dependency/) { Ruto::Parser.parse("x: dep [foo]:") }
+    ["x [[sh]:", "x [sh] other:", "x [sh] # :", "x ] [sh]:", "x [sh]]:"].each do |header|
+      expect_raises(Ruto::Error, /invalid task header/) { Ruto::Parser.parse("#{header}\n  :") }
+    end
+  end
+
   it "allows a task that just groups dependencies" do
     task = Ruto::Parser.parse("all: build test").first
     task.dependencies.should eq(%w[build test])

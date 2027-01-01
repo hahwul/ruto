@@ -3,11 +3,8 @@ require "./task_list"
 
 module Ruto
   module Parser
-    private NAME   = "[A-Za-z0-9_][A-Za-z0-9_.+-]*"
-    private HEADER = /\A[ \t]*(#{NAME})[ \t]*(?:\[([^\[\]]*)\][ \t]*)?:(.*)\z/
-
     def self.valid_name?(value : String) : Bool
-      # Match NAME without invoking the regex engine for every dependency.
+      # Task names, dependencies and executables share one ASCII alphabet.
       return false if value.empty? || value.byte_at(0).chr.in?('.', '+', '-')
       value.each_byte do |byte|
         char = byte.chr
@@ -150,10 +147,9 @@ module Ruto
                             "Use the same spaces or tabs throughout '#{current.name}'")
           end
           # A separated colon can be a shell argument, as in "echo :".
-          if line.byte_index(':', width + 1) && (header = HEADER.match(line.partition('#').first)) &&
-             (header[2]? || header[0].matches?(/\S:/)) &&
-             header[3].split.all? { |dep| valid_name?(dep) }
-            raise Error.new("#{filename}:#{number}: unexpected indentation before task '#{header[1]}'. " \
+          if line.byte_index(':', width + 1) && (header = header_parts(before_comment(line), width)) &&
+             header[2].split.all? { |dep| valid_name?(dep) }
+            raise Error.new("#{filename}:#{number}: unexpected indentation before task '#{header[0]}'. " \
                             "Start task headers at the left margin")
           end
           if line.byte_at(width) == '?'.ord
@@ -184,20 +180,46 @@ module Ruto
       task
     end
 
-    private def self.parse_header(text : String, location : String, doc : String?, groups : Array(String)?, aliases : Array(String)?) : Task
-      header = text.partition('#').first
-      # A name followed directly by a colon needs no captures. Both forms
-      # share the same dependency parsing and validation below.
-      if !header.includes?('[') && (colon = header.byte_index(':')) &&
-         valid_name?(name = header.byte_slice(0, colon))
-        tail = header.byte_slice(colon + 1)
-      elsif match = HEADER.match(header)
-        name, raw, tail = match[1], match[2]?, match[3]
+    private def self.before_comment(line : String) : String
+      (index = line.byte_index('#')) ? line.byte_slice(0, index) : line
+    end
+
+    # Only ASCII delimiters can end a field. Colons inside conditions
+    # belong to os: or file:, and brackets after the colon are dependencies
+    # to validate separately. Indented "echo :" remains a shell command.
+    private def self.header_parts(header : String, start = 0)
+      return unless colon = header.byte_index(':', start)
+      if (open = header.byte_index('[', start)) && open < colon
+        return unless close = header.byte_index(']', open + 1)
+        raw = header.byte_slice(open + 1, close - open - 1)
+        return if raw.includes?('[')
+        colon = close + 1
+        while colon < header.bytesize && header.byte_at(colon).in?(' '.ord, '\t'.ord)
+          colon += 1
+        end
+        return unless colon < header.bytesize && header.byte_at(colon) == ':'.ord
+        name_end = open
       else
+        name_end = colon
+      end
+      if start.zero? || raw
+        while name_end > start && header.byte_at(name_end - 1).in?(' '.ord, '\t'.ord)
+          name_end -= 1
+        end
+      end
+      name = header.byte_slice(start, name_end - start)
+      return unless valid_name?(name)
+      {name, raw, header.byte_slice(colon + 1)}
+    end
+
+    private def self.parse_header(text : String, location : String, doc : String?, groups : Array(String)?, aliases : Array(String)?) : Task
+      header = before_comment(text)
+      unless parts = header_parts(header)
         raise Error.new("#{location}: invalid task header #{header.inspect}. " \
                         "Expected 'name [executable]: dependencies'. Indent shell commands")
       end
 
+      name, raw, tail = parts
       conditions = [] of String
       if raw
         seen = Set(String).new if raw.includes?(',')
