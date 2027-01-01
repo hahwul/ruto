@@ -110,6 +110,13 @@ module Ruto
       @os = @conditions.find(&.starts_with?("os:")).try &.lchop("os:")
     end
 
+    def self.by_name(tasks : Array(Task)) : Hash(String, Array(Task))
+      # Most names have a single declaration. Grow only for alternatives.
+      groups = {} of String => Array(Task)
+      tasks.each { |task| groups.put_if_absent(task.name) { Array(Task).new(1) } << task }
+      groups
+    end
+
     def condition : String?
       @conditions.size > 1 ? @conditions.join(", ") : @conditions.first?
     end

@@ -32,7 +32,7 @@ module Ruto
     def initialize(tasks : Array(Task), @path : String? = ENV["PATH"]?,
                    @simulate : Set(String)? = nil, @without : Set(String)? = nil, @os : String = HOST_OS,
                    @file : String? = nil)
-      @candidates = tasks.group_by(&.name)
+      @candidates = Task.by_name(tasks)
     end
 
     def invocation(*, inspection = false) : String

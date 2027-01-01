@@ -179,19 +179,22 @@ module Ruto
       end
       @output.puts unless tools.empty?
       @output.puts @style.accent("Tasks")
+      available = "  #{@style.success("available")}"
+      unavailable = "  #{@style.warning("unavailable")} - "
+      invalid_label = "  #{@style.error("invalid")} - "
       statuses.each do |(name, task, error, reason)|
-        @output << "  " << @style.accent(name) << "  "
+        @output << "  " << @style.accent(name)
         if error
           invalid = true
-          @output << @style.error("invalid") << " - " << error
+          @output << invalid_label << error
         elsif task
-          @output << @style.success("available")
+          @output << available
           if condition = task.condition
             @output << " via " << condition
           end
         else
           blocked = true
-          @output << @style.warning("unavailable") << " - " << reason
+          @output << unavailable << reason
         end
         @output.puts
       end
