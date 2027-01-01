@@ -118,6 +118,20 @@ describe "project maintenance" do
 end
 
 describe "output modes" do
+  it "keeps empty command arrays and prints only real body lines for dependency-only tasks" do
+    Project.open("all: build\nbuild:\n  echo first\n  echo second") do |project|
+      listing = JSON.parse(project.run("--list", "--json").output)
+      listing[0]["candidates"][0]["commands"].as_a.should be_empty
+      steps = JSON.parse(project.run("--dry-run", "all", "--json").output)["steps"].as_a
+      steps.first["commands"].as_a.map(&.as_s).should eq(["echo first", "echo second"])
+      steps.last["commands"].as_a.should be_empty
+      preview = project.run("--dry-run", "all").output.lines.select(&.starts_with?("   $ "))
+      preview.should eq(["   $ echo first", "   $ echo second"])
+      project.run("--show", "build").output.lines.last(2).should eq(preview)
+      project.run("-q", "all").output.should eq("first\nsecond\n")
+    end
+  end
+
   it "returns a single JSON plan including ordered decisions and pending checks" do
     Project.open(Project::EXAMPLE) do |project|
       %w[shards crystal docker].each { |tool| project.tool(tool) }

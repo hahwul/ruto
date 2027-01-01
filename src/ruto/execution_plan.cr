@@ -44,6 +44,7 @@ module Ruto
 
     def preview(io : IO) : Nil
       style = Style.new(io)
+      command_prefix = style.command_prefix
       io.puts "#{style.accent("Dry run")} (no commands executed)"
       steps.each_with_index(1) do |step, number|
         task = step.task
@@ -55,7 +56,7 @@ module Ruto
         if check = task.check
           io.puts "   #{style.warning("?")} #{check.text} (unknown, run body only if nonzero)"
         end
-        task.commands.each { |command| io << "   " << style.accent("$") << ' ' << command.text << '\n' }
+        task.each_command { |command| io << command_prefix << command.text << '\n' }
       end
     end
   end
