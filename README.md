@@ -303,7 +303,7 @@ deps [shards]:
     shards install
 ```
 
-After the dependencies finish, Ruto runs `shards check` once. Exit 0 skips the body and reports `skipping deps (check passed)`. Any other normal exit code runs `shards install`. If a signal kills the check shell, Ruto stops before the body. Checks are ordinary shell commands, so use a read-only check when possible.
+After the dependencies finish, Ruto runs `shards check` once. Exit 0 skips the body and reports `Skipped  deps (check passed)`. Any other normal exit code runs `shards install`. If a signal kills the check shell, Ruto stops before the body. Checks are ordinary shell commands, so use a read-only check when possible.
 
 ## Dependency resolution
 
@@ -498,6 +498,18 @@ If a directory contains several spellings, the exact name `Rutofile` wins. Witho
 Use `-f FILE` to bypass discovery and read a relative or absolute path. The file must use Ruto syntax regardless of its extension. Commands and relative PATH entries use the directory containing the chosen file. Help, version, and completion script generation work without a project.
 
 Task processes inherit stdin, stdout, and stderr. Ruto writes progress and errors to stderr so task output can be piped. It suggests close matches for misspelled tasks, conditions, and options.
+
+For example, `ruto build` in `examples/hello` with dependencies already installed can print the following.
+
+```text
+ Checking  deps [shards]
+I: Dependencies are satisfied
+  Skipped  deps (check passed)
+  Running  build [crystal]
+ Finished  in 741.32 ms
+```
+
+`Finished` reports the total time for the whole plan. With `--profile`, the timing table includes that total instead. A failed command reports `Failed`, the task, the exit code and the command's source location. Use `--verbose` to see declaration locations, route choices, check exit codes and individual task times.
 
 `--list --json` returns an array in declaration order with one entry per task name. Each entry has `name`, nullable `description`, and arrays for `aliases`, `groups` and `candidates`. Filtering with `--group NAME` keeps all aliases, groups and candidates of each matching task. Each candidate includes `location`, `description`, `conditions`, `dependencies`, nullable `check`, and `commands`. This output is independent of tool availability and never contains Ruto's ANSI formatting. It includes the literal command text, as does verbose mode.
 

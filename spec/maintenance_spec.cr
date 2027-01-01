@@ -197,6 +197,33 @@ describe "output modes" do
     end
   end
 
+  it "shows the route and one completion time even for a single task" do
+    Project.open("test [cc]:\n  echo hello") do |project|
+      project.tool("cc")
+      result = project.run("test")
+      result.code.should eq(0)
+      result.output.should eq("hello\n")
+      result.error.should match(/\A  Running  test \[cc\]\n Finished  in \d+\.\d{2} (ms|s)\n\z/)
+    end
+  end
+
+  it "aligns checks, skipped tasks and commands across a plan" do
+    Project.open("deps [cc]:\n  ? true\n  exit 1\nbuild: deps\n  ? exit 7\n  echo built") do |project|
+      project.tool("cc")
+      result = project.run("build")
+      result.code.should eq(0)
+      result.output.should eq("built\n")
+      result.error.lines[0...-1].should eq([
+        " Checking  deps [cc]",
+        "  Skipped  deps (check passed)",
+        " Checking  build",
+        "  Running  build",
+      ])
+      result.error.lines.last.should start_with(" Finished  in ")
+      project.run("--verbose", "build").error.should contain("  Running  build (check exited 7)")
+    end
+  end
+
   it "keeps shell output and errors in quiet mode" do
     Project.open("go:\n  ? false\n  echo yes\n  echo warning >&2\nfail:\n  exit 17") do |project|
       result = project.run("-q", "go")
@@ -204,7 +231,7 @@ describe "output modes" do
       result.error.should eq("warning\n")
       failed = project.run("--quiet", "fail")
       failed.code.should eq(17)
-      failed.error.should contain("failed with exit code 17")
+      failed.error.should eq("   Failed  fail (exit 17)\n           Rutofile:6\n")
     end
   end
 
@@ -213,9 +240,11 @@ describe "output modes" do
       result = project.run("--verbose", "run")
       result.code.should eq(17)
       result.output.should be_empty
-      ["rejected run [no]", "skip took", "$ exit 17", "run took", "total took", "ms"].each do |text|
-        result.error.should contain(text)
-      end
+      result.error.should contain(" Rejected  run [no]")
+      result.error.should contain("  Running  run (Rutofile:6)\n           no PATH condition\n           dependencies available: skip\n           $ exit 17")
+      result.error.lines.count(&.matches?(/^     Time  [0-9.]+ (ms|s)$/)).should eq(2)
+      result.error.lines.last.should match(/^    Total  [0-9.]+ (ms|s)$/)
+      result.error.should_not contain("Finished")
     end
   end
 

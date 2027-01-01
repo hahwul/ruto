@@ -69,7 +69,7 @@ describe "ruto --profile" do
       result = project.run("--profile", "build", "later")
       result.code.should eq(17)
       result.output.should eq("done\n")
-      result.error.should contain("failed with exit code 17")
+      result.error.should contain("Failed  build [cc] (exit 17)")
       report = result.error.partition("ruto: profile\n").last
       report.lines.map(&.split.first).should eq(%w[done build Total])
       report.lines[1].should end_with("failed")
@@ -85,6 +85,7 @@ describe "ruto --profile" do
       result.code.should eq(0)
       result.error.should contain("forced by --using docker")
       result.error.should contain("ruto: profile")
+      result.error.should_not contain("Finished")
       project.calls.should eq(["docker"])
       failure = project.run("--profile", "undefined")
       failure.code.should eq(2)

@@ -152,7 +152,7 @@ describe "project discovery and validation" do
       File.touch(File.join(sub, "#{file}.done"))
       result = project.run("-f", "../Rutofile", "copy", "--", file, cwd: sub)
       result.code.should eq(0)
-      result.error.should contain("skipping copy")
+      result.error.should contain("Skipped  copy")
       project.calls.size.should eq(3)
       project.run("--dry-run", "copy").output.should_not contain("Working directory:")
       json = project.run("--json", "--dry-run", "copy", "--", file, cwd: sub)
@@ -587,7 +587,7 @@ describe "multi-task plans" do
       result = project.run("all", "test", "--", "skip")
       result.code.should eq(0)
       result.output.should be_empty
-      result.error.should contain("skipping test")
+      result.error.should contain("Skipped  test")
     end
   end
 end

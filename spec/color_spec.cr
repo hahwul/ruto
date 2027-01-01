@@ -114,15 +114,32 @@ describe "terminal colors" do
     end
   end
 
+  it "colors execution routes on terminal stderr even when stdout is piped" do
+    with_terminal do
+      with_temp_dir do |dir|
+        path = File.join(dir, "Rutofile")
+        File.write(path, "run [file:Rutofile]:\n  :")
+        terminal = TerminalBuffer.new
+        Ruto::CLI.new(IO::Memory.new, terminal).run(["-f", path, "run"]).should eq(0)
+        terminal.to_s.should contain("run \e[36m[file:Rutofile]")
+        terminal.to_s.should contain("\e[32m Finished")
+      end
+    end
+  end
+
   it "colors state checks and command failures without changing the exit status" do
     with_terminal do
       tasks = Ruto::Parser.parse("skip:\n  ? true\n  exit 1\nrun: skip\n  ? false\n  exit 17")
       plan = Ruto::Resolver.new(tasks).resolve("run")
       log = TerminalBuffer.new
       Ruto::Executor.run(plan, log).should eq(17)
-      log.to_s.should contain("\e[32mcheck passed")
-      log.to_s.should contain("\e[33mcheck exited 1")
-      log.to_s.should match(/\e\[31[0-9;]*mfailed with exit code 17/)
+      log.to_s.should match(/\e\[36[0-9;]*m +Checking/)
+      log.to_s.should contain("\e[33m  Skipped")
+      log.to_s.should match(/\e\[36[0-9;]*m +Running/)
+      log.to_s.should match(/\e\[31[0-9;]*m +Failed/)
+      plain = IO::Memory.new
+      Ruto::Executor.run(plan, plain).should eq(17)
+      log.to_s.gsub(/\e\[[0-9;]*m/, "").should eq(plain.to_s)
     end
   end
 

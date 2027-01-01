@@ -42,7 +42,7 @@ module Ruto
     end
 
     private def duration(ms : Float64) : String
-      (ms >= 1000 ? "%.2f s" % (ms / 1000) : "%.2f ms" % ms).rjust(10)
+      Style.duration(ms).rjust(10)
     end
 
     private def bar_for(ms : Float64, longest : Float64) : String

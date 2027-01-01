@@ -306,7 +306,7 @@ describe "ruto CLI" do
       result = project.run("build")
       result.code.should eq(17)
       result.error.should contain("Rutofile:9")
-      result.error.should contain("failed with exit code 17")
+      result.error.should contain("Failed  build [crystal] (exit 17)")
       project.calls.should eq(["shards check", "crystal build src/app.cr -o app"])
     end
   end
@@ -327,7 +327,7 @@ describe "ruto CLI" do
       project.tool("log")
       result = project.run("build")
       result.code.should eq(0)
-      result.error.should contain("skipping deps (check passed)")
+      result.error.should contain("Skipped  deps (check passed)")
       project.calls.should eq(["log init", "log check", "log test", "log build"])
     end
   end
@@ -337,7 +337,8 @@ describe "ruto CLI" do
       project.tool("log", %q(if [ "$1" = check ]; then exit 7; fi))
       result = project.run("x")
       result.code.should eq(0)
-      result.error.should contain("running x (check exited 7)")
+      result.error.lines.first(2).should eq([" Checking  x", "  Running  x"])
+      result.error.should_not contain("check exited")
       project.calls.should eq(["log check", "log first", "log second"])
     end
   end
@@ -366,7 +367,7 @@ describe "ruto CLI" do
     Project.open("run:\n  exit 2\nrun:\n  echo fallback") do |project|
       result = project.run("run")
       result.code.should eq(2)
-      result.error.should contain("Rutofile:2: 'run' failed with exit code 2")
+      result.error.should contain("Failed  run (exit 2)\n           Rutofile:2")
       result.output.should be_empty
     end
   end
@@ -375,7 +376,7 @@ describe "ruto CLI" do
     Project.open("run:\n  kill -TERM $$") do |project|
       result = project.run("run")
       result.code.should eq(143)
-      result.error.should contain("failed with exit code 143")
+      result.error.should contain("Failed  run (exit 143, SIGTERM)")
     end
   end
 
@@ -456,7 +457,7 @@ describe "ruto CLI" do
       begin
         child.error.read_timeout = 5.seconds
         child.output.read_timeout = 5.seconds
-        child.error.gets.should eq("ruto: run (Rutofile:1)")
+        child.error.gets.should eq("  Running  run")
         child.signal(Signal::TERM)
         child.output.gets_to_end.should be_empty
       ensure

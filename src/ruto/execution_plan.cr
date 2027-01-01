@@ -4,7 +4,7 @@ require "./style"
 module Ruto
   record Selection, task : Task, executable : String?, rejected : Array(String),
     arguments : Array(String)? = nil, forced : String? = nil do
-    def reason : String
+    def reason(separator = ", ") : String
       return "no PATH condition" if !forced && task.conditions.empty? && task.dependencies.empty?
       details = [] of String
       details << "forced by --using #{forced}" if forced
@@ -16,7 +16,7 @@ module Ruto
         details << "found #{executable}" if executable
       end
       details << "dependencies available: #{task.dependencies.join(", ")}" unless task.dependencies.empty?
-      details.join(", ")
+      details.join(separator)
     end
   end
 

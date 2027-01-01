@@ -17,6 +17,20 @@ module Ruto
       text.colorize.cyan.bold.toggle(@enabled)
     end
 
+    def muted(text : String)
+      text.colorize.dim.toggle(@enabled)
+    end
+
+    def route(task : Task) : String
+      return task.name unless condition = task.condition
+      route = "[#{condition}]".colorize.cyan.toggle(@enabled)
+      "#{task.name} #{route}"
+    end
+
+    def self.duration(ms : Float64) : String
+      ms >= 1000 ? "%.2f s" % (ms / 1000) : "%.2f ms" % ms
+    end
+
     def group(text : String, index : Int32)
       text.colorize(GROUP_COLORS[index % GROUP_COLORS.size]).bold.toggle(@enabled)
     end

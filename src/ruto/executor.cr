@@ -8,6 +8,9 @@ module Ruto
       private SIGNALS = {Signal::INT, Signal::TERM, Signal::HUP}
     {% end %}
 
+    private STATUS_WIDTH = 9
+    private INDENT       = " " * (STATUS_WIDTH + 2)
+
     @child : Process?
     @cancelled : Signal?
     @profile : Profile?
@@ -55,44 +58,48 @@ module Ruto
     end
 
     def run(plan : ExecutionPlan) : Int32
-      started = Time.instant if @verbose || @profile
+      started = Time.instant if !@quiet || @profile
       plan.steps.each do |step|
         result = run_step(step)
         return result unless result.zero?
       end
+      completed = true
       0
     ensure
       if started
         total = Time.instant - started
-        timing("total", total) if @verbose
-        @profile.try &.report(@log, @style, total)
+        if profile = @profile
+          profile.report(@log, @style, total)
+        elsif completed
+          progress("Finished", "in #{Style.duration(total.total_milliseconds)}")
+        elsif @verbose
+          progress("Total", Style.duration(total.total_milliseconds))
+        end
       end
     end
 
     private def run_step(step : Selection) : Int32
       task = step.task
       started = Time.instant if @verbose || @profile
-      if @verbose
-        step.rejected.each { |reason| @log.puts "ruto: #{@style.warning("rejected")} #{reason}" }
-        @log.puts "ruto: #{@style.task(task)} - #{step.reason}"
-      elsif !@quiet
-        @log.puts "ruto: #{@style.task(task)}"
-      end
+      announce(step) unless @quiet
       if check = task.check
-        @log.puts "   ? #{check.text}" if @verbose
+        @log.puts "#{INDENT}#{@style.warning("?")} #{check.text}" if @verbose
         status = shell(check, step.arguments)
         unless code = status.exit_code?
           return failed(task, check, status)
         end
         if code.zero?
           outcome = :skipped
-          @log.puts "ruto: skipping #{task.name} (#{@style.success("check passed")})" unless @quiet
+          progress("Skipped", "#{task.name} #{@style.muted("(check passed)")}") unless @quiet
           return 0
         end
-        @log.puts "ruto: running #{task.name} (#{@style.warning("check exited #{code}")})" unless @quiet
+        unless @quiet
+          detail = @verbose ? " #{@style.muted("(check exited #{code})")}" : ""
+          progress("Running", "#{@style.route(task)}#{detail}")
+        end
       end
       task.each_command do |command|
-        @log.puts "   $ #{command.text}" if @verbose
+        @log.puts "#{INDENT}#{@style.accent("$")} #{command.text}" if @verbose
         status = shell(command, step.arguments)
         return failed(task, command, status) unless status.success?
       end
@@ -101,21 +108,40 @@ module Ruto
     ensure
       if started
         elapsed = Time.instant - started
-        timing(step.task.name, elapsed) if @verbose
+        progress("Time", Style.duration(elapsed.total_milliseconds)) if @verbose
         @profile.try &.record(step.task.name, elapsed, outcome || :failed)
       end
     end
 
-    private def timing(name, elapsed : Time::Span) : Nil
-      @log.puts "ruto: #{name} took %.2f ms" % elapsed.total_milliseconds
+    private def progress(word : String, message : String) : Nil
+      label = word.rjust(STATUS_WIDTH)
+      colored = case word
+                when "Skipped", "Rejected" then @style.warning(label)
+                when "Finished"            then @style.success(label)
+                when "Failed"              then @style.error(label)
+                when "Time", "Total"       then @style.muted(label)
+                else                            @style.accent(label)
+                end
+      @log.puts "#{colored}  #{message}"
+    end
+
+    private def announce(step : Selection) : Nil
+      task = step.task
+      if @verbose
+        step.rejected.each { |reason| progress("Rejected", reason) }
+      end
+      label = @style.route(task)
+      label += " #{@style.muted("(#{task.location})")}" if @verbose
+      progress(task.check ? "Checking" : "Running", label)
+      @log.puts "#{INDENT}#{@style.muted(step.reason("\n#{INDENT}"))}" if @verbose
     end
 
     private def failed(task : Task, command : Command, status : Process::Status) : Int32
       signal = status.exit_signal?
       code = signal ? 128 + signal.value : status.exit_code
-      detail = signal ? " (SIG#{signal})" : ""
-      failure = @style.error("failed with exit code #{code}#{detail}")
-      @log.puts "ruto: #{command.location}: '#{task.label}' #{failure}"
+      detail = signal ? ", SIG#{signal}" : ""
+      progress("Failed", "#{task.label} (exit #{code}#{detail})")
+      @log.puts "#{INDENT}#{command.location}"
       code
     end
 

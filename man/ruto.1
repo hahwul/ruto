@@ -90,6 +90,9 @@ Use executable names, os:linux, os:macos, os:windows, or file:PATH.
 Definitions are considered in order.
 The entire plan is resolved before execution.
 Each task runs at most once.
+Progress on standard error identifies the selected task and conditions.
+A successful run reports total elapsed time.
+A failed command reports its exit code and source location.
 Arguments after two dashes become shell positional parameters on the last
 requested task.
 Use "$@" to forward them.
@@ -154,7 +157,7 @@ and exit 2.
 .It Fl q , Fl Fl quiet
 Suppress progress, preserving command output and failures.
 .It Fl Fl verbose
-Show choices, shell lines, and elapsed time.
+Show declaration locations, route choices, shell lines, and per-task times.
 .It Fl Fl profile
 Run the plan and print per-task times and the execution total on standard error.
 Each row includes the task's own check and commands.
