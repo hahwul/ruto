@@ -38,6 +38,11 @@ check: version-check fmt-check build test
     bin/ruto --fmt --check
     for file in examples/*/Rutofile; do bin/ruto -f "$file" --lint && bin/ruto -f "$file" --fmt --check || exit 2; done
 
+# @group Development
+# Verify build and release plans with simulated tools.
+check-routes [bash, jq]: build
+    scripts/check-routes.sh
+
 # @group Release
 # @alias vc
 # Check that Ruto's release versions agree.

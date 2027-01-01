@@ -49,6 +49,23 @@ Read `tasks` for each task's `status`, `reason` and `selected` declaration. For 
 
 An unavailable route is informational. Invalid dependencies and cycles encountered during diagnosis produce a report with exit code 2. An unknown target, unreadable file or syntax error leaves stdout empty.
 
+## Check routes in CI
+
+Reordering candidates can change which one wins even when `--lint` passes. In a CI job with Bash and jq, compare the ordered task names and conditions. This example runs from a Ruto checkout with `ruto` on PATH.
+
+```bash
+set -euo pipefail
+file=examples/hello/Rutofile
+ruto -f "$file" --dry-run --json --tools crystal,docker build |
+  jq -e '[.steps[] | [.name, .conditions]] == [["build", ["docker"]]]'
+ruto -f "$file" --doctor build --json --tools '' |
+  jq -e '.tasks[0].status == "unavailable"'
+```
+
+The first check expects a single Docker step when Shards is missing. The second expects no route with an empty tool list. Check the status field because `--doctor` exits 0 for unavailable tasks.
+
+Adapt the [full check script](https://github.com/hahwul/ruto/blob/main/scripts/check-routes.sh) to your project's tool combinations. Keep raw plans out of CI logs because they include literal commands and arguments.
+
 ## Run a task
 
 - `ruto --using docker build` restricts the requested task to a matching implementation. Pass one tool name. For multiple targets the restriction applies to every requested task, including those that also serve as dependencies.

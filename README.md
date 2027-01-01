@@ -413,6 +413,25 @@ Unavailable routes are diagnostic information and exit 0. An invalid dependency 
 
 On Unix, file names can contain bytes that JSON cannot represent as UTF-8. If a Rutofile location or executable path cannot be encoded, Ruto exits 2 before writing JSON. Use a relative path with `-f` for a project under such a directory, or adjust `PATH` for an executable.
 
+### Check routes in CI
+
+Swapping two valid declarations can change which build wins while `--lint` still passes. Test the expected steps in order. From the repository root after building Ruto, try these assertions with Bash and jq.
+
+```bash
+set -euo pipefail
+file=examples/hello/Rutofile
+bin/ruto -f "$file" --dry-run --json --tools crystal,shards,docker build |
+  jq -e '[.steps[] | [.name, .conditions]] == [["deps", ["shards"]], ["build", ["crystal"]]]'
+bin/ruto -f "$file" --dry-run --json --tools crystal,docker build |
+  jq -e '[.steps[] | [.name, .conditions]] == [["build", ["docker"]]]'
+bin/ruto -f "$file" --doctor build --json --tools '' |
+  jq -e '.tasks[0].status == "unavailable"'
+```
+
+The first two checks fail if the chosen route or its prerequisites change. The last checks the status explicitly because `--doctor` exits 0 for a missing route.
+
+Run `bin/ruto check-routes` to build the CLI and run the [route checks used in CI](scripts/check-routes.sh) locally. They cover all eight tool combinations for the hello build, its release prerequisites and Ruto's own two Crystal build routes. The script uses simulated tools and needs no Docker daemon.
+
 ## Profile a run
 
 `ruto --profile release` **executes** the plan and writes a timing summary to stderr. Use `ruto -q --profile release` to hide progress and keep the summary. Task stdout stays available for pipes.
