@@ -127,7 +127,7 @@ ruto --tree --tools crystal,shards release
 ruto --tree --all --tools crystal,docker build
 ```
 
-`--tools` replaces PATH lookups with an exact set of available tools. The first command chooses Docker because Shards is absent. Use `--tools ''` to model an empty toolchain. `--without` removes tools from the current PATH for planning, so the second command needs Docker on the actual machine to find a route. Both options accept comma-separated names.
+`--tools` replaces PATH lookups with an exact set of available tools. The first command chooses Docker because Shards is absent. Use `--tools ''` to model an empty toolchain. `--without` removes tools from the current PATH for planning, so the second command needs Docker on the actual machine to find a route. Both options accept comma-separated names. You can repeat `--without`. Tab completion skips tools already excluded on the command line.
 
 Simulation is limited to `--dry-run`, `--why`, `--tree`, `--show`, and `--doctor`. OS and file conditions still use the real project. Checks remain unknown and no command runs.
 
@@ -477,7 +477,7 @@ crystal run bench/cli.cr -- --rss /path/to/ruto
 
 The [benchmark](bench/cli.cr) creates temporary projects, checks exit codes, and reports median wall time over nine runs after one warm-up. Measurements include process startup and exclude fixture generation. Output goes to the null device. The optional `--rss` flag measures peak resident memory in a separate run per case using `/usr/bin/time` on macOS or GNU time on Linux.
 
-Cases cover listing, completing and checking the formatting of large projects, grouped tasks, inspecting one task beside a long body, similar candidates, shared blockers and cycles, deep and wide dependency graphs, tool diagnostics, and executing 100 separate shell lines.
+Cases cover task and tool completion, grouped listings, formatting checks, previews and inspection of long command bodies. They also exercise similar candidates, shared blockers and cycles, deep and wide dependency graphs, route explanations, profiling, tool diagnostics and execution of 100 separate shell lines.
 
 ## License
 
