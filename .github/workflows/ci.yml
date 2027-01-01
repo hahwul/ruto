@@ -67,6 +67,11 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
       - name: Check shell scripts
         run: shellcheck scripts/*.sh packaging/linux/*.sh
+      - uses: crystal-lang/install-crystal@47f17b5ecff0cc09e96fa95f5220311329bf4bc8 # v1
+        with:
+          crystal: 1.22.3
+      - name: Build CLI for editor integration tests
+        run: shards build
       - name: Test VS Code extension
         run: node --test editors/vscode/extension.test.js
       - name: Install Tree-sitter CLI
