@@ -284,6 +284,21 @@ check: b
 
 Aliases follow the same case-sensitive naming rules as tasks. Each alias must belong to one task and cannot be a task name. Repeating an alias for the same task is fine. The list shows `build (b, compile)`, and shell completion suggests all three names.
 
+## Private tasks
+
+Put `# @private` above any declaration to hide the task and all its aliases from listings, shell completion and the editor picker. Groups with only private tasks are hidden too. A leading underscore has no special meaning.
+
+```text
+run: _prepare
+    echo ready
+
+# @private
+_prepare:
+    echo preparing
+```
+
+Private tasks can still be run by name. Dependency trees, dry runs, lint and diagnostics include them.
+
 ## Task groups
 
 Add `# @group NAME` to the comment block immediately above a task. Use one line per group. Other lines in the block describe the task.

@@ -186,12 +186,15 @@ module Ruto
     # Buffer matches until the entire file has passed syntax validation.
     private def self.suggest_tasks(io, label, prefix, tool, docs) : Nil
       choices = {} of String => String?
+      hidden = Set(String).new
       # A route matching --using may precede the alias declaration.
-      aliases = Parser.each_task(io, label, include_commands: false, include_docs: docs) do |task|
+      aliases = Parser.each_task(io, label, include_commands: false, include_docs: docs, hidden: hidden) do |task|
         next unless tool ? task.tools.includes?(tool) : task.name.starts_with?(prefix)
         choices[task.name] ||= task.doc
       end
+      hidden.each { |name| choices.delete(name) }
       aliases.each do |other, name|
+        next if hidden.includes?(name)
         next unless other.starts_with?(prefix) && (!tool || choices.has_key?(name))
         choices[other] = docs ? "Alias for #{name}" : nil
       end

@@ -14,8 +14,26 @@ module Ruto
 
     def add(task : Task, *, keep_candidate : Bool) : Nil
       @descriptions[task.name] ||= task.doc
-      task.groups.try &.each { |label| add_group(task.name, label) }
+      add_groups(task)
       @candidates.put_if_absent(task.name) { Array(Task).new(1) } << task if keep_candidate
+    end
+
+    def add_groups(task : Task) : Nil
+      task.groups.try &.each { |label| add_group(task.name, label) }
+    end
+
+    getter? has_private = false
+
+    def hide(names : Set(String)) : Nil
+      @has_private = true
+      names.each do |name|
+        @descriptions.delete(name)
+        @memberships.delete(name)
+        @candidates.delete(name)
+      end
+      visible_groups = Set(String).new
+      @memberships.each_value { |labels| visible_groups.concat(labels) }
+      @groups.select! { |label| visible_groups.includes?(label) }
     end
 
     def add_alias(name : String, other : String) : Nil

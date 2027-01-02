@@ -128,7 +128,7 @@ module Ruto
           Ruto.suggestion(group, list.groups), "#{Ruto.invocation(@file)} --groups")
       end
       return Inspector.list_json(list, @output, @group) if @json
-      diagnostic(ProjectFile.empty_hint(path)) if list.descriptions.empty?
+      diagnostic(ProjectFile.empty_hint(path)) if list.descriptions.empty? && !list.has_private?
       # Filtering should keep the group's color from the full listing.
       group_index = @group.try { |name| list.groups.index!(name) } || 0
       first = true
