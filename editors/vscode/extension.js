@@ -42,7 +42,7 @@ async function run(vscode, preview) {
     // Shell completions intentionally suppress missing-file and syntax errors.
     // Ask the CLI to report the actual problem before declaring a project empty.
     await execFile(exe, [...args, '--list'], {cwd, timeout: 10000});
-    throw new Error('No tasks defined in this project.');
+    throw new Error('No public tasks defined in this project.');
   }
   const item = await vscode.window.showQuickPick(items, {placeHolder: preview ? 'Preview a task' : 'Run a task'});
   if (!item || !vscode.workspace.isTrusted) return;

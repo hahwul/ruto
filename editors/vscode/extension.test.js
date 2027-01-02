@@ -110,7 +110,10 @@ test('reports syntax errors and empty projects without opening a partial picker'
   assert.match(errors[0], /invalid task header/);
   fs.writeFileSync(file, '# Empty\n');
   await commands['ruto.run']();
-  assert.match(errors[1], /No tasks defined/);
+  assert.match(errors[1], /No public tasks defined/);
+  fs.writeFileSync(file, '# @private\nhelper:\n    :\n');
+  await commands['ruto.preview']();
+  assert.match(errors[2], /No public tasks defined/);
   assert.equal(executed.length, 0);
 });
 
