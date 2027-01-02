@@ -38,6 +38,7 @@ private def with_watch(dir, args, &)
     yield child
     child.signal(Signal::INT)
     child.output.gets_to_end.should be_empty
+    diagnostic = child.error.gets_to_end
   rescue ex
     child.terminate unless child.terminated?
     raise ex
@@ -45,7 +46,7 @@ private def with_watch(dir, args, &)
     child.input.close
     status = child.wait
   end
-  status.exit_code.should eq(130)
+  status.exit_code.should eq(130), "Expected exit 130, got #{status.description}\n#{diagnostic}"
 end
 
 describe "ruto --watch" do
