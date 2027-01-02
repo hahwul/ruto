@@ -133,8 +133,8 @@ module Ruto
       reset
       # Pin all explicit targets before visiting any dependency.
       roots = @aliases.empty? ? names.uniq : names.map { |name| canonical(name) }.uniq!
-      roots.each do |name|
-        options = candidates(name)
+      roots.each_with_index do |name, index|
+        options = candidates(name, after_target: index > 0)
         if using_tool
           matching = options.select { |task| task.tools.includes?(using_tool) }
           if matching.empty?
@@ -327,10 +327,14 @@ module Ruto
       @hints.clear
     end
 
-    private def candidates(name : String) : Array(Task)
+    private def candidates(name : String, *, after_target = false) : Array(Task)
       @forced[name]? || @candidates[name]? || begin
         hint = Ruto.suggestion(name, @candidates.each_key.chain(@aliases.each_key))
-        raise UsageError.new("undefined task '#{name}'", "To list available tasks, run", hint, invocation)
+        advice = "To list available tasks, run"
+        if after_target
+          advice = "Pass arguments to the last task after '--' (ruto TASK -- ARGS). #{advice}"
+        end
+        raise UsageError.new("undefined task '#{name}'", advice, hint, invocation)
       end
     end
 
