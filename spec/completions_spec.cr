@@ -114,7 +114,7 @@ describe "shell completions" do
       %w[--list -l --fmt --lint --init --groups].each do |mode|
         project.run("--complete", mode, "").output.should be_empty
       end
-      %w[--tree --graph --show --doctor --why].each do |mode|
+      %w[--tree --graph --show --doctor --why --web].each do |mode|
         project.run("--complete", mode, "b").output.should eq("build\n")
         project.run("--complete", mode, "build", "").output.should be_empty
       end

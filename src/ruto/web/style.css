@@ -1,0 +1,55 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  background: #101012;
+  color: #f5f5f7;
+  --muted: #b5b5bf;
+  --line: #35353c;
+  --panel: #1b1b1f;
+  --orange: #ff926d;
+}
+* { box-sizing: border-box }
+body { margin: auto; max-width: 1150px; padding: 0 4% 3rem; overflow-wrap: anywhere }
+header { display: flex; align-items: center; gap: .5rem; border-bottom: 1px solid var(--line); padding: 1.4rem 0 }
+strong { font-size: 1.65rem; letter-spacing: -.05em }
+h1 { font-size: 1.2rem; font-weight: 500; margin: 0 0 0 .6rem; padding-left: 1rem; border-left: 1px solid var(--line) }
+small { margin-left: auto; color: var(--muted) }
+main { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 5%; padding-top: 2rem }
+h2, aside > label { display: block; margin: 1.6rem 0 .6rem; font-size: .94rem; font-weight: 650 }
+section > h2, aside > label { margin-top: 0 }
+p { font-size: .9rem; color: var(--muted); margin: .35rem 0 }
+button, select, details, #command { background: var(--panel); border: 1px solid var(--line); border-radius: .65rem }
+select, button { width: 100%; padding: .65rem; color: inherit }
+button, input, select, summary, #tools label { cursor: pointer }
+button { margin-top: .8rem; font: inherit; font-size: .88rem }
+button:hover, details:hover { border-color: #76767e }
+code, select, #tools, #plan { font: .94rem/1.6 ui-monospace, monospace }
+#tools { max-height: 40vh; overflow: auto }
+#tools label { display: flex; align-items: center; gap: .6rem; padding: .25rem 0 }
+input { accent-color: #ff7344; width: 1.1rem; height: 1.1rem; flex: none }
+#plan { font-size: 1.15rem; color: #78e3b5 }
+#plan.empty { color: var(--orange) }
+#command { display: block; padding: .85rem 1rem; user-select: all; white-space: pre-wrap }
+#command::before { content: "$ "; color: var(--orange) }
+article { scroll-margin-top: 1rem; margin: 1.25rem 0; border-left: 2px solid var(--line); padding-left: 1rem }
+article:target { border-color: var(--orange) }
+h3 { font: bold 1rem ui-monospace, monospace; margin: 0 0 0 -1rem; padding-left: 1rem; position: relative }
+h3::before { content: ""; background: var(--orange); position: absolute; left: -.35rem; top: .3rem; width: .6rem; height: .6rem; border-radius: 50% }
+details { margin-top: .65rem; --status: #a3c5ff }
+details.selected { --status: #78e3b5; background: #152723; border-color: #316655 }
+details.blocked { --status: #ffa888 }
+summary { padding: .9rem 1rem; color: var(--muted) }
+summary code { color: #fafafa }
+summary b { float: right; color: var(--status); font-size: .85rem; margin-left: .6rem }
+summary span { font-size: .8rem; margin-right: .6rem }
+summary p { margin: .3rem 0 0; color: var(--status) }
+details div { border-top: 1px solid var(--line); padding: .6rem 1rem }
+a { color: #abcaff; text-underline-offset: .2em }
+:focus-visible { outline: 2px solid var(--orange) }
+@media (max-width: 760px) {
+  main { display: block; padding-top: 1rem }
+  aside { margin-bottom: 1.6rem }
+  #tools { display: flex; flex-wrap: wrap; gap: 0 1rem }
+  h2 { margin-top: 1rem }
+  header small { display: none }
+}

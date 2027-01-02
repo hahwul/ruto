@@ -80,7 +80,7 @@ describe "ruto CLI" do
   it "does not suggest executing a task for malformed inspection flags" do
     Project.open("release:\n  log release \"$@\"") do |project|
       project.tool("log")
-      %w[--why --show --doctor --tree --list --json].each do |flag|
+      %w[--why --show --doctor --tree --web --list --json].each do |flag|
         result = project.run("release", "#{flag}=release")
         result.code.should eq(2)
         result.error.should contain("#{flag} takes no value")

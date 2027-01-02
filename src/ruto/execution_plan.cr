@@ -49,11 +49,15 @@ module Ruto
         return
       end
 
+      @steps = [] of Selection
+      ExecutionPlan.each_task(@roots, selected) { |task| @steps << yield task }
+    end
+
+    def self.each_task(roots : Array(String), selected : Hash(String, Task), & : Task ->) : Nil
       # Rejected routes may have already visited runnable prerequisites.
       # Walk only the winning edges to recover their actual execution order.
-      @steps = [] of Selection
       seen = Set(String).new
-      @roots.each do |root|
+      roots.each do |root|
         next unless seen.add?(root)
         stack = [{selected[root], 0}]
         while frame = stack.pop?
@@ -62,7 +66,7 @@ module Ruto
             stack << {task, index + 1}
             stack << {selected[dependency], 0} if seen.add?(dependency)
           else
-            @steps << yield task
+            yield task
           end
         end
       end

@@ -5,7 +5,7 @@ require "./jobs"
 
 module Ruto
   module Completions
-    OPTIONS = %w[--file -f --jobs -j --using --dry-run --why --tools --without --tree --graph --format --all --list -l --groups --group --json --show --doctor --lint --check-shell --init --fmt --check --quiet -q --verbose --profile --watch --completions --help -h --version -v]
+    OPTIONS = %w[--file -f --jobs -j --using --dry-run --why --tools --without --tree --graph --format --all --web --list -l --groups --group --json --show --doctor --lint --check-shell --init --fmt --check --quiet -q --verbose --profile --watch --completions --help -h --version -v]
     SHELLS  = %w[bash zsh fish]
 
     # A user can type modifiers before the action, as in --json --dry-run.
@@ -15,6 +15,7 @@ module Ruto
       "--dry-run" => %w[--jobs -j --using --tools --without --json],
       "--why"     => %w[--using --tools --without],
       "--tree"    => %w[--using --tools --without --all],
+      "--web"     => [] of String,
       "--graph"   => %w[--using --tools --without --all --format],
       "--show"    => %w[--tools --without],
       "--doctor"  => %w[--tools --without --json],
@@ -25,7 +26,7 @@ module Ruto
       "--lint"    => %w[--check-shell],
     }
     private NO_TARGET  = %w[--list --groups --lint --init --fmt]
-    private ONE_TARGET = %w[--tree --graph --show --doctor --why]
+    private ONE_TARGET = %w[--tree --graph --web --show --doctor --why]
 
     def self.script(shell : String) : String
       case shell
@@ -87,7 +88,7 @@ module Ruto
               pending = option
               next
             end
-          when "--list", "--groups", "--lint", "--init", "--fmt", "--show", "--tree", "--graph", "--doctor", "--dry-run", "--why"
+          when "--list", "--groups", "--lint", "--init", "--fmt", "--show", "--tree", "--graph", "--web", "--doctor", "--dry-run", "--why"
             return if mode && (mode != "--dry-run" || option != mode)
             mode = option
             next

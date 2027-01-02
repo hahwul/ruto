@@ -70,6 +70,14 @@ ruto --doctor --without shards build
 
 Use `--dry-run --json` in scripts and editors. Read `steps` in dependency order, including each task's `conditions`, `dependencies`, `reason` and `rejected` alternatives. Each step's `arguments` array contains the resolved values. When present, `argument_spec` describes the count, constraints and usage. `forwarded_dependencies` lists the prerequisites that receive `$@`. Candidates with fixed arguments also include `dependency_arguments` in the same order as `dependencies`, with a list of declared values per entry and `null` for bare dependencies. A pending check has `check_status` set to `"unknown"`. A planning error leaves stdout empty and exits with code 2.
 
+### Simulate routes in a browser
+
+Run `ruto --web [TASK]` and open the printed URL on the same machine. The read-only server listens on `127.0.0.1` until you press Ctrl+C. With no task name, the simulator starts at the first declaration.
+
+From a Ruto checkout, try `ruto -f examples/hello/Rutofile --web build`. Enable Crystal, Shards and Docker. Disable Shards and expand the blocked Crystal candidate to trace the failure to `deps [shards]` and its source line. Disable Docker too, then enable Shards to restore the local route.
+
+Choose another target without losing your tool selection. Reset restores the executables detected on PATH at startup. The simulator reads the Rutofile once, checks files in its directory on each preview and uses the host OS. It never runs tasks or state checks. To reproduce the graph in a terminal, run the displayed `--tree --all` command from the directory where you started the server.
+
 ## Read diagnostic JSON
 
 ```sh

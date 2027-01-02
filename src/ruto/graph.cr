@@ -23,7 +23,7 @@ module Ruto
       if @all
         resolver.all_routes(name).each do |key, routes|
           @groups[key] = routes.map_with_index do |route, index|
-            node(route.task, index + 1, route.selected, route.blockers)
+            node(route.task, index + 1, Graph.status(route), route.blockers)
           end
         end
       else
@@ -35,16 +35,21 @@ module Ruto
       end
     end
 
-    private def node(task, number, selected = true, blockers = nil) : Node
+    def self.candidate_id(task : Task, number : Int32) : String
       # Prefix diagram keywords and encode punctuation, including the escape
       # character itself, so names such as a.b and a_b cannot collide.
       name = task.name.gsub(/[^a-zA-Z0-9]/) { |char| "_#{char[0].ord}_" }
-      status = selected ? "selected" : "available"
-      if blockers && !blockers.empty?
-        status = "blocked"
-        summary = "blocked: #{blockers.join(", ")}"
-      end
-      Node.new("n#{number}_#{name}", "#{task.label} ##{number}", status, summary || status, task.dependencies)
+      "n#{number}_#{name}"
+    end
+
+    def self.status(route : Resolver::Route) : String
+      return "blocked" unless route.blockers.empty?
+      route.selected ? "selected" : "available"
+    end
+
+    private def node(task, number, status = "selected", blockers = nil) : Node
+      summary = blockers && !blockers.empty? ? "blocked: #{blockers.join(", ")}" : status
+      Node.new(Graph.candidate_id(task, number), "#{task.label} ##{number}", status, summary, task.dependencies)
     end
 
     private def each_node(& : Node ->) : Nil
