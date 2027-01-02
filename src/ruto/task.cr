@@ -122,13 +122,16 @@ module Ruto
       result
     end
     getter dependencies : Array(String)
+    # Indices survive alias resolution and distinguish repeated edges.
+    getter forwarded : Set(Int32)?
+
     getter doc : String?
     getter groups : Array(String)?
     getter aliases : Array(String)?
     property check : Command?
     getter commands : Array(Command) { Array(Command).new(1) }
 
-    def initialize(@name, @conditions, @dependencies, @location : String, @doc = nil, @groups = nil, @aliases = nil, *, @line : Int32? = nil)
+    def initialize(@name, @conditions, @dependencies, @location : String, @doc = nil, @groups = nil, @aliases = nil, *, @line : Int32? = nil, @forwarded = nil)
       @os = @conditions.find(&.starts_with?("os:")).try &.lchop("os:")
     end
 
@@ -161,6 +164,11 @@ module Ruto
     # leave the lazily allocated command array untouched in that case.
     def each_command(& : Command ->) : Nil
       @commands.try &.each { |command| yield command }
+    end
+
+    def dependency_labels : Array(String)
+      return dependencies unless indices = forwarded
+      dependencies.map_with_index { |name, i| indices.includes?(i) ? "#{name}($@)" : name }
     end
 
     def condition : String?

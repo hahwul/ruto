@@ -362,7 +362,7 @@ A syntax error anywhere in the file stops parsing. An undefined task or a cycle 
 
 ## Passing arguments
 
-Use `--` to pass arguments to the **last named task**. Reference them as quoted shell parameters in the Rutofile.
+Use `--` to pass arguments to the **last named task**. By default, prerequisites receive no arguments. Reference them as quoted shell parameters in the Rutofile.
 
 ```text
 # Run Crystal specs with optional filters.
@@ -376,6 +376,23 @@ ruto test -- --example "reads a file"
 ```
 
 Ruto supplies each argument separately to the task's check and to every body line. `"$@"` preserves spaces, empty arguments and literal shell characters. Use `"$1"` for the first argument or `"$#"` for the count. Commands that do not reference the arguments stay unchanged. In `ruto fmt test -- --verbose`, only `test` receives `--verbose`, even if the plan reaches it first as a prerequisite.
+
+### Forwarding arguments
+
+Append `($@)` to a dependency to pass the caller's arguments to its check and every command.
+
+```text
+package: clean prepare($@)
+    printf 'package %s\n' "$1"
+clean:
+    echo clean
+prepare:
+    printf 'prepare %s\n' "$1"
+```
+
+With `ruto package -- "sample one"`, `prepare` and `package` each receive one argument. `clean` receives none. Mark each edge that should forward arguments, including in nested prerequisites. The formatter preserves the marker and JSON reports the canonical names in `forwarded_dependencies` on candidates that use it.
+
+Shared tasks run once. If selected paths request different argument lists for the same task, planning fails before any check or command. As before, an ordinary reference to the last explicit target uses that target's arguments.
 
 Ruto options and task names must be valid UTF-8. On Unix, execution passes the original bytes after `--` to the shell. A dry run also requires those arguments to be valid UTF-8 so it can print them as quoted text or JSON.
 

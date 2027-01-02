@@ -78,12 +78,16 @@ module Ruto
     def resolve(names : Array(String), using_tool : String? = nil, arguments = [] of String, *, explain = true) : ExecutionPlan
       with_selections(names, using_tool) do |roots, selected|
         last = canonical(names.last)
+        if !arguments.empty? && selected.each_value.any?(&.forwarded)
+          recipients = argument_recipients(roots, selected, last)
+        end
         reported = Set(String).new
         # Winners enter the hash after their dependencies. If no task
         # failed, every visited edge belonged to a winning route. A failed
         # condition alone never visits that candidate's dependencies.
         ExecutionPlan.new(roots, selected, ordered: @unavailable.empty?) do |task|
-          args = task.name == last && !arguments.empty? ? arguments : nil
+          receives = recipients ? recipients[task.name] : task.name == last
+          args = receives && !arguments.empty? ? arguments : nil
           forced = @forced.has_key?(task.name) ? using_tool : nil
           # Normal execution never prints rejected routes. Avoid probing tools
           # skipped by short-circuit conditions just to build an unused message.
@@ -91,6 +95,33 @@ module Ruto
           Selection.new(task, tool_paths(task), rejected, args, forced)
         end
       end
+    end
+
+    # Only two argument lists exist: the literal CLI arguments and an empty
+    # list. Propagate them along winning edges before deduplicating commands.
+    private def argument_recipients(roots, selected, last) : Hash(String, Bool)
+      receives = roots.to_h { |name| {name, name == last} }
+      pending = roots.dup
+      while name = pending.pop?
+        task = selected[name]
+        task.dependencies.each_with_index do |dependency, index|
+          # An explicitly named final target keeps its arguments even when
+          # visited earlier as an ordinary prerequisite.
+          forward = task.forwarded.try(&.includes?(index))
+          next if dependency == last && !forward
+          expected = !!forward && receives[name]
+          if receives.has_key?(dependency)
+            if receives[dependency] != expected
+              raise Error.new("#{task.location}: conflicting arguments for shared task '#{dependency}'. " \
+                              "Use the same argument forwarding on all paths")
+            end
+          else
+            receives[dependency] = expected
+            pending << dependency
+          end
+        end
+      end
+      receives
     end
 
     # Finish planning before exposing any results. The cache can contain

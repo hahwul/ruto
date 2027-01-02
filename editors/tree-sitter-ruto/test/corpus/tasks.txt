@@ -25,3 +25,13 @@ fmt:
 (source_file
   (task (task_name) (dependencies (dependency) (dependency)))
   (task (task_name) (command (shell))))
+
+===================
+Forwarded arguments
+===================
+package: clean prepare($@)
+    echo ready
+---
+(source_file
+  (task (task_name) (dependencies (dependency) (dependency))
+    (command (shell))))
