@@ -1,0 +1,14 @@
+name: Set up Ruto
+description: Install a pinned native Ruto release on Linux or macOS
+inputs:
+  version:
+    description: Exact Ruto version, for example 0.1.0 or v0.1.0
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify and install Ruto
+      shell: bash
+      env:
+        RUTO_VERSION: ${{ inputs.version }}
+      run: bash "$GITHUB_ACTION_PATH/.github/setup-ruto.sh"

@@ -56,6 +56,22 @@ docker run --rm -v "$PWD:/work:ro" ghcr.io/hahwul/ruto:latest --lint
 
 Ruto discovers tools inside the container. See the [Docker guide](https://ruto.hahwul.com/installation/#docker) for version tags and local builds.
 
+### GitHub Actions
+
+Use the [setup action](action.yml) to install a specific release on Linux or macOS (x86_64 or ARM64). It checks the native archive against the release's `SHA256SUMS` and puts `ruto` on `PATH` for the remaining steps.
+
+```yaml
+steps:
+  - uses: actions/checkout@v6
+  - uses: hahwul/ruto@main
+    with:
+      version: '0.1.0'
+  - run: ruto --version
+  - run: ruto --lint
+```
+
+For reproducible workflows, replace `main` with the full commit SHA of the action. The required `version` input pins the CLI separately and accepts `0.1.0` or `v0.1.0`.
+
 ### From source
 
 On macOS or Linux with [Crystal](https://crystal-lang.org/install/) 1.22.3 or newer and Shards, build and install Ruto under `$HOME/.local`.

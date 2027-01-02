@@ -73,6 +73,13 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*
           fi
+  setup:
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/setup.yml
+    with:
+      version: ${{ github.ref_name }}
   ghcr:
     needs: release
     permissions:
