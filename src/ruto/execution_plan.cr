@@ -68,14 +68,18 @@ module Ruto
       end
     end
 
-    def preview(io : IO, *, simulation = nil, directory = nil, invocation = "ruto") : Nil
+    def preview(io : IO, *, simulation = nil, directory = nil, invocation = "ruto", jobs = 1) : Nil
       style = Style.new(io)
       command_prefix = style.command_prefix
       style.report(io, "Dry run", style.muted("(no commands executed)"), simulation: simulation, directory: directory)
+      if jobs > 1
+        io.puts "Up to #{jobs} jobs. Each task waits for its dependencies. Completion order may vary."
+        io.puts
+      end
       steps.each_with_index(1) do |step, number|
         task = step.task
         step.rejected.each { |reason| io.puts "   #{style.warning("rejected")} #{reason}" }
-        io << number << ". " << style.task(task) << "\n   "
+        io << (jobs > 1 ? "- " : "#{number}. ") << style.task(task) << "\n   "
         step.write_reason(io, "\n   ")
         io.puts
         task.argument_spec.try { |spec| io.puts "   #{spec.usage(task.name, invocation, step.forced)}" }

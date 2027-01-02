@@ -28,11 +28,12 @@ module Ruto
       output.puts
     end
 
-    def self.plan_json(plan : ExecutionPlan, output : IO, targets, tools, without, *, invocation = "ruto") : Nil
+    def self.plan_json(plan : ExecutionPlan, output : IO, targets, tools, without, *, invocation = "ruto", jobs = 1) : Nil
       plan.steps.each { |step| validate_tool_path(step.executable) }
       JSON.build(output) do |json|
         json.object do
           json.field "targets", targets
+          json.field "jobs", jobs if jobs > 1
           json.field "tools", tools
           json.field "without", without
           json.field "steps" do
