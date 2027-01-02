@@ -1,4 +1,5 @@
 require "levenshtein"
+require "./argument_spec"
 
 module Ruto
   class Error < Exception
@@ -128,6 +129,7 @@ module Ruto
     getter doc : String?
     getter groups : Array(String)?
     getter aliases : Array(String)?
+    property argument_spec : ArgumentSpec?
     property check : Command?
     getter commands : Array(Command) { Array(Command).new(1) }
 

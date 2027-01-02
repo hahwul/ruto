@@ -39,6 +39,10 @@ Aliases work in dependencies and inspection commands. Ruto runs each task once, 
 
 Alias names are case-sensitive and follow task naming rules. An alias cannot match a task name or belong to two different tasks. Repeating it for the same task is fine.
 
+## Private tasks
+
+Put `# @private` above any declaration to hide a task and its aliases from lists, completion and the editor picker. A leading underscore has no special meaning. Private tasks remain callable by name and visible in dependency trees, dry runs and diagnostics.
+
 ## Task groups
 
 Put `# @group NAME` in the comment block directly above a task. Repeat the annotation for each group. A blank line ends the block.
@@ -97,9 +101,29 @@ deps [shards]:
 
 ## Shell arguments
 
-On macOS and Linux each line runs in its own `/bin/sh -c` shell. Put `cd` and the command that needs it on one line.
+On macOS and Linux each line runs in its own `/bin/sh -c` shell. Ruto rejects an unquoted, unescaped backslash at the end of a command or check. Use a single line or an external script. Put `cd` and the command that needs it on one line.
 
 Run `ruto test -- --example "reads a file"` to pass arguments to the last requested task. Quoted `"$@"` keeps argument boundaries intact.
+
+Append `($@)` to a dependency name to forward arguments to that prerequisite. In `package: clean prepare($@)`, only `prepare` receives the arguments passed to `package`. Mark each dependency that needs them. A shared task runs once. Conflicting argument lists stop planning.
+
+## Argument validation
+
+```rutofile
+# @args 1..2
+# @arg 1 debug|release
+# @arg 2 /[0-9]+/
+report: prepare($@)
+    printf '%s\n' "$@"
+
+# @private
+prepare:
+    echo "Preparing $1"
+```
+
+Run `ruto report -- debug` or `ruto report -- release 3`. The first argument is required. The optional second argument must contain only digits. Ruto checks all selected declarations before any state check or body runs. With `ruto report -- release -1`, even `prepare` stays idle.
+
+Use `# @args 1` for exactly one argument, `0..2` for up to two, or `1..` for at least one. Without a count, any number is allowed. Each `# @arg` checks one supplied position, starting at 1. Choose literal values separated by `|` or a slash-delimited regular expression that matches the whole value. Tab completion after `--` suggests literal choices. Use `ruto --show report` for usage.
 
 ## Paths from a subdirectory
 

@@ -381,7 +381,7 @@ module Ruto
         if @json
           Inspector.plan_json(plan, @output, @targets, @simulate, @without)
         else
-          plan.preview(@output, simulation: simulation, directory: directory)
+          plan.preview(@output, simulation: simulation, directory: directory, invocation: resolver.invocation)
         end
       end
       0

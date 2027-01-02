@@ -84,6 +84,7 @@ module Ruto
       groups = nil
       pending_aliases = nil
       private_task = false
+      argument_spec = nil
       aliases = {} of String => String
       names = Set(String).new
       # Formatting needs the original line ending for a byte-exact check.
@@ -111,6 +112,10 @@ module Ruto
               raise Error.new("#{filename}:#{number}: invalid alias. Use '# @alias b' above a task")
             end
             (pending_aliases ||= {} of String => Int32)[other] = number
+          elsif comment == "@args" || comment.starts_with?("@args ") || comment.starts_with?("@args\t")
+            (argument_spec ||= ArgumentSpec.new).add_count(comment_value(comment, "@args".bytesize), "#{filename}:#{number}")
+          elsif comment == "@arg" || comment.starts_with?("@arg ") || comment.starts_with?("@arg\t")
+            (argument_spec ||= ArgumentSpec.new).add_constraint(comment_value(comment, "@arg".bytesize), "#{filename}:#{number}")
           elsif comment == "@private"
             private_task = true
           elsif comment.starts_with?("@private ") || comment.starts_with?("@private\t")
@@ -128,6 +133,7 @@ module Ruto
           groups = nil
           pending_aliases = nil
           private_task = false
+          argument_spec = nil
           next
         end
 
@@ -135,6 +141,7 @@ module Ruto
           yield finish(current, body) if current
           doc = comments.size > 1 ? comments.join(' ').strip.presence : comments.first?.try(&.presence)
           current = parse_header(line, filename, number, doc, groups, pending_aliases.try(&.keys))
+          current.argument_spec = argument_spec
           hidden.try &.add(current.name) if private_task
           if owner = aliases[current.name]?
             raise Error.new("#{current.location}: task '#{current.name}' conflicts with an alias for '#{owner}'")
@@ -188,6 +195,7 @@ module Ruto
         groups = nil
         pending_aliases = nil
         private_task = false
+        argument_spec = nil
       end
       yield finish(current, body) if current
       aliases

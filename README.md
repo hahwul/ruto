@@ -396,6 +396,29 @@ Shared tasks run once. If selected paths request different argument lists for th
 
 Ruto options and task names must be valid UTF-8. On Unix, execution passes the original bytes after `--` to the shell. A dry run also requires those arguments to be valid UTF-8 so it can print them as quoted text or JSON.
 
+### Validating task arguments
+
+Declare argument counts and optional value constraints above a task. Ruto checks every selected candidate before running any command or state check, including on a dry run. A failed validation exits with code 2 and prints usage. An unannotated candidate accepts any arguments.
+
+```text
+# @args 1..2
+# @arg 1 debug|release
+# @arg 2 /[0-9]+/
+report: prepare
+    printf '%s\n' "$@"
+
+prepare:
+    echo preparing
+```
+
+Run `ruto report -- debug` or `ruto report -- release 3`. A missing mode or an invalid shard index stops the plan before `prepare` runs.
+
+- `# @args 1` requires exactly one argument. `0..2` allows up to two, `1..` requires at least one, and `0` forbids arguments. An empty string counts as one argument.
+- `# @arg N` checks position `N` only when supplied. Use `@args` to make it required. Positions start at 1. Each rule accepts either choices separated by `|` (letters, digits, `_`, `.`, `+`, `-`) or a slash-delimited regular expression matching the entire UTF-8 value.
+- Rules apply to the selected declaration, including when invoked by alias or as a prerequisite. Invalid input never selects a different route. After `--`, shell completion suggests the selected target's literal choices.
+
+Use `--show report` to see usage without supplying arguments. JSON candidates and dry-run steps include `argument_spec` when declared, with `min`, nullable `max`, `constraints` keyed by position and `usage`.
+
 ### Paths from a subdirectory
 
 Commands run in the directory containing the selected Rutofile. Ruto keeps path arguments literal. Each check and command receives `RUTO_INVOCATION_DIR`, the absolute directory where you ran Ruto. To read a file relative to that directory, change directories on the same shell line.

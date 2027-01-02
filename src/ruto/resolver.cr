@@ -71,11 +71,11 @@ module Ruto
       hints.empty? ? "Add an alternative for #{@os} in #{@file || "Rutofile"}." : hints.join('\n')
     end
 
-    def resolve(name : String, using_tool : String? = nil, arguments = [] of String, *, explain = true) : ExecutionPlan
-      resolve([name], using_tool, arguments, explain: explain)
+    def resolve(name : String, using_tool : String? = nil, arguments = [] of String, *, explain = true, validate_arguments = true) : ExecutionPlan
+      resolve([name], using_tool, arguments, explain: explain, validate_arguments: validate_arguments)
     end
 
-    def resolve(names : Array(String), using_tool : String? = nil, arguments = [] of String, *, explain = true) : ExecutionPlan
+    def resolve(names : Array(String), using_tool : String? = nil, arguments = [] of String, *, explain = true, validate_arguments = true) : ExecutionPlan
       with_selections(names, using_tool) do |roots, selected|
         last = canonical(names.last)
         if !arguments.empty? && selected.each_value.any?(&.forwarded)
@@ -88,6 +88,7 @@ module Ruto
         ExecutionPlan.new(roots, selected, ordered: @unavailable.empty?) do |task|
           receives = recipients ? recipients[task.name] : task.name == last
           args = receives && !arguments.empty? ? arguments : nil
+          task.argument_spec.try &.validate(task, args, invocation) if validate_arguments
           forced = @forced.has_key?(task.name) ? using_tool : nil
           # Normal execution never prints rejected routes. Avoid probing tools
           # skipped by short-circuit conditions just to build an unused message.

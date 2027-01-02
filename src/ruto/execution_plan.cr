@@ -68,7 +68,7 @@ module Ruto
       end
     end
 
-    def preview(io : IO, *, simulation = nil, directory = nil) : Nil
+    def preview(io : IO, *, simulation = nil, directory = nil, invocation = "ruto") : Nil
       style = Style.new(io)
       command_prefix = style.command_prefix
       style.report(io, "Dry run", style.muted("(no commands executed)"), simulation: simulation, directory: directory)
@@ -78,6 +78,7 @@ module Ruto
         io << number << ". " << style.task(task) << "\n   "
         step.write_reason(io, "\n   ")
         io.puts
+        task.argument_spec.try { |spec| io.puts "   #{spec.usage(task.name, invocation)}" }
         if arguments = step.arguments
           io.puts "   arguments: #{Process.quote(arguments)}"
         end
