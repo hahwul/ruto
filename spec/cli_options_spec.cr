@@ -290,6 +290,26 @@ describe "project discovery and validation" do
     end
   end
 
+  it "hints at the separator only for an unknown target after a valid task" do
+    Project.open("# @alias v\nversion:\n  log version \"$@\"\nother:\n  log other\nbad: missing") do |project|
+      project.tool("log")
+      [%w[version 1.2.3], %w[--dry-run v 1.2.3], %w[--dry-run --json other v 1.2.3]].each do |args|
+        result = project.run(args + ["sensitive"])
+        result.code.should eq(2)
+        result.output.should be_empty
+        result.error.should contain("undefined task '1.2.3'")
+        result.error.should contain("ruto TASK -- ARGS")
+        result.error.should_not contain("sensitive")
+      end
+      project.run("version", "othr").error.should contain("Did you mean 'other'?")
+      project.run("unknown", "version").error.should_not contain("ruto TASK -- ARGS")
+      project.run("version", "bad").error.should_not contain("ruto TASK -- ARGS")
+      project.calls.should be_empty
+      project.run("other", "v", "--", "1.2.3").code.should eq(0)
+      project.calls.should eq(["log other", "log version 1.2.3"])
+    end
+  end
+
   it "suggests close matches for misspelled tasks, options, and tools" do
     Project.open(Project::EXAMPLE) do |project|
       project.run("buid").error.should eq(<<-ERROR + "\n")
