@@ -1,4 +1,4 @@
-.Dd January 1, 2027
+.Dd January 2, 2027
 .Dt RUTO 1
 .Os
 .Sh NAME
@@ -38,6 +38,11 @@
 .Op Fl f Ar file
 .Fl Fl web
 .Op Ar task
+.Nm
+.Fl Fl graph
+.Op Fl Fl all
+.Ar task
+.Op Fl Fl format Ar format
 .Nm
 .Fl Fl doctor
 .Op Ar task
@@ -195,6 +200,18 @@ Toggle declared tools or reset to those detected at startup.
 The dependency graph follows --tree --all with real OS and file conditions.
 No tasks or state checks run.
 Press Ctrl+C to stop the server.
+.It Fl Fl graph Ar task
+Write a dependency diagram to standard output.
+Arrows point to prerequisites, with one node per candidate.
+Numbers follow declaration order within each task.
+Use --using to pin the selected route or --all to show every reachable
+candidate as selected, available or blocked.
+The same validation and tool simulation options apply as for --tree.
+Checks and commands never run.
+The diagram omits shell code and argument values.
+.It Fl Fl format Ar format
+Choose the output format for --graph.
+Use mermaid (default), dot for Graphviz, or html for a standalone offline diagram.
 .It Fl Fl show Ar task
 Inspect candidate bodies, checks, and availability.
 .It Fl Fl doctor Op Ar task

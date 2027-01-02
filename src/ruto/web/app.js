@@ -51,10 +51,10 @@ function explain(route, routes, body) {
 }
 
 function candidate(route, index, routes, open, winner) {
-  const status = route.selected ? "Selected" : route.blockers.length ? "Blocked" : "Available";
+  const status = route.status[0].toUpperCase() + route.status.slice(1);
   const details = element("details");
-  details.className = status.toLowerCase();
-  details.dataset.location = route.location;
+  details.className = route.status;
+  details.id = route.id;
   const summary = element("summary");
   summary.append(element("b", status), element("span", "#" + (index + 1)), element("code", route.label));
   if (route.dependencies.length) summary.append(element("p", "Requires → " + route.edges.join(", ")));
@@ -66,7 +66,7 @@ function candidate(route, index, routes, open, winner) {
     if (!details.open || details.childElementCount > 1) return;
     const body = element("div");
     body.append(element("code", route.location));
-    if (route.selected) body.append(element("p", "First candidate with all conditions and prerequisites satisfied."));
+    if (route.status === "selected") body.append(element("p", "First candidate with all conditions and prerequisites satisfied."));
     else if (!route.blockers.length) {
       const reason = winner >= 0 ? `Candidate #${winner + 1} matched first.` : "No selected route needs this task.";
       body.append(element("p", "Runnable. " + reason));
@@ -83,7 +83,7 @@ function candidate(route, index, routes, open, winner) {
     if (route.blockers.length) explain(route, routes, body);
     details.append(body);
   };
-  details.open = open.has(route.location);
+  details.open = open.has(route.id);
   return details;
 }
 
@@ -91,7 +91,7 @@ function render(data) {
   plan.textContent = data.error || data.steps.join(" → ") || "No runnable route. Change the tools or target to try again.";
   plan.classList.toggle("empty", !data.steps?.length);
   document.querySelector("#command").textContent = data.command;
-  const open = new Set([...graph.querySelectorAll("details[open]")].map(node => node.dataset.location));
+  const open = new Set([...graph.querySelectorAll("details[open]")].map(node => node.id));
   graph.replaceChildren();
   document.querySelector("#dependencies").hidden = !data.graph;
   if (data.graph) {
@@ -99,7 +99,7 @@ function render(data) {
       const group = element("article");
       group.id = "task-" + name;
       group.append(element("h3", name));
-      const winner = data.graph[name].findIndex(route => route.selected);
+      const winner = data.graph[name].findIndex(route => route.status === "selected");
       data.graph[name].forEach((route, i) => group.append(candidate(route, i, data.graph, open, winner)));
       graph.append(group);
     }

@@ -41,10 +41,13 @@ describe "ruto --web" do
           data["steps"].as_a.map(&.as_s).should eq(steps)
           graph = data["graph"]
           tree = project.run("--tree", "--all", "--tools", tools.join(','), "build")
+          diagram = project.run("--graph", "--all", "--tools", tools.join(','), "build")
           graph.as_h.each_value do |routes|
             routes.as_a.each do |route|
               line = tree.output.lines.find!(&.ends_with?("(#{route["location"]})"))
-              line.includes?("(selected)").should eq(route["selected"].as_bool)
+              line.includes?("(selected)").should eq(route["status"] == "selected")
+              node = diagram.output.lines.find!(&.starts_with?("  #{route["id"]}["))
+              node.should end_with(":::#{route["status"]}")
               route["blockers"].as_a.each { |reason| line.should contain(reason.as_s) }
             end
           end
@@ -84,18 +87,18 @@ describe "ruto --web" do
         data["detected"][0].should eq("cc")
         data["command"].should eq("ruto -f 'sub dir/Tasks' --tools cc --tree --all build")
         data["graph"]["build"][0]["blockers"][0].should eq("missing file 'marker'")
-        data["graph"]["build"][1]["selected"].should be_true
+        data["graph"]["build"][1]["status"].should eq("selected")
         data.to_json.should_not contain("secret")
         File.touch(File.join(dir, "marker"))
         route = preview(url)["graph"]["build"][0]
-        route["selected"].should be_true
+        route["status"].should eq("selected")
         route["os"].should eq(Ruto::Resolver::HOST_OS)
         route["files"][0].should eq("marker")
         route["check"].should eq("unknown")
         preview(url, "?target=broken")["error"].as_s.should contain("undefined task 'missing'")
         preview(url, "?target=loop")["error"].as_s.should contain("potential circular dependency")
         preview(url, "?target=build")["steps"].as_a.should be_empty
-        preview(url)["graph"]["build"][0]["selected"].should be_true
+        preview(url)["graph"]["build"][0]["status"].should eq("selected")
       end
       File.read(path).should eq(source)
       File.exists?(File.join(dir, "calls")).should be_false
@@ -125,7 +128,7 @@ describe "ruto --web" do
     Project.open("build [#{tools.join(',')}]:\n    echo ok") do |project|
       with_simulator(project) do |url|
         query = tools.join { |tool| "&tool=#{URI.encode_www_form(tool)}" }
-        preview(url, "?target=build" + query)["graph"]["build"][0]["selected"].should be_true
+        preview(url, "?target=build" + query)["graph"]["build"][0]["status"].should eq("selected")
       end
     end
   end
@@ -134,7 +137,7 @@ describe "ruto --web" do
     Project.open("run:\n    log") do |project|
       project.tool("log")
       [%w[missing], %w[run run], %w[run -- arg], %w[--dry-run run], %w[--using log run],
-       %w[--json], %w[--tools log], %w[--without log], %w[--profile], %w[--tree run]].each do |args|
+       %w[--json], %w[--tools log], %w[--without log], %w[--profile], %w[--tree run], %w[--graph run], %w[--format dot]].each do |args|
         project.run(["--web"] + args).code.should eq(2)
       end
       project.calls.should be_empty

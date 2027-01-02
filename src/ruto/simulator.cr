@@ -1,7 +1,7 @@
 require "http/server"
 require "json"
 require "random/secure"
-require "./resolver"
+require "./graph"
 
 module Ruto
   # Keep the parsed project and initial PATH inventory for the lifetime of
@@ -88,11 +88,12 @@ module Ruto
 
       selected = {} of String => Task
       graph = routes.transform_values do |candidates|
-        candidates.map do |route|
+        candidates.map_with_index do |route, index|
           task = route.task
           selected[task.name] = task if route.selected
           {
-            label: task.label, location: task.location, selected: route.selected,
+            id: Graph.candidate_id(task, index + 1), status: Graph.status(route),
+            label: task.label, location: task.location,
             blockers: route.blockers, dependencies: task.dependencies, edges: task.dependency_labels,
             tools: task.tools, os: task.os, files: task.files, check: task.check ? "unknown" : nil,
           }
