@@ -92,6 +92,17 @@ describe "Task argument validation" do
     end
   end
 
+  it "compiles standalone patterns and enforces both boundaries without rewriting the pattern" do
+    expect_raises(Ruto::Error, "Rutofile:1: invalid argument regular expression") do
+      Ruto::Parser.parse("# @arg 1 /cat)|(dog/\nrun:\n  :")
+    end
+    Project.open("# @arg 1 /(?x) a | abc # mode/\nrun:\n  :") do |project|
+      project.run("--lint").code.should eq(0)
+      ["a", "abc"].each { |value| project.run("run", "--", value).code.should eq(0) }
+      ["xa", "abcx", "a\n"].each { |value| project.run("run", "--", value).code.should eq(2) }
+    end
+  end
+
   it "accepts zero arguments and leaves unannotated declarations unrestricted" do
     Project.open("# @args 0\nzero:\n    :\n# @args 1\n\nfree:\n    :\n") do |project|
       project.run("zero").code.should eq(0)
@@ -108,6 +119,60 @@ describe "Task argument validation" do
       expect_raises(Ruto::Error, "Rutofile:") do
         Ruto::Parser.parse("# @#{entry}\ngo:\n    :", include_commands: false, include_docs: false)
       end
+    end
+  end
+end
+
+describe "Argument usage and completion" do
+  it "retains file and route selection in argument diagnostics and JSON" do
+    Project.open do |project|
+      file = "Other tasks"
+      File.write(File.join(project.dir, file), "# @args 1\nrun:\n  :\n# @args 2\nrun [cc]:\n  :")
+      project.tool("cc")
+      command = Process.quote(["ruto", "-f", file])
+      plain = "Usage: #{command} run -- ARGS"
+      pinned = "Usage: #{command} --using cc run -- ARGS"
+      result = project.run("-f", file, "--using", "cc", "run", "--", "x")
+      result.code.should eq(2)
+      result.error.should contain(pinned)
+      args = ["-f", file, "--dry-run", "--using", "cc", "run", "--", "x", "y"]
+      project.run(args).output.should contain(pinned)
+      plan = JSON.parse(project.run(["--json"] + args).output)
+      plan["steps"][0]["argument_spec"]["usage"].as_s.should contain(pinned)
+      list = JSON.parse(project.run("-f", file, "--list", "--json").output)
+      list[0]["candidates"][0]["argument_spec"]["usage"].as_s.should contain(plain)
+      report = JSON.parse(project.run("-f", file, "--doctor", "--json", "run").output)
+      report["tasks"][0]["selected"]["argument_spec"]["usage"].as_s.should contain(plain)
+    end
+  end
+
+  it "offers values compatible with all recipients, including private prerequisites" do
+    Project.open(<<-'RUTO') do |project|
+      # @alias r
+      # @arg 1 red|blue|green
+      # @arg 2 x|y
+      run: wrapper($@) ordinary
+      wrapper: check($@)
+      # @private
+      # @args 1
+      # @arg 1 /red|blue/
+      check:
+          log check
+      # @arg 1 blue|green
+      second: run($@)
+      # @args 0
+      ordinary:
+          log ordinary
+      conflict: check run($@)
+      RUTO
+      project.tool("log")
+      project.run("--complete", "r", "--", "").output.lines.should eq(%w[red blue])
+      project.run("--complete", "r", "--", "red", "").output.should be_empty
+      project.run("--complete-docs", "second", "--", "").output.lines.should eq(["blue"])
+      project.run("--complete", "conflict", "--", "").output.should be_empty
+      project.run("--complete", "--json", "r", "--", "").output.should be_empty
+      project.run("--complete", "--dry-run", "--json", "r", "--", "b").output.lines.should eq(["blue"])
+      project.calls.should be_empty
     end
   end
 end

@@ -30,6 +30,36 @@ describe "Shell continuations" do
     end
   end
 
+  it "recognizes continuations after nested quotes and substitutions" do
+    [%q{echo "$(printf "a # b")"}, %q{echo "$(echo "$(printf " # ")")"}, %q{echo $(printf ") #")}, %q{echo "a $(echo "b # c") d"}].each do |text|
+      expect_raises(Ruto::Error, "continuation") do
+        Ruto::Parser.parse("run:\n    #{text} \\\n    more\n")
+      end
+    end
+  end
+
+  it "rejects here-documents before any intended input can become a command" do
+    ["cat <<EOF", "?cat<<-'EOF'", "cat 0<<\"EOF\"", %q{echo "$(cat <<EOF)"}].each do |line|
+      Project.open("prep:\n    log first\nrun: prep\n    #{line}\n    log input\n    EOF\n") do |project|
+        project.tool("log")
+        [%w[--lint], %w[--lint --check-shell], %w[--fmt --check], %w[--dry-run run], %w[run]].each do |args|
+          result = project.run(args)
+          result.code.should eq(2)
+          result.error.should contain("Rutofile:4: unsupported shell here-document")
+        end
+        project.calls.should be_empty
+      end
+    end
+  end
+
+  it "preserves quoted text, escaped delimiters, comments, here-strings and arithmetic shifts" do
+    [%q{echo '<<EOF'}, %q{echo "$(printf "<<x")"}, %q{echo \<<file}, "echo x # <<y", "cat <<<word",
+     "echo $((1 << 2))", "echo $(((1 + 2) << 3))", "echo ${value:-<<}"].each do |text|
+      task = Ruto::Parser.parse("run:\n    #{text}\n").first
+      task.commands.first.text.should eq(text)
+    end
+  end
+
   it "preserves literal backslashes, escaped pairs and shell comments" do
     ["echo '\\'", "echo \"\\\\\"", "echo \\\\", "echo \\ ", "echo ok # \\", "echo ok;# \\"].each do |text|
       task = Ruto::Parser.parse("run:\n    #{text}\n").first

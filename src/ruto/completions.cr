@@ -48,6 +48,7 @@ module Ruto
       target_count = 0
       last_target = nil
       simulated = nil
+      argument_index = nil
       words.each_with_index do |word, index|
         # OptionParser accepts -qfFILE and -lf FILE as well as -fFILE.
         if !pending && (cluster = /\A-(q+|l)f/.match(word))
@@ -70,9 +71,8 @@ module Ruto
           option = "--list" if option == "-l"
           case option
           when "--"
-            return unless last_target && mode.in?(nil, "--dry-run") && compatible?(mode, flags, target_count)
-            return if simulated && !excluded.empty?
-            return suggest_arguments(file, targets, last_target, tool, simulated, excluded, words.size - index, prefix)
+            argument_index = words.size - index
+            break
           when "--help", "-h", "--version", "-v"
             return
           when "--file", "-f", "--completions", "--using", "--tools", "--without", "--group"
@@ -122,6 +122,12 @@ module Ruto
       return if flags.includes?("--all") && flags.includes?("--using")
       return if flags.includes?("--verbose") && (flags.includes?("-q") || flags.includes?("--quiet"))
       return unless compatible?(mode, flags, target_count)
+
+      if argument_index
+        return unless last_target && mode.in?(nil, "--dry-run")
+        return unless flags.all? { |flag| MODIFIERS[mode].includes?(flag) }
+        return suggest_arguments(file, targets, last_target, tool, simulated, excluded, argument_index, prefix)
+      end
 
       inline = ""
       if !pending && prefix.starts_with?("--")
@@ -175,9 +181,8 @@ module Ruto
       ProjectFile.open(file) do |path, label|
         tasks = File.open(path) { |io| Parser.parse(io, label, include_commands: false, include_docs: false) }
         resolver = Resolver.new(tasks, simulate: simulated, without: excluded)
-        resolver.with_selections(targets.to_a, tool) do |_, selected|
-          spec = selected[resolver.canonical(last)].argument_spec
-          spec.try(&.choices[index]?).try &.each { |choice| puts choice if choice.starts_with?(prefix) }
+        resolver.argument_choices(targets.to_a, last, tool, index).each do |choice|
+          puts choice if choice.starts_with?(prefix)
         end
       end
     end
@@ -285,22 +290,25 @@ module Ruto
 
     private BASH = <<-'SCRIPT'
       _ruto() {
-          local word doc hints="" cur="${COMP_WORDS[COMP_CWORD]}" prev=""
+          local word doc hints="" cur="${COMP_WORDS[COMP_CWORD]}" prev="" after_separator=""
           local -a words=()
           # Readline normally splits --using=docker into three words.
           for word in "${COMP_WORDS[@]:1:COMP_CWORD-1}"; do
-              case "$prev:$word" in
-                  --using:=|--tools:=|--without:=|--file:=|--group:=) continue ;;
-              esac
+              if [[ -z $after_separator ]]; then
+                  case "$prev:$word" in
+                      --using:=|--tools:=|--without:=|--file:=|--group:=) continue ;;
+                  esac
+                  [[ $word == -- ]] && after_separator=yes
+              fi
               words+=("$word")
               prev=$word
           done
           COMPREPLY=()
-          if [[ $prev == -f || $prev == --file ]]; then
+          if [[ -z $after_separator && ( $prev == -f || $prev == --file ) ]]; then
               while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -f -- "$cur")
           else
               while IFS=$'\t' read -r word doc; do
-                  if [[ $prev == --group || $cur == --group=* ]]; then
+                  if [[ -z $after_separator && ( $prev == --group || $cur == --group=* ) ]]; then
                       printf -v word '%q' "$word"
                   fi
                   COMPREPLY+=("$word")
@@ -319,7 +327,7 @@ module Ruto
     private ZSH = <<-'SCRIPT'
       #compdef ruto
       _ruto() {
-          if [[ $words[CURRENT-1] == -f || $words[CURRENT-1] == --file ]]; then
+          if (( ! ${words[2,CURRENT-1][(Ie)--]} )) && [[ $words[CURRENT-1] == -f || $words[CURRENT-1] == --file ]]; then
               _files
               return
           fi

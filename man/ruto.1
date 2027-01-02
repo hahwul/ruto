@@ -83,7 +83,7 @@ A successful check skips the body.
 Before any task runs, the shell parses all selected checks and body lines
 separately with -n. A syntax failure stops the plan.
 Every command uses a separate shell.
-Leading indented shebangs and line continuations are rejected. Use one line or an external script.
+Leading indented shebangs, here-documents and line continuations are rejected. Use one line or an external script.
 .Bd -literal -offset indent
 # Compile locally or in a container.
 build [crystal, file:app.cr]:
