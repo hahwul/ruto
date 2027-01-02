@@ -1,10 +1,11 @@
 require "./project_file"
 require "./resolver"
+require "./graph"
 require "./jobs"
 
 module Ruto
   module Completions
-    OPTIONS = %w[--file -f --jobs -j --using --dry-run --why --tools --without --tree --all --list -l --groups --group --json --show --doctor --lint --check-shell --init --fmt --check --quiet -q --verbose --profile --completions --help -h --version -v]
+    OPTIONS = %w[--file -f --jobs -j --using --dry-run --why --tools --without --tree --graph --format --all --list -l --groups --group --json --show --doctor --lint --check-shell --init --fmt --check --quiet -q --verbose --profile --completions --help -h --version -v]
     SHELLS  = %w[bash zsh fish]
 
     # A user can type modifiers before the action, as in --json --dry-run.
@@ -14,6 +15,7 @@ module Ruto
       "--dry-run" => %w[--jobs -j --using --tools --without --json],
       "--why"     => %w[--using --tools --without],
       "--tree"    => %w[--using --tools --without --all],
+      "--graph"   => %w[--using --tools --without --all --format],
       "--show"    => %w[--tools --without],
       "--doctor"  => %w[--tools --without --json],
       "--list"    => %w[--json --group],
@@ -23,7 +25,7 @@ module Ruto
       "--lint"    => %w[--check-shell],
     }
     private NO_TARGET  = %w[--list --groups --lint --init --fmt]
-    private ONE_TARGET = %w[--tree --show --doctor --why]
+    private ONE_TARGET = %w[--tree --graph --show --doctor --why]
 
     def self.script(shell : String) : String
       case shell
@@ -71,7 +73,7 @@ module Ruto
           option, value = "-f", word.lchop("-f")
         elsif word.starts_with?('-')
           option, separator, value = word.partition('=')
-          return if !separator.empty? && !option.in?("--file", "--jobs", "--using", "--tools", "--without", "--group")
+          return if !separator.empty? && !option.in?("--file", "--jobs", "--using", "--tools", "--without", "--group", "--format")
           option = "--list" if option == "-l"
           case option
           when "--"
@@ -79,13 +81,13 @@ module Ruto
             break
           when "--help", "-h", "--version", "-v"
             return
-          when "--file", "-f", "--jobs", "-j", "--completions", "--using", "--tools", "--without", "--group"
-            return if option.in?("--group", "--tools") && flags.includes?(option)
+          when "--file", "-f", "--jobs", "-j", "--completions", "--using", "--tools", "--without", "--group", "--format"
+            return if option.in?("--group", "--tools", "--format") && flags.includes?(option)
             if separator.empty?
               pending = option
               next
             end
-          when "--list", "--groups", "--lint", "--init", "--fmt", "--show", "--tree", "--doctor", "--dry-run", "--why"
+          when "--list", "--groups", "--lint", "--init", "--fmt", "--show", "--tree", "--graph", "--doctor", "--dry-run", "--why"
             return if mode && (mode != "--dry-run" || option != mode)
             mode = option
             next
@@ -114,6 +116,8 @@ module Ruto
           return unless Parser.valid_name?(value)
           return if tool && tool != value
           tool = value
+        when "--format"
+          return unless Graph::FORMATS.includes?(value)
         when "--group"
           return if value.blank? || value.starts_with?('-')
         when "--tools"
@@ -140,8 +144,8 @@ module Ruto
       inline = ""
       if !pending && prefix.starts_with?("--")
         option, separator, value = prefix.partition('=')
-        if !separator.empty? && option.in?("--using", "--tools", "--without", "--group")
-          return if option.in?("--group", "--tools") && flags.includes?(option)
+        if !separator.empty? && option.in?("--using", "--tools", "--without", "--group", "--format")
+          return if option.in?("--group", "--tools", "--format") && flags.includes?(option)
           pending = option
           inline = "#{option}="
           prefix = value
@@ -152,6 +156,9 @@ module Ruto
       if pending == "--completions"
         return if mode || !flags.empty? || !targets.empty?
         SHELLS.each { |shell| puts shell if shell.starts_with?(prefix) }
+      elsif pending == "--format"
+        return unless option_allowed?(pending, mode, flags, target_count)
+        Graph::FORMATS.each { |format| puts inline + format if format.starts_with?(prefix) }
       elsif prefix.starts_with?('-') && !pending
         OPTIONS.each do |option|
           next unless option.starts_with?(prefix) && option_allowed?(option, mode, flags, target_count)
@@ -305,7 +312,7 @@ module Ruto
           for word in "${COMP_WORDS[@]:1:COMP_CWORD-1}"; do
               if [[ -z $after_separator ]]; then
                   case "$prev:$word" in
-                      --using:=|--tools:=|--without:=|--file:=|--jobs:=|--group:=) continue ;;
+                      --using:=|--tools:=|--without:=|--file:=|--jobs:=|--group:=|--format:=) continue ;;
                   esac
                   [[ $word == -- ]] && after_separator=yes
               fi

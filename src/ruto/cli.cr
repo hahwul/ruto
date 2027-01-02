@@ -2,6 +2,7 @@ require "option_parser"
 require "json"
 require "./project_file"
 require "./tree"
+require "./graph"
 require "./inspector"
 require "./resolver"
 require "./executor"
@@ -16,6 +17,7 @@ module Ruto
     @file : String?
     @using_tool : String?
     @group : String?
+    @format : String?
     @mode : Symbol?
     @dry_run = false
     @all = false
@@ -90,10 +92,10 @@ module Ruto
           return 0
         end
         include_commands = case @mode
-                           when :show                then @targets.first
-                           when :lint                then @check_shell
-                           when :tree, :doctor, :why then false
-                           else                           true
+                           when :show                        then @targets.first
+                           when :lint                        then @check_shell
+                           when :tree, :graph, :doctor, :why then false
+                           else                                   true
                            end
         include_docs = @json || @mode.in?(:show, :why) || (@mode == :doctor && !@targets.empty?)
         tasks = File.open(file) do |io|
@@ -179,6 +181,7 @@ module Ruto
             ruto --dry-run TASK... [--json]   Preview the complete plan
             ruto --why TASK [--tools TOOLS]   Explain the selected route
             ruto --tree [--all] TASK          View dependencies or every candidate
+            ruto --graph [--all] TASK         Export a dependency diagram
             ruto --show TASK                  Inspect every candidate
             ruto --doctor [TASK] [--json]     Diagnose the project or one task
             ruto --completions SHELL          Print a bash, zsh, or fish completion script
@@ -209,7 +212,13 @@ module Ruto
         end
         opts.on("--without TOOLS", "Ignore these PATH tools (preview only)") { |s| (@without ||= Set(String).new).concat(Parser.tool_list(s)) }
         opts.on("--tree", "Print the selected dependency tree") { mode(:tree) }
-        opts.on("--all", "Show every candidate with --tree") { @all = true }
+        opts.on("--graph", "Export the selected dependency graph") { mode(:graph) }
+        opts.on("--format FORMAT", "Graph format: mermaid (default), dot, or html") do |format|
+          raise Error.new("pass one --format with --graph") if @format
+          raise Error.new("--format expects mermaid, dot, or html") unless Graph::FORMATS.includes?(format)
+          @format = format
+        end
+        opts.on("--all", "Show every candidate with --tree or --graph") { @all = true }
         opts.on("--init", "Create a two-line Rutofile without overwriting files") { mode(:init) }
         opts.on("--fmt", "Format the Rutofile") { mode(:fmt) }
         opts.on("--check", "Check formatting with --fmt without writing") { @check = true }
@@ -242,7 +251,7 @@ module Ruto
           # turn a malformed inspection request into an execution suggestion.
           if option != flag && Completions::OPTIONS.includes?(option)
             advice = case option
-                     when "--why", "--tree", "--show", "--doctor"
+                     when "--why", "--tree", "--graph", "--show", "--doctor"
                        "Use #{option} TASK to inspect a task"
                      when "--completions"
                        "Use --completions SHELL to print a completion script"
@@ -296,12 +305,13 @@ module Ruto
         raise Error.new("--group only filters the task list. Use ruto --group NAME") if @mode && @mode != :list
         @mode = :list
       end
-      raise Error.new("--all requires --tree") if @all && @mode != :tree
+      raise Error.new("--format requires --graph") if @format && @mode != :graph
+      raise Error.new("--all requires --tree or --graph") if @all && !@mode.in?(:tree, :graph)
       raise Error.new("--check-shell requires --lint") if @check_shell && @mode != :lint
       raise Error.new("--check requires --fmt") if @check && @mode != :fmt
       raise Error.new("choose either --tools or --without") if @simulate && @without
-      if (@simulate || @without) && !@dry_run && !@mode.in?(:tree, :show, :doctor, :why)
-        raise Error.new("simulation requires --dry-run, --why, --tree, --show, or --doctor")
+      if (@simulate || @without) && !@dry_run && !@mode.in?(:tree, :graph, :show, :doctor, :why)
+        raise Error.new("simulation requires --dry-run, --why, --tree, --graph, --show, or --doctor")
       end
       raise Error.new("--jobs requires execution or --dry-run") if @jobs && @mode
       raise Error.new("--profile requires execution") if @profile && (@mode || @dry_run)
@@ -313,12 +323,12 @@ module Ruto
         if @using_tool && @mode.in?(:show, :doctor)
           raise Error.new("Use --dry-run --using TOOL TASK to preview a single route. Omit --using to inspect all candidates")
         end
-        if @dry_run || has_separator || (@using_tool && (!@mode.in?(:tree, :why) || @all))
+        if @dry_run || has_separator || (@using_tool && (!@mode.in?(:tree, :graph, :why) || @all))
           raise UsageError.new("incompatible execution options", "Run 'ruto --help' for usage")
         end
         case @mode
-        when :tree
-          raise Error.new("Usage: ruto --tree [--all] TASK") unless @targets.size == 1
+        when :tree, :graph
+          raise Error.new("Usage: ruto --#{@mode} [--all] TASK") unless @targets.size == 1
         when :doctor
           raise Error.new("Usage: ruto --doctor [TASK]") if @targets.size > 1
         when :show, :why
@@ -363,7 +373,7 @@ module Ruto
         return 0
       end
 
-      unless @json
+      unless @json || @mode == :graph
         if tools = @simulate
           simulation = "Simulated tools: #{tools.empty? ? "(none)" : tools.join(", ")}"
         elsif excluded = @without
@@ -381,6 +391,8 @@ module Ruto
         return inspector.doctor_json(tasks, @targets.first?, @simulate, @without) if @json
         return inspector.show(@targets.first, advice: true) unless @targets.empty?
         return inspector.doctor(tasks)
+      when :graph
+        Graph.new(@targets.first, resolver, @all, @using_tool).write(@output, @format || "mermaid")
       when :tree
         @output.puts @style.muted(simulation) if simulation
         tree = Tree.new(@output)

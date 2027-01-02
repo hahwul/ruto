@@ -4,7 +4,7 @@ describe "shell completions" do
   it "offers group names, filters list options and keeps metadata out of task descriptions" do
     Project.open("# @group Dev tools\n# Build.\nbuild:\n  log run\n# @group Docs\ndocs: build") do |project|
       project.tool("log")
-      project.run("--complete", "--g").output.lines.should eq(%w[--groups --group])
+      project.run("--complete", "--g").output.lines.should eq(%w[--graph --groups --group])
       project.run("--complete", "--group", "D").output.lines.should eq(["Dev tools", "Docs"])
       project.run("--complete", "--list", "--group=Dev").output.should eq("--group=Dev tools\n")
       project.run("--complete", "--json", "--groups", "").output.should be_empty
@@ -12,13 +12,26 @@ describe "shell completions" do
       project.run("--complete", "--group", "Docs", "--").output.lines.should eq(%w[--file --list --json])
       project.run("--complete", "--group=Docs", "").output.should be_empty
       project.run("--complete", "--dry-run", "--g").output.should be_empty
-      project.run("--complete", "build", "--g").output.should be_empty
+      project.run("--complete", "build", "--g").output.should eq("--graph\n")
       project.run("--complete-docs", "b").output.should eq("build\tBuild.\n")
       File.write(File.join(project.dir, "Other"), "# @group Other\nx:\n  :")
       project.run("--complete", "-f", "Other", "--group", "").output.should eq("Other\n")
       File.write(File.join(project.dir, "Rutofile"), "# @group Dev\nbuild:\n  log body\nbad header")
       project.run("--complete", "--group", "").output.should be_empty
       project.calls.should be_empty
+    end
+  end
+
+  it "completes graph formats, tasks and compatible modifiers" do
+    Project.open(Project::EXAMPLE) do |project|
+      project.run("--complete", "--graph", "build", "--format", "").output.lines.should eq(%w[mermaid dot html])
+      project.run("--complete", "--format=h").output.should eq("--format=html\n")
+      project.run("--complete", "--format=dot", "--g").output.should eq("--graph\n")
+      project.run("--complete", "--graph", "--format", "dot", "bu").output.should eq("build\n")
+      project.run("--complete", "--graph", "--all", "--u").output.should be_empty
+      project.run("--complete", "--tree", "--format=").output.should be_empty
+      project.run("--complete", "--graph", "--format=dot", "--format=").output.should be_empty
+      project.run("--complete", "--graph", "--format=bad", "").output.should be_empty
     end
   end
 
@@ -101,7 +114,7 @@ describe "shell completions" do
       %w[--list -l --fmt --lint --init --groups].each do |mode|
         project.run("--complete", mode, "").output.should be_empty
       end
-      %w[--tree --show --doctor --why].each do |mode|
+      %w[--tree --graph --show --doctor --why].each do |mode|
         project.run("--complete", mode, "b").output.should eq("build\n")
         project.run("--complete", mode, "build", "").output.should be_empty
       end

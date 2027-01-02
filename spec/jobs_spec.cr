@@ -226,6 +226,8 @@ describe "ruto --jobs" do
       project.run("--complete", "--jobs=2", "--jo").output.should be_empty
       project.run("--complete", "-j", "0", "").output.should be_empty
       project.run("--complete", "-j", "2", "--lint").output.should be_empty
+      project.run("--complete", "--graph", "--jo").output.should be_empty
+      project.run("--graph", "-j2", "run").code.should eq(2)
       project.calls.should be_empty
     end
   end

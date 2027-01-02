@@ -20,6 +20,20 @@ You can use a [task alias](/rutofile/#task-aliases) anywhere you would type a ta
 - `ruto --doctor --json` exports the project inventory. Add a task name to inspect every candidate for that task.
 - `ruto --tree --all build` shows every reachable alternative. A check mark means available. Only the steps in the execution plan carry `(selected)`. This view also checks inactive branches for undefined tasks and cycles.
 
+### Export a dependency graph
+
+```sh
+ruto --graph check --format mermaid > check.mmd
+ruto --graph check --format dot > check.dot
+ruto --graph check --all --format html > check.html
+```
+
+`--graph` writes Mermaid by default. Use `dot` for Graphviz or `html` for a standalone diagram you can open offline. Arrows point from a task to its prerequisites. Shared prerequisites appear once. The number after each label matches the candidate's declaration order in `--show`.
+
+The default graph follows the selected plan. Pin a tool with `--using` or add `--all` to compare alternatives. In the full graph, `selected` marks the actual plan, `available` marks other runnable candidates and `blocked` includes the reasons a route cannot run. As with `--tree --all`, unavailable routes are informational, but undefined dependencies and cycles in any reachable branch fail the export.
+
+Use `-f` to select a Rutofile and `--tools` or `--without` to simulate tools. Ruto never runs checks or commands during export. Only the diagram goes to stdout. It includes task names and conditions, including file paths, and omits shell code and argument values. Diagnostics go to stderr.
+
 ### Identify the selected implementation
 
 When several candidates for a task have the same conditions in any order, `--why` includes the selected candidate's number and description. For example, both builds in Ruto's own Rutofile use Crystal. With only Crystal available, `ruto --why build --tools crystal` selects the second build.
