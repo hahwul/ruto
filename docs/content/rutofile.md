@@ -89,6 +89,21 @@ release: build test
 
 If no route to a dependency works, Ruto tries the next declaration of its parent. Once execution starts, a failing command stops the run. Ruto never switches routes after a runtime failure.
 
+## Watch patterns
+
+Add `# @watch` above a task to choose the files that trigger [watch mode](/cli/#watch-files). The annotation alone never starts a watcher.
+
+```rutofile
+# @watch src/**/*.cr spec/**/*.cr
+# @watch !src/generated/**
+test [crystal]:
+    crystal spec "$@"
+```
+
+Separate patterns with whitespace. Use paths relative to the Rutofile with `/` separators. Use `*` for any part of a filename, `?` for one character and `**/` for zero or more directories. For example, `src/**/*.cr` matches both `src/app.cr` and `src/lib/io.cr`. Absolute paths, parent references, character classes and brace expansions are unsupported.
+
+Ruto combines the patterns on all selected declarations, including prerequisites. Without an inclusion pattern it uses `**/*`, which skips hidden files and directories. Prefix a pattern with `!` to exclude matches across the plan. For example, `# @watch !dist/** !build.log` keeps generated output from triggering another build. The selected Rutofile is always watched.
+
 ## State checks
 
 Before running the first task, Ruto uses the shell’s parse-only mode to check each selected command and state check separately. A syntax error stops the entire plan. Dry runs start no shells.

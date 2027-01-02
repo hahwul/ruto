@@ -7,6 +7,7 @@ require "./graph"
 require "./inspector"
 require "./resolver"
 require "./executor"
+require "./watcher"
 require "./linter"
 require "./completions"
 
@@ -25,6 +26,7 @@ module Ruto
     @quiet = false
     @verbose = false
     @profile = false
+    @watch = false
     @jobs : Int32?
     @json = false
     @check = false
@@ -67,6 +69,7 @@ module Ruto
       end
 
       ProjectFile.open(@file) do |file, path, invocation_dir|
+        return watch(file, path, invocation_dir) if @watch
         if @mode == :fmt
           changed = ProjectFile.format(file, path, @check)
           @output.puts changed ? @style.heading("Formatted", path) : @style.heading("Checked", "#{path} is already formatted.")
@@ -112,6 +115,11 @@ module Ruto
         dispatch(tasks, invocation_dir)
       end
     rescue ex : Error
+      report(ex)
+      2
+    end
+
+    private def report(ex : Error) : Nil
       @output.flush unless @output.closed?
       if !@json && ex.is_a?(UsageError)
         diagnostic(ex.problem)
@@ -122,7 +130,6 @@ module Ruto
       else
         diagnostic(ex.message)
       end
-      2
     end
 
     private def diagnostic(message) : Nil
@@ -179,6 +186,7 @@ module Ruto
             ruto                              List task names and descriptions
             ruto --group NAME                 List tasks in one group
             ruto [OPTIONS] TASK... [-- ARGS]  Pass ARGS to the last named task
+            ruto --watch TASK... [-- ARGS]    Rerun when inputs change
             ruto --profile TASK...            Run tasks and summarize timings
             ruto --dry-run TASK... [--json]   Preview the complete plan
             ruto --why TASK [--tools TOOLS]   Explain the selected route
@@ -228,6 +236,7 @@ module Ruto
         opts.on("--check", "Check formatting with --fmt without writing") { @check = true }
         opts.on("-q", "--quiet", "Hide progress but keep task output and errors") { @quiet = true }
         opts.on("--verbose", "Show choices, commands, and elapsed time") { @verbose = true }
+        opts.on("--watch", "Run now and again on changes to @watch files or the Rutofile") { @watch = true }
         opts.on("--profile", "Report task times and total execution time on stderr") { @profile = true }
         opts.on("--json", "Print listings, --dry-run or --doctor as JSON") { @json = true }
         opts.on("-l", "--list", "List tasks, aliases and descriptions (default)") { mode(:list) }
@@ -318,6 +327,7 @@ module Ruto
         raise Error.new("simulation requires --dry-run, --why, --tree, --graph, --show, or --doctor")
       end
       raise Error.new("--jobs requires execution or --dry-run") if @jobs && @mode
+      raise Error.new("--watch requires execution") if @watch && (@mode || @dry_run)
       raise Error.new("--profile requires execution") if @profile && (@mode || @dry_run)
       if @quiet || @verbose
         raise Error.new("choose either --quiet or --verbose") if @quiet && @verbose
@@ -349,7 +359,7 @@ module Ruto
           raise UsageError.new("unexpected arguments", "Run 'ruto --help' for usage") unless @targets.empty?
         end
       elsif @targets.empty?
-        if @dry_run || @using_tool || @quiet || @verbose || @profile || @jobs || has_separator
+        if @dry_run || @using_tool || @quiet || @verbose || @profile || @jobs || @watch || has_separator
           raise UsageError.new("expected at least one task", "Run 'ruto --help' for usage")
         end
         @mode = :list
@@ -360,6 +370,52 @@ module Ruto
     private def mode(value : Symbol) : Nil
       raise UsageError.new("choose one action", "Run 'ruto --help' for usage") if @mode
       @mode = value
+    end
+
+    private def watch(file : String, path : String, invocation_dir : String) : Int32
+      executor = Executor.new(@error, @quiet, @verbose, invocation_dir: invocation_dir, profile: @profile, jobs: @jobs || 1)
+      executor.with_signals do
+        @error.puts @error_style.heading("Watching", "#{path} and inputs (Ctrl+C to stop)") unless @quiet
+        loop do
+          if signal = executor.cancelled
+            return 128 + signal.value
+          end
+          watch_cycle(file, path, invocation_dir, executor).wait(executor)
+        end
+      end
+    end
+
+    private def watch_cycle(file, path, invocation_dir, executor) : Watcher
+      # An editor may replace the file while we build the plan.
+      initial = File.info?(file)
+      tasks = load_tasks(file, path)
+      plan = resolve(Resolver.new(tasks, file: @file), invocation_dir)
+      watcher = Watcher.new(file, initial, plan)
+      watcher.run(plan, executor)
+      watcher
+    rescue ex : Error
+      # Start observing before reporting a missing input so even an
+      # immediate fix will be noticed. Keep the plan on shell errors.
+      watcher ||= Watcher.new(file, initial)
+      report(ex)
+      watcher
+    end
+
+    private def load_tasks(file, path) : Array(Task)
+      raise Error.new("#{path} must be a regular file") unless File.file?(file)
+      tasks = File.open(file) { |io| Parser.parse(io, path, include_docs: false) }
+      raise Error.new(ProjectFile.empty_hint(path)) if tasks.empty?
+      tasks
+    rescue ex : IO::Error
+      raise Error.new("cannot open #{path}: #{ex.message}")
+    end
+
+    private def resolve(resolver, invocation_dir) : ExecutionPlan
+      plan = resolver.resolve(@targets, @using_tool, @arguments, explain: @dry_run || @verbose)
+      if @verbose && Dir.current != invocation_dir
+        @error.puts "#{@error_style.heading("Working directory:")} #{Dir.current}"
+      end
+      plan
     end
 
     private def dispatch(tasks : Array(Task), invocation_dir : String) : Int32
@@ -408,11 +464,7 @@ module Ruto
         return tree.all(@targets.first, resolver) if @all
         tree.selected(@targets, resolver, @using_tool)
       else
-        plan = resolver.resolve(@targets, @using_tool, @arguments, explain: @dry_run || @verbose)
-        if !@json && (@dry_run || @verbose) && Dir.current != invocation_dir
-          directory = Dir.current
-          @error.puts "#{@error_style.heading("Working directory:")} #{directory}" if @verbose
-        end
+        plan = resolve(resolver, invocation_dir)
         jobs = @jobs || 1
         unless @dry_run
           return Executor.run(plan, @error, @quiet, @verbose, invocation_dir: invocation_dir, profile: @profile, jobs: jobs)
@@ -420,6 +472,7 @@ module Ruto
         if @json
           Inspector.plan_json(plan, @output, @targets, @simulate, @without, invocation: resolver.invocation, jobs: jobs)
         else
+          directory = Dir.current if Dir.current != invocation_dir
           plan.preview(@output, simulation: simulation, directory: directory, invocation: resolver.invocation, jobs: jobs)
         end
       end

@@ -43,12 +43,12 @@ ruto │ Selected  build [crystal] #2
        Build bin/ruto directly with Crystal.
        Simulated tools: crystal
 
-  ✗ build [crystal] (Rutofile:20)
+  ✗ build [crystal] (Rutofile:21)
     requires deps
     ↳ deps [shards] (Rutofile:13)
       'shards' missing from simulated tools
 
-  ✓ build [crystal] (Rutofile:24)
+  ✓ build [crystal] (Rutofile:26)
     found crystal (simulated)
 ```
 
@@ -143,6 +143,19 @@ Ruto validates the whole plan first. It runs `deps` once, then `build` and `lint
 Parallel runs label each output line with `[task]` on its original stream, even in quiet mode. Ruto terminates partial lines and splits lines longer than 64 KiB. Parallel tasks share redirected stdin. On Linux and macOS they receive EOF for terminal input. Use `-j 1` for interactive commands or raw output.
 
 Try `ruto -j 2 --dry-run check` to preview dependencies. With `--json`, read the `jobs` limit and each step's `dependencies`. Completion order can vary.
+
+## Watch files
+
+```sh
+ruto --watch test -- --example "reads a file"
+ruto --watch --using crystal build test
+```
+
+Ruto runs the plan immediately. It polls for files that are created, modified, replaced, renamed or deleted. It waits for a burst of edits to settle and queues one follow-up if files change during a run. Runs never overlap. Very short-lived changes between polls can go unnoticed.
+
+Each run rereads the selected Rutofile, resolves the original targets and dependencies again, and keeps the route options and arguments. Failures appear on stderr and watching continues. If planning fails, Ruto watches the default project scope until it can build a plan again. Use Ctrl+C to stop watching and cancel active work.
+
+By default Ruto watches the Rutofile and all non-hidden files below its directory. Use [watch patterns](/rutofile/#watch-patterns) to narrow the scope and exclude outputs. Combine `--watch` with `-q`, `--verbose` or `--profile` as for a single run. Each profile covers one run. With `--jobs`, tasks can run in parallel within a plan. Ruto waits for all active jobs before starting the next plan.
 
 ## Maintain a Rutofile
 

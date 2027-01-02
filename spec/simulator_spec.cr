@@ -137,7 +137,7 @@ describe "ruto --web" do
     Project.open("run:\n    log") do |project|
       project.tool("log")
       [%w[missing], %w[run run], %w[run -- arg], %w[--dry-run run], %w[--using log run],
-       %w[--json], %w[--tools log], %w[--without log], %w[--profile], %w[--jobs 2 run], %w[--tree run], %w[--graph run], %w[--format dot]].each do |args|
+       %w[--json], %w[--tools log], %w[--without log], %w[--profile], %w[--watch run], %w[--jobs 2 run], %w[--tree run], %w[--graph run], %w[--format dot]].each do |args|
         project.run(["--web"] + args).code.should eq(2)
       end
       project.calls.should be_empty

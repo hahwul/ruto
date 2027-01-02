@@ -90,7 +90,16 @@ module Ruto
 
     def signal(child : Process, signal : Signal) : Nil
       {% if flag?(:darwin) || flag?(:linux) %}
-        return Process.signal(signal, -child.pid) if @own_group
+        if @own_group
+          begin
+            return Process.signal(signal, -child.pid)
+          rescue ex : RuntimeError
+            # Darwin can return EPERM when the last group member is exiting.
+            # Fall back to the shell itself if it hasn't been reaped yet.
+            raise ex unless {{ flag?(:darwin) }} && ex.os_error == Errno::EPERM
+            return if child.terminated?
+          end
+        end
       {% end %}
       child.signal(signal)
     end
