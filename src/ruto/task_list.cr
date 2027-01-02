@@ -8,11 +8,26 @@ module Ruto
     getter groups = Set(String).new
     getter candidates = {} of String => Array(Task)
     @aliases = {} of String => Array(String)
+    # Text listings keep literal values without retaining commands or regexes.
+    private record Choice, position : Int32, required : Bool, values : Set(String)
+    private record ChoiceRoute, condition : String?, choices : Array(Choice)
+    @choice_routes = {} of String => Array(ChoiceRoute)
+    @extra_routes = Hash(String, Int32).new(0)
     # Most grouped tasks have one label. Allocate a set only when a distinct
     # second label appears, possibly on a later candidate.
     @memberships = {} of String => (Tuple(String) | Set(String))
 
     def add(task : Task, *, keep_candidate : Bool) : Nil
+      unless keep_candidate
+        @extra_routes[task.name] += 1 if @descriptions.has_key?(task.name)
+        if (spec = task.argument_spec) && !spec.choices.empty?
+          routes = (@choice_routes[task.name] ||= [] of ChoiceRoute)
+          choices = spec.choices.keys.sort!.map do |position|
+            Choice.new(position, position <= spec.minimum, spec.choices[position])
+          end
+          routes << ChoiceRoute.new(task.condition, choices)
+        end
+      end
       @descriptions[task.name] ||= task.doc
       add_groups(task)
       @candidates.put_if_absent(task.name) { Array(Task).new(1) } << task if keep_candidate
@@ -30,6 +45,8 @@ module Ruto
         @descriptions.delete(name)
         @memberships.delete(name)
         @candidates.delete(name)
+        @choice_routes.delete(name)
+        @extra_routes.delete(name)
       end
       visible_groups = Set(String).new
       @memberships.each_value { |labels| visible_groups.concat(labels) }
@@ -42,6 +59,17 @@ module Ruto
 
     def each_alias(name : String, & : String ->) : Nil
       @aliases[name]?.try &.each { |other| yield other }
+    end
+
+    def each_choice(name : String, & : String?, Choice ->) : Nil
+      return unless routes = @choice_routes[name]?
+      # An unconstrained alternative also makes the choices route-specific.
+      shared = routes.size == @extra_routes[name] + 1 && routes.all? { |route| route.choices == routes.first.choices }
+      routes.each do |route|
+        condition = shared ? nil : (route.condition || "unconditional")
+        route.choices.each { |choice| yield condition, choice }
+        break if shared
+      end
     end
 
     def aliases_for(name : String) : Array(String)

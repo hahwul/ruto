@@ -141,7 +141,10 @@ Separate arguments with commas and omit spaces. Each literal can contain ASCII l
 
 ## Argument validation
 
+Describe what the task does in a comment and put its allowed values in `@arg`. The task list prints literal choices below the description. Positions up to the minimum count in `@args` use `<…>` for required values. Other positions use `[…]` for optional values, including when `@args` is absent.
+
 ```rutofile
+# Generate a report.
 # @args 1..2
 # @arg 1 debug|release
 # @arg 2 /[0-9]+/

@@ -10,6 +10,16 @@ You can use a [task alias](/rutofile/#task-aliases) anywhere you would type a ta
 
 ## Inspect a project
 
+`ruto` and `ruto --list` show literal [argument choices](/rutofile/#argument-validation) below each task description. The position `$1` means the first argument after `--`. Angle brackets mark required arguments and square brackets mark optional ones.
+
+```text
+report  Generate a report.
+        $1  <debug | release>
+        $2  [json | text]
+```
+
+Run `ruto report -- debug` or `ruto report -- release json`. Shared choices appear once. If routes differ, the list labels their choices by condition. Use `ruto --show report` for argument counts and regular expressions.
+
 - `ruto --groups` lists the group names in declaration order. Add `--json` for a JSON array.
 - `ruto --group Development` shows one group. Quote names containing spaces. Press Tab after `--group ` to complete a name.
 - `ruto --list --json` prints one entry per public task with its `aliases` and `groups` arrays and all candidates. Add `--group NAME` to filter by membership without running commands.

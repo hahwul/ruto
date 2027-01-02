@@ -165,6 +165,15 @@ module Ruto
             @output << doc
           end
           @output.puts
+          list.each_choice(name) do |condition, choice|
+            @output << indent
+            @output.write(padding)
+            @output << @style.condition("[#{condition}]") << ' ' if condition
+            @output << @style.muted("$#{choice.position}") << "  "
+            @output << (choice.required ? '<' : '[')
+            choice.values.join(@output, " | ")
+            @output.puts(choice.required ? '>' : ']')
+          end
         end
       end
     end
@@ -183,7 +192,7 @@ module Ruto
           #{@style.brand("Ruto")} - One task, many ways.
 
           #{@style.accent("Usage:")}
-            ruto                              List task names and descriptions
+            ruto                              List tasks, descriptions and argument choices
             ruto --group NAME                 List tasks in one group
             ruto [OPTIONS] TASK... [-- ARGS]  Pass ARGS to the last named task
             ruto --watch TASK... [-- ARGS]    Rerun when inputs change
@@ -239,7 +248,7 @@ module Ruto
         opts.on("--watch", "Run now and again on changes to @watch files or the Rutofile") { @watch = true }
         opts.on("--profile", "Report task times and total execution time on stderr") { @profile = true }
         opts.on("--json", "Print listings, --dry-run or --doctor as JSON") { @json = true }
-        opts.on("-l", "--list", "List tasks, aliases and descriptions (default)") { mode(:list) }
+        opts.on("-l", "--list", "List tasks, aliases, descriptions and argument choices (default)") { mode(:list) }
         opts.on("--groups", "List group names in declaration order") { mode(:groups) }
         opts.on("--group NAME", "Show only tasks in NAME without running them") do |name|
           raise Error.new("missing group name. Use --group NAME") if name.blank? || name.starts_with?('-')

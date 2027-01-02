@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show required `<choices>` and optional `[choices]` below task descriptions in `ruto` and `ruto --list`.
+
 ## v0.2.0
 
 - Run tasks in parallel with `--jobs` or rerun them on file changes with `--watch`.

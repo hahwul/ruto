@@ -499,6 +499,7 @@ Ruto options and task names must be valid UTF-8. On Unix, execution passes the o
 Declare argument counts and optional value constraints above a task. Ruto checks every selected candidate before running any command or state check, including on a dry run. A failed validation exits with code 2 and prints usage. An unannotated candidate accepts any arguments.
 
 ```text
+# Generate a report.
 # @args 1..2
 # @arg 1 debug|release
 # @arg 2 /[0-9]+/
@@ -510,6 +511,16 @@ prepare:
 ```
 
 Run `ruto report -- debug` or `ruto report -- release 3`. A missing mode or an invalid shard index stops the plan before `prepare` runs.
+
+Run `ruto` or `ruto --list` to see literal choices below the task description. Use the description to explain the task's purpose and let `@arg` supply the values.
+
+```text
+report   Generate a report.
+         $1  <debug | release>
+prepare
+```
+
+Angle brackets mark required arguments. Square brackets mark optional ones. Here `@args 1..2` makes `$1` required. The optional second argument uses a regular expression, so it has no list of choices. If routes differ in choices or whether a position is required, Ruto labels each line with its route condition.
 
 - `# @args 1` requires exactly one argument. `0..2` allows up to two, `1..` requires at least one, and `0` forbids arguments. An empty string counts as one argument.
 - `# @arg N` checks position `N` only when supplied. Use `@args` to make it required. Positions start at 1. Each rule accepts either choices separated by `|` (letters, digits, `_`, `.`, `+`, `-`) or a slash-delimited regular expression matching the entire UTF-8 value.
@@ -661,7 +672,7 @@ Times vary by machine. Each row measures the task's own check and commands. Shar
 
 | Command | Action |
 | --- | --- |
-| `ruto`, `ruto -l`, `ruto --list` | List tasks and descriptions by group in declaration order |
+| `ruto`, `ruto -l`, `ruto --list` | List tasks, descriptions and argument choices by group in declaration order |
 | `ruto --groups [--json]` | List group names, one per line or as a JSON array |
 | `ruto --group NAME [--json]` | List tasks in one group without running them |
 | `ruto --list --json` | Export names, aliases, descriptions, groups and ordered candidates |

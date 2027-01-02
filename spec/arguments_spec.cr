@@ -60,10 +60,102 @@ describe "Task argument validation" do
       project.run("--complete", "t", "--", "x", "s").output.should eq("short\n")
       project.run("--complete-docs", "--dry-run", "--tools", "cc", "t", "--", "").output.lines.should eq(%w[fast slow])
       project.run("--complete", "test", "--", "").output.should be_empty
-      project.run("--list").output.should eq("test (t)  Run tests.\n")
+      project.run("--list").output.lines.should eq([
+        "test (t)  Run tests.",
+        "          [cc] $1  <fast | slow>",
+        "          [unconditional] $2  [short | long]",
+      ])
       project.tool("cc")
       project.run("test", "--", "fast", "long").code.should eq(2)
       project.run("test", "--", "slow").code.should eq(0)
+    end
+  end
+
+  it "lists literal choices in position order under the description without changing JSON" do
+    Project.open(<<-'RUTO') do |project|
+      # @group Build
+      # @alias b
+      # Compile the app.
+      # @args 1..3
+      # @arg 3 macos|linux|macos
+      # @arg 2 /[0-9]+/
+      # @arg 1 debug|release
+      build [cc]:
+          :
+      # @group Build
+      # @args 1
+      # @arg 1 /a|b/
+      run:
+          :
+      # @arg 1 hidden|secret
+      # @private
+      helper:
+          :
+      RUTO
+      expected = [
+        "[Build]",
+        "  build (b)  Compile the app.",
+        "             $1  <debug | release>",
+        "             $3  [macos | linux]",
+        "  run",
+      ]
+      project.run.output.lines.should eq(expected)
+      project.run("-l").output.lines.should eq(expected)
+      project.run("--group", "Build").output.lines.should eq(expected)
+      entry = JSON.parse(project.run("--list", "--json").output)[0]
+      entry["description"].as_s.should eq("Compile the app.")
+      entry["candidates"][0]["argument_spec"]["constraints"]["3"].as_s.should eq("macos|linux|macos")
+    end
+  end
+
+  it "shows shared choices once and labels choices missing from another route" do
+    Project.open(<<-'RUTO') do |project|
+      # @arg 1 fast|slow
+      test [cc]:
+          :
+      # @arg 1 fast|slow
+      test:
+          :
+      run [cc]:
+          :
+      # @arg 1 local|ci
+      run [docker]:
+          :
+      # @args 1
+      free:
+          :
+      RUTO
+      project.run("--list").output.lines.should eq([
+        "test",
+        "      $1  [fast | slow]",
+        "run",
+        "      [docker] $1  [local | ci]",
+        "free",
+      ])
+    end
+  end
+
+  it "distinguishes routes that require the same choices at different positions" do
+    Project.open(<<-'RUTO') do |project|
+      # Generate a report.
+      # @args 1..2
+      # @arg 1 debug|release
+      # @arg 2 json|text
+      report [cc]:
+          :
+      # @args 2
+      # @arg 2 json|text
+      # @arg 1 debug|release
+      report [docker]:
+          :
+      RUTO
+      project.run("--list").output.lines.should eq([
+        "report  Generate a report.",
+        "        [cc] $1  <debug | release>",
+        "        [cc] $2  [json | text]",
+        "        [docker] $1  <debug | release>",
+        "        [docker] $2  <json | text>",
+      ])
     end
   end
 
