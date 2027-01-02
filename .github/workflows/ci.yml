@@ -46,10 +46,10 @@ jobs:
           crystal spec
       - name: Lint and check bundled Rutofiles
         run: |
-          bin/ruto --lint
+          bin/ruto --lint --check-shell
           bin/ruto --fmt --check
           for file in examples/*/Rutofile; do
-            bin/ruto -f "$file" --lint
+            bin/ruto -f "$file" --lint --check-shell
             bin/ruto -f "$file" --fmt --check
           done
       - name: Verify build and release routes with simulated tools

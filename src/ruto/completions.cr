@@ -3,7 +3,7 @@ require "./resolver"
 
 module Ruto
   module Completions
-    OPTIONS = %w[--file -f --using --dry-run --why --tools --without --tree --all --list -l --groups --group --json --show --doctor --lint --init --fmt --check --quiet -q --verbose --profile --completions --help -h --version -v]
+    OPTIONS = %w[--file -f --using --dry-run --why --tools --without --tree --all --list -l --groups --group --json --show --doctor --lint --check-shell --init --fmt --check --quiet -q --verbose --profile --completions --help -h --version -v]
     SHELLS  = %w[bash zsh fish]
 
     # A user can type modifiers before the action, as in --json --dry-run.
@@ -19,7 +19,7 @@ module Ruto
       "--groups"  => %w[--json],
       "--fmt"     => %w[--check],
       "--init"    => [] of String,
-      "--lint"    => [] of String,
+      "--lint"    => %w[--check-shell],
     }
     private NO_TARGET  = %w[--list --groups --lint --init --fmt]
     private ONE_TARGET = %w[--tree --show --doctor --why]
