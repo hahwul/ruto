@@ -9,7 +9,7 @@ describe "ruto CLI" do
       help.output.should contain("ruto --why TASK [--tools TOOLS]")
       version = project.run("--version")
       version.code.should eq(0)
-      version.output.should eq("ruto 0.1.0\n")
+      version.output.should eq("ruto 0.2.0\n")
     end
   end
 
