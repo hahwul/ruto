@@ -1,0 +1,48 @@
+name: Setup action
+on:
+  pull_request:
+    paths:
+      - action.yml
+      - .github/setup-ruto.sh
+      - .github/test-setup.sh
+      - .github/workflows/setup.yml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact published version
+        default: '0.1.0'
+        required: true
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    env:
+      VERSION: ${{ inputs.version || '0.1.0' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test setup errors
+        run: |
+          shellcheck .github/setup-ruto.sh .github/test-setup.sh
+          bash .github/test-setup.sh
+        if: runner.os == 'Linux'
+      - uses: ./
+        with:
+          version: ${{ env.VERSION }}
+      - name: Test the native CLI on PATH
+        shell: bash
+        run: |
+          test "$(ruto --version)" = "ruto ${VERSION#v}"
+          ruto --lint
