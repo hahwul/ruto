@@ -247,7 +247,7 @@ task_name [condition1, condition2]: dependency1 dependency2
 - Use the same indentation for a task's check and all its commands. Choose spaces or tabs within that body. Mixed or inconsistent indentation and misplaced headers are errors. Ruto removes the indentation and the optional check marker. It preserves quotes, shell operators, internal and trailing whitespace, and `#` inside commands.
 - Consecutive `#` comments at the left margin immediately above a header describe the task. A blank line separates unrelated comments. Both `ruto` and `ruto --list` show the first available description for each name. `ruto --show` keeps descriptions separate by candidate.
 - Blank lines and indented comment lines are ignored. A header can end with a `#` comment. The shell interprets inline comments in commands.
-- Each body line runs in a fresh `/bin/sh -c`. Put commands that share shell state on one line, for example `cd src && pwd`.
+- Each body line runs in a fresh `/bin/sh -c`. Ruto rejects an unquoted, unescaped backslash at the end of a command or check. Use one line or an external script for long commands. Put commands that share shell state on one line, for example `cd src && pwd`.
 
 For example, the first route needs two tools and a project file.
 
