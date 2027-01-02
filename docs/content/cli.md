@@ -54,7 +54,7 @@ ruto --doctor --without shards build
 
 `--tools` supplies an exact set of executables. `--without` hides named tools. Both work only with inspection commands. Neither changes your system. Dry runs leave state checks unknown. Follow-up inspection commands keep the same simulated environment.
 
-Use `--dry-run --json` in scripts and editors. Read `steps` in execution order, including each task's `conditions`, `dependencies`, `reason` and `rejected` alternatives. When declared, `forwarded_dependencies` lists the prerequisites that receive arguments and `argument_spec` describes the count, constraints and usage. A pending check has `check_status` set to `"unknown"`. A planning error leaves stdout empty and exits with code 2.
+Use `--dry-run --json` in scripts and editors. Read `steps` in execution order, including each task's `conditions`, `dependencies`, `reason` and `rejected` alternatives. Each step's `arguments` array contains the resolved values. When present, `argument_spec` describes the count, constraints and usage. `forwarded_dependencies` lists the prerequisites that receive `$@`. Candidates with fixed arguments also include `dependency_arguments` in the same order as `dependencies`, with a list of declared values per entry and `null` for bare dependencies. A pending check has `check_status` set to `"unknown"`. A planning error leaves stdout empty and exits with code 2.
 
 ## Read diagnostic JSON
 

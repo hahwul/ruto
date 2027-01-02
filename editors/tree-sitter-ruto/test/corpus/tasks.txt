@@ -35,3 +35,13 @@ package: clean prepare($@)
 (source_file
   (task (task_name) (dependencies (dependency) (dependency))
     (command (shell))))
+
+===================
+Fixed and mixed arguments
+===================
+quick: check(quick)
+both: check(--mode=quick,$@,v1:+/src) prepare($@,end) report(a,b,c)
+---
+(source_file
+  (task (task_name) (dependencies (dependency)))
+  (task (task_name) (dependencies (dependency) (dependency) (dependency))))

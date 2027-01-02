@@ -124,7 +124,7 @@ module Ruto
     end
     getter dependencies : Array(String)
     # Indices survive alias resolution and distinguish repeated edges.
-    getter forwarded : Set(Int32)?
+    getter dependency_arguments : Hash(Int32, Array(String))?
 
     getter doc : String?
     getter groups : Array(String)?
@@ -133,7 +133,7 @@ module Ruto
     property check : Command?
     getter commands : Array(Command) { Array(Command).new(1) }
 
-    def initialize(@name, @conditions, @dependencies, @location : String, @doc = nil, @groups = nil, @aliases = nil, *, @line : Int32? = nil, @forwarded = nil)
+    def initialize(@name, @conditions, @dependencies, @location : String, @doc = nil, @groups = nil, @aliases = nil, *, @line : Int32? = nil, @dependency_arguments = nil)
       @os = @conditions.find(&.starts_with?("os:")).try &.lchop("os:")
     end
 
@@ -169,8 +169,10 @@ module Ruto
     end
 
     def dependency_labels : Array(String)
-      return dependencies unless indices = forwarded
-      dependencies.map_with_index { |name, i| indices.includes?(i) ? "#{name}($@)" : name }
+      return dependencies unless arguments = dependency_arguments
+      dependencies.map_with_index do |name, i|
+        (parts = arguments[i]?) ? "#{name}(#{parts.join(',')})" : name
+      end
     end
 
     def condition : String?

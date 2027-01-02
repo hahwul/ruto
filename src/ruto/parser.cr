@@ -255,8 +255,19 @@ module Ruto
       {name, raw, header.byte_slice(colon + 1)}
     end
 
+    private def self.parse_dependency(token : String) : Tuple(String, Array(String)?)?
+      return {token, nil} if valid_name?(token)
+      return unless token.ends_with?(')') && (open = token.byte_index('('))
+      name = token.byte_slice(0, open)
+      return unless valid_name?(name)
+      parts = token.byte_slice(open + 1, token.bytesize - open - 2).split(',')
+      return if parts.count("$@") > 1
+      return unless parts.all? { |part| part == "$@" || part.matches?(/\A[a-zA-Z0-9_.+\/:=-]+\z/) }
+      {name, parts}
+    end
+
     private def self.valid_dependencies?(tail : String) : Bool
-      tail.split { |dep| return false unless valid_name?(dep.rchop("($@)")) }
+      tail.split { |dep| return false unless parse_dependency(dep) }
       true
     end
 
@@ -271,19 +282,17 @@ module Ruto
       conditions = raw ? parse_conditions(raw, filename, number) : [] of String
       # Stop at the first malformed name even on very wide headers.
       dependencies = [] of String
-      forwarded = nil
+      arguments = nil
       tail.split do |token|
-        dep = token
-        if dep.ends_with?("($@)")
-          (forwarded ||= Set(Int32).new) << dependencies.size
-          dep = dep.rchop("($@)")
+        unless edge = parse_dependency(token)
+          raise Error.new("#{filename}:#{number}: invalid dependency '#{token}'. " \
+                          "Separate task names with spaces and use literals or one $@ as in task(quick,$@)")
         end
-        unless valid_name?(dep)
-          raise Error.new("#{filename}:#{number}: invalid dependency '#{token}'. Separate task names with spaces")
-        end
+        dep, parts = edge
+        (arguments ||= {} of Int32 => Array(String))[dependencies.size] = parts if parts
         dependencies << dep
       end
-      Task.new(name, conditions, dependencies, filename, doc, groups, aliases, line: number, forwarded: forwarded)
+      Task.new(name, conditions, dependencies, filename, doc, groups, aliases, line: number, dependency_arguments: arguments)
     end
 
     private def self.parse_conditions(raw : String, filename : String, number : Int32) : Array(String)

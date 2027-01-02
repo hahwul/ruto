@@ -103,11 +103,26 @@ deps [shards]:
 
 ## Shell arguments
 
-On macOS and Linux each line runs in its own `/bin/sh -c` shell. Ruto rejects a leading indented shebang and an unquoted, unescaped backslash at the end of a command or check. Use a single line or an external script. Put `cd` and the command that needs it on one line.
+On macOS and Linux each line runs in its own `/bin/sh -c` shell. Ruto rejects a leading indented shebang, here-documents and an unquoted, unescaped backslash at the end of a command or check. Use a single line or an external script. Put `cd` and the command that needs it on one line.
 
 Run `ruto test -- --example "reads a file"` to pass arguments to the last requested task. Quoted `"$@"` keeps argument boundaries intact.
 
 Append `($@)` to a dependency name to forward arguments to that prerequisite. In `package: clean prepare($@)`, only `prepare` receives the arguments passed to `package`. Mark each dependency that needs them. A shared task runs once. Conflicting argument lists stop planning.
+
+Use a fixed argument to give a common invocation its own task name.
+
+```rutofile
+# @args 1
+# @arg 1 quick|full
+check:
+    printf 'mode=%s\n' "$1"
+
+quick: check(quick)
+```
+
+Run `ruto --dry-run quick` to see `check` receive `quick`. To combine fixed arguments with the caller's arguments, use `test(quick,$@,--quiet)`. If the caller receives `"sample one"`, then `test` receives three arguments in order, `quick`, `sample one` and `--quiet`. With no caller arguments, only `quick` and `--quiet` remain.
+
+Separate arguments with commas and omit spaces. Each literal can contain ASCII letters, digits and `_ . + / : = -`. You can use `$@` once per dependency. Ruto passes the values directly without evaluating shell expressions.
 
 ## Argument validation
 

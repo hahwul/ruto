@@ -423,6 +423,23 @@ prepare:
 
 With `ruto package -- "sample one"`, `prepare` and `package` each receive one argument. `clean` receives none. Mark each edge that should forward arguments, including in nested prerequisites. The formatter preserves the marker and JSON reports the canonical names in `forwarded_dependencies` on candidates that use it.
 
+Use a fixed argument to give a common invocation its own task name.
+
+```text
+# @args 1
+# @arg 1 quick|full
+check:
+    printf 'mode=%s\n' "$1"
+
+quick: check(quick)
+```
+
+Run `ruto --dry-run quick` to see `check` receive `quick`. To combine fixed arguments with the caller's arguments, use `test(quick,$@,--quiet)`. If the caller receives `"sample one"`, then `test` receives three arguments in order, `quick`, `sample one` and `--quiet`. With no caller arguments, only `quick` and `--quiet` remain.
+
+Separate arguments with commas and omit spaces. Each literal can contain ASCII letters, digits and `_ . + / : = -`. You can use `$@` once per dependency. Ruto passes the values directly without evaluating shell expressions.
+
+In JSON, candidates with fixed arguments include `dependency_arguments`. Its entries line up with `dependencies`. Each entry is a list of declared values, including any `$@` marker, or `null` for a bare dependency. Dry-run steps show the resolved values in `arguments`.
+
 Shared tasks run once. If selected paths request different argument lists for the same task, planning fails before any check or command. As before, an ordinary reference to the last explicit target uses that target's arguments.
 
 Ruto options and task names must be valid UTF-8. On Unix, execution passes the original bytes after `--` to the shell. A dry run also requires those arguments to be valid UTF-8 so it can print them as quoted text or JSON.
