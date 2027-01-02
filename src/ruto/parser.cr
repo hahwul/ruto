@@ -179,9 +179,11 @@ module Ruto
             raise Error.new("#{filename}:#{number}: unexpected indentation before task '#{header[0]}'. " \
                             "Start task headers at the left margin")
           end
-          if line.ends_with?('\\') && continuation?(line, width)
-            raise Error.new("#{filename}:#{number}: unsupported shell line continuation. " \
-                            "Each line starts a fresh shell. Use a single line or an external script")
+          if line.ends_with?('\\') || line.includes?("<<")
+            if problem = multiline_shell(line, width)
+              raise Error.new("#{filename}:#{number}: unsupported shell #{problem}. " \
+                              "Each line starts a fresh shell. Use a single line or an external script")
+            end
           end
           if line.byte_at(width) == '?'.ord
             check = parse_check(current, line.byte_slice(width + 1), filename, number, body)
@@ -310,32 +312,55 @@ module Ruto
       conditions
     end
 
-    # Only scan possible continuations. A hash starts a shell comment
-    # at a word boundary, but not in a word, a quote or a parameter like $#.
-    private def self.continuation?(line : String, start : Int32) : Bool
+    # Only scan possible multiline constructs. Command substitutions have
+    # their own quotes even inside double quotes. Keep nesting iterative.
+    private def self.multiline_shell(line : String, index : Int32) : String?
+      bytes = line.to_slice
+      index += 1 if bytes[index] == '?'.ord
+      contexts = [] of Tuple(Char, Char?, Bool)
       quote = nil
-      escaped = false
+      expression = false
       boundary = true
-      start += 1 if line.byte_at(start) == '?'.ord
-      line.to_slice[start..].each do |byte|
-        char = byte.chr
-        if escaped
-          escaped = false
-        elsif char == '\\' && quote != '\''
-          escaped = true
-          boundary = false
-        elsif quote
+      while index < bytes.size
+        char = bytes[index].chr
+        index += 1
+        following = bytes[index]?
+        if quote == '\''
           quote = nil if char == quote
+        elsif char == '\\'
+          return "line continuation" if !quote && index == bytes.size
+          index += 1
+        elsif char == quote
+          quote = nil
+        elsif char == '$' && (following == '('.ord || following == '{'.ord)
+          index += 1
+          parameter = following == '{'.ord
+          contexts << {parameter ? '}' : ')', quote, expression}
+          quote = nil
+          expression = parameter || bytes[index]? == '('.ord
+        elsif char == '`' && (quote || contexts.last?.try(&.first) != char)
+          contexts << {char, quote, expression}
+          quote = nil
+          expression = false
+        elsif quote
+          next
         elsif char.in?('\'', '"')
           quote = char
-          boundary = false
-        elsif char == '#' && boundary
-          return false
-        else
-          boundary = char.in?(' ', '\t', ';', '|', '&', '(', ')', '<', '>')
+        elsif contexts.last?.try(&.first) == char
+          _, quote, expression = contexts.pop
+        elsif char == '('
+          contexts << {')', quote, expression}
+          expression ||= following == '('.ord
+        elsif char == '#' && boundary && !expression
+          return nil
+        elsif char == '<' && following == '<'.ord && !expression
+          # A here-string supplies its input on the same line.
+          return "here-document" unless bytes[index + 1]? == '<'.ord
+          index += 2
         end
+        boundary = char.in?(' ', '\t', ';', '|', '&', '(', ')', '<', '>')
       end
-      escaped && quote.nil?
+      nil
     end
 
     private def self.parse_check(task : Task, text : String, filename : String, number : Int32, body : Symbol) : String
