@@ -2,6 +2,7 @@ require "option_parser"
 require "json"
 require "./project_file"
 require "./tree"
+require "./simulator"
 require "./inspector"
 require "./resolver"
 require "./executor"
@@ -80,8 +81,9 @@ module Ruto
         end
         # An ancestor's directory name need not be UTF-8 on Unix, even
         # when every argument and the Rutofile itself are valid text.
-        if @json && !path.valid_encoding?
-          raise Error.new("--json requires a UTF-8 Rutofile path. Use -f with a relative path")
+        if (@json || @mode == :web) && !path.valid_encoding?
+          option = @json ? "--json" : "--web"
+          raise Error.new("#{option} requires a UTF-8 Rutofile path. Use -f with a relative path")
         end
         if @mode == :list
           list = File.open(file) { |io| Parser.listing(io, path, include_commands: @json) }
@@ -178,6 +180,7 @@ module Ruto
             ruto --dry-run TASK... [--json]   Preview the complete plan
             ruto --why TASK [--tools TOOLS]   Explain the selected route
             ruto --tree [--all] TASK          View dependencies or every candidate
+            ruto --web [TASK]                 Simulate routes in a local browser
             ruto --show TASK                  Inspect every candidate
             ruto --doctor [TASK] [--json]     Diagnose the project or one task
             ruto --completions SHELL          Print a bash, zsh, or fish completion script
@@ -203,6 +206,7 @@ module Ruto
         end
         opts.on("--without TOOLS", "Ignore these PATH tools (preview only)") { |s| (@without ||= Set(String).new).concat(Parser.tool_list(s)) }
         opts.on("--tree", "Print the selected dependency tree") { mode(:tree) }
+        opts.on("--web", "Serve a read-only route simulator on localhost") { mode(:web) }
         opts.on("--all", "Show every candidate with --tree") { @all = true }
         opts.on("--init", "Create a two-line Rutofile without overwriting files") { mode(:init) }
         opts.on("--fmt", "Format the Rutofile") { mode(:fmt) }
@@ -236,7 +240,7 @@ module Ruto
           # turn a malformed inspection request into an execution suggestion.
           if option != flag && Completions::OPTIONS.includes?(option)
             advice = case option
-                     when "--why", "--tree", "--show", "--doctor"
+                     when "--why", "--tree", "--show", "--doctor", "--web"
                        "Use #{option} TASK to inspect a task"
                      when "--completions"
                        "Use --completions SHELL to print a completion script"
@@ -312,8 +316,8 @@ module Ruto
         case @mode
         when :tree
           raise Error.new("Usage: ruto --tree [--all] TASK") unless @targets.size == 1
-        when :doctor
-          raise Error.new("Usage: ruto --doctor [TASK]") if @targets.size > 1
+        when :doctor, :web
+          raise Error.new("Usage: ruto --#{@mode} [TASK]") if @targets.size > 1
         when :show, :why
           raise Error.new("Usage: ruto --#{@mode} TASK") unless @targets.size == 1
         when :completions
@@ -353,6 +357,11 @@ module Ruto
           tasks.each { |task| executor.check_syntax(task) }
         end
         @output.puts @style.heading("Lint", "No issues found.")
+        return 0
+      end
+
+      if @mode == :web
+        Simulator.new(tasks, @targets.first?, @file).serve(@output)
         return 0
       end
 

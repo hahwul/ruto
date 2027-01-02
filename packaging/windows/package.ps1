@@ -3,7 +3,7 @@ Set-Location (Join-Path $PSScriptRoot '../..')
 $version = (Select-String -Path shard.yml -Pattern '^version: (\d+\.\d+\.\d+)$').Matches[0].Groups[1].Value
 $dist = (New-Item -ItemType Directory -Force dist).FullName
 $exe = Join-Path $dist "ruto-v$version-windows-x86_64.exe"
-crystal build src/ruto.cr --release --no-debug -o $exe
+crystal build src/ruto.cr -Dwithout_openssl --release --no-debug -o $exe
 if ($LASTEXITCODE -ne 0) { throw 'Crystal build failed.' }
 if ((& $exe --version) -ne "ruto $version") { throw 'Version mismatch.' }
 $work = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))

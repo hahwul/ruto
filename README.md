@@ -215,7 +215,7 @@ ruto --tree --all --tools crystal,docker build
 
 `--tools` replaces PATH lookups with an exact set of available tools. The first command chooses Docker because Shards is absent. Use `--tools ''` to model an empty toolchain. `--without` removes tools from the current PATH for planning, so the second command needs Docker on the actual machine to find a route. Both options accept comma-separated names. You can repeat `--without`. Tab completion skips tools already excluded on the command line.
 
-Simulation is limited to `--dry-run`, `--why`, `--tree`, `--show`, and `--doctor`. OS and file conditions still use the real project. Checks remain unknown and no command runs.
+The flags `--tools` and `--without` are limited to `--dry-run`, `--why`, `--tree`, `--show`, and `--doctor`. OS and file conditions still use the real project. Checks remain unknown and no command runs.
 
 The third command shows the local route. Shared prerequisites appear once in the execution plan.
 
@@ -257,6 +257,16 @@ In the [repository's Rutofile](Rutofile), both builds require Crystal. The first
 | `ruto --why build --tools crystal` | `ruto │ Selected  build [crystal] #2` |
 
 When candidates share the same conditions, `--why` shows the candidate number from `--show` on the first line and the comment above the declaration on the next line. Give each implementation a short, distinct comment. Without one, the summary shows the file and line number.
+
+### Simulate routes in a browser
+
+```sh
+ruto -f examples/hello/Rutofile --web build
+```
+
+Open the printed loopback URL on the same machine. Start with all three tools checked. Clear `shards` and expand `build [crystal]` to see why its `deps [shards]` prerequisite fails. Docker takes over. Clear `docker` to see both routes blocked, then check `shards` to restore the local build. You can try every combination without installing any tools.
+
+Switch targets or reset to the tools detected at startup. Each change also gives you a matching `--tree --all --tools` command to run from your original directory. OS and project files stay real. The simulator runs no tasks or checks and loads no external assets. Press Ctrl+C to stop it.
 
 ## Rutofile syntax
 
@@ -610,6 +620,7 @@ Times vary by machine. Each row measures the task's own check and commands. Shar
 | `ruto --dry-run --tools TOOLS TASK` | Plan with exactly these executable names |
 | `ruto --dry-run --without TOOLS TASK` | Plan as if these tools were missing |
 | `ruto --why TASK` | Explain why this route won without running commands |
+| `ruto --web [TASK]` | Explore routes in a read-only local simulator |
 | `ruto --tree [--all] TASK` | View the chosen tree or all alternatives |
 | `ruto --using TOOL TASK...` | Require TOOL among each target's conditions |
 | `ruto -q TASK`, `ruto --quiet TASK` | Suppress progress while retaining task output and failures |

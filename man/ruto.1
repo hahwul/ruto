@@ -35,6 +35,10 @@
 .Op Fl Fl all
 .Ar task
 .Nm
+.Op Fl f Ar file
+.Fl Fl web
+.Op Ar task
+.Nm
 .Fl Fl doctor
 .Op Ar task
 .Op Fl Fl json
@@ -184,6 +188,13 @@ Add --all to inspect every alternative.
 Only steps in the chosen plan are marked (selected).
 The full tree checks for undefined dependencies and potential cycles in
 every reachable alternative.
+.It Fl Fl web Op Ar task
+Serve a read-only route simulator on 127.0.0.1 and print its URL.
+Start with the named task or the first declaration.
+Toggle declared tools or reset to those detected at startup.
+The dependency graph follows --tree --all with real OS and file conditions.
+No tasks or state checks run.
+Press Ctrl+C to stop the server.
 .It Fl Fl show Ar task
 Inspect candidate bodies, checks, and availability.
 .It Fl Fl doctor Op Ar task

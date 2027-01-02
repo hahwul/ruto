@@ -193,6 +193,7 @@ describe "ruto --doctor --json" do
           relative.code.should eq(0)
           relative.output.should contain("../Rutofile:1")
         end
+        project.run("--web", cwd: child).error.should contain("--web requires a UTF-8 Rutofile path")
         project.run("--groups", "--json", cwd: child).output.should eq("[]\n")
         project.run("run", cwd: child).output.should eq("hi\n")
       end
