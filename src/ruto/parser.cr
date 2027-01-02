@@ -128,6 +128,10 @@ module Ruto
         # Locate the body without copying shell text that inspection discards.
         width = line.to_slice.index { |byte| byte != ' '.ord && byte != '\t'.ord }
         if !width || line.byte_at(width) == '#'.ord
+          if width && current && body != :commands && line.to_slice[width + 1]? == '!'.ord
+            raise Error.new("#{filename}:#{number}: unsupported indented shebang in '#{current.name}'. " \
+                            "Each line starts a fresh shell. Move the body to a script and call it from the task")
+          end
           formatter.try &.line(raw, line, width)
           comments.clear
           groups = nil
