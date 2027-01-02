@@ -43,12 +43,12 @@ ruto │ Selected  build [crystal] #2
        Build bin/ruto directly with Crystal.
        Simulated tools: crystal
 
-  ✗ build [crystal] (Rutofile:20)
+  ✗ build [crystal] (Rutofile:21)
     requires deps
     ↳ deps [shards] (Rutofile:13)
       'shards' missing from simulated tools
 
-  ✓ build [crystal] (Rutofile:24)
+  ✓ build [crystal] (Rutofile:26)
     found crystal (simulated)
 ```
 
@@ -113,6 +113,19 @@ Ruto marks its progress with `ruto │` on stderr. Task output goes directly to 
 Use `ruto test -- -v` to pass `-v` to the task. Without the separator, `-v` belongs to Ruto. When you start outside the project root, the text preview and verbose output show the working directory. Each command can use `$RUTO_INVOCATION_DIR` to find the original directory.
 
 The profile lists tasks in execution order, with bars relative to the longest task. Each row includes the task's own state check and body. Skipped and failed tasks are marked. A failure preserves the command's exit code and reports only tasks that started. The total excludes parsing and route selection.
+
+## Watch files
+
+```sh
+ruto --watch test -- --example "reads a file"
+ruto --watch --using crystal build test
+```
+
+Ruto runs the plan immediately. It polls for files that are created, modified, replaced, renamed or deleted. It waits for a burst of edits to settle and queues one follow-up if files change during a run. Runs never overlap. Very short-lived changes between polls can go unnoticed.
+
+Each run rereads the selected Rutofile, resolves the original targets and dependencies again, and keeps the route options and arguments. Failures appear on stderr and watching continues. If planning fails, Ruto watches the default project scope until it can build a plan again. Use Ctrl+C to stop watching and cancel active work.
+
+By default Ruto watches the Rutofile and all non-hidden files below its directory. Use [watch patterns](/rutofile/#watch-patterns) to narrow the scope and exclude outputs. Combine `--watch` with `-q`, `--verbose` or `--profile` as for a single run. Each profile covers one run.
 
 ## Maintain a Rutofile
 

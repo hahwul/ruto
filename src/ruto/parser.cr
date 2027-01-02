@@ -85,6 +85,7 @@ module Ruto
       pending_aliases = nil
       private_task = false
       argument_spec = nil
+      watch_patterns = nil
       aliases = {} of String => String
       names = Set(String).new
       # Formatting needs the original line ending for a byte-exact check.
@@ -116,6 +117,12 @@ module Ruto
             (argument_spec ||= ArgumentSpec.new).add_count(comment_value(comment, "@args".bytesize), "#{filename}:#{number}")
           elsif comment == "@arg" || comment.starts_with?("@arg ") || comment.starts_with?("@arg\t")
             (argument_spec ||= ArgumentSpec.new).add_constraint(comment_value(comment, "@arg".bytesize), "#{filename}:#{number}")
+          elsif comment == "@watch" || comment.starts_with?("@watch ") || comment.starts_with?("@watch\t")
+            patterns = comment_value(comment, "@watch".bytesize).split
+            if patterns.empty? || !patterns.all? { |pattern| valid_watch_pattern?(pattern) }
+              raise Error.new("#{filename}:#{number}: expected relative file patterns. Use '# @watch src/**/*.cr !src/generated/**'")
+            end
+            (watch_patterns ||= [] of String).concat(patterns)
           elsif comment == "@private"
             private_task = true
           elsif comment.starts_with?("@private ") || comment.starts_with?("@private\t")
@@ -138,6 +145,7 @@ module Ruto
           pending_aliases = nil
           private_task = false
           argument_spec = nil
+          watch_patterns = nil
           next
         end
 
@@ -146,6 +154,7 @@ module Ruto
           doc = comments.size > 1 ? comments.join(' ').strip.presence : comments.first?.try(&.presence)
           current = parse_header(line, filename, number, doc, groups, pending_aliases.try(&.keys))
           current.argument_spec = argument_spec
+          current.watch_patterns = watch_patterns
           hidden.try &.add(current.name) if private_task
           if owner = aliases[current.name]?
             raise Error.new("#{current.location}: task '#{current.name}' conflicts with an alias for '#{owner}'")
@@ -202,9 +211,17 @@ module Ruto
         pending_aliases = nil
         private_task = false
         argument_spec = nil
+        watch_patterns = nil
       end
       yield finish(current, body) if current
       aliases
+    end
+
+    private def self.valid_watch_pattern?(pattern : String) : Bool
+      path = pattern.lchop('!').lchop("./")
+      # Keep includes and exclusions in the same small glob language.
+      !path.matches?(/[!:\\\[\]{}[:cntrl:]]/) &&
+        path.split('/').none? { |part| part.in?("", ".", "..") }
     end
 
     # Skip common padding before taking a slice, then let strip handle

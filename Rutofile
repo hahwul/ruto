@@ -16,10 +16,12 @@ deps [shards]:
 
 # @group Development
 # @alias b
+# @watch src/**/*.cr shard.yml
 # Build bin/ruto with Shards.
 build [crystal]: deps
     shards build "$@"
 
+# @watch src/**/*.cr shard.yml
 # Build bin/ruto directly with Crystal.
 build [crystal]:
     mkdir -p bin
@@ -27,6 +29,7 @@ build [crystal]:
 
 # @group Development
 # @alias t
+# @watch src/**/*.cr spec/**/*.cr shard.yml
 # Run specs. Use -- ./file.cr for a path in your directory.
 test [crystal]:
     case "$1" in ./*|../*) cd "${RUTO_INVOCATION_DIR:-.}" || exit 1 ;; esac; crystal spec "$@"

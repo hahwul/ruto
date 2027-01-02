@@ -592,6 +592,20 @@ The first two checks fail if the chosen route or its prerequisites change. The l
 
 Run `bin/ruto check-routes` to build the CLI and run the [route checks used in CI](scripts/check-routes.sh) locally. They cover all eight tool combinations for the hello build, its release prerequisites and Ruto's own two Crystal build routes. The script uses simulated tools and needs no Docker daemon.
 
+## Watch files
+
+Use `ruto --watch test -- --example "reads a file"` to run a test immediately and repeat it on saves. Without `--watch`, the same task runs once.
+
+```text
+# @watch src/**/*.cr spec/**/*.cr !src/generated/**
+test [crystal]:
+    crystal spec "$@"
+```
+
+Ruto always watches the selected Rutofile. By default it also watches non-hidden files under that file's directory, recursively. To avoid rerun loops, list only inputs or exclude generated files with a pattern such as `# @watch !dist/** !build.log`. Patterns from the selected tasks and their dependencies are combined. Exclusions win.
+
+Ruto polls for file creation, modification, replacement, renaming and deletion. A burst of saves triggers one run. Changes during execution queue one follow-up. Each run reloads the Rutofile and selects routes again with the same targets, options and arguments. Failures leave the watcher running. Press Ctrl+C to stop it and cancel active work.
+
 ## Profile a run
 
 `ruto --profile release` **executes** the plan and writes a timing summary to stderr. Use `ruto -q --profile release` to hide progress and keep the summary. Task stdout stays available for pipes.
@@ -629,6 +643,7 @@ Times vary by machine. Each row measures the task's own check and commands. Shar
 | `ruto --using TOOL TASK...` | Require TOOL among each target's conditions |
 | `ruto -q TASK`, `ruto --quiet TASK` | Suppress progress while retaining task output and failures |
 | `ruto --verbose TASK` | Trace choices, checks, commands, per-task and total execution times |
+| `ruto --watch TASK...` | Run now and repeat on input or Rutofile changes |
 | `ruto --profile TASK...` | Execute the plan and summarize timings on stderr |
 | `ruto --show TASK` | Inspect all candidates and the automatic choice |
 | `ruto --doctor [TASK]` | Report tool paths and readiness or diagnose one task |
