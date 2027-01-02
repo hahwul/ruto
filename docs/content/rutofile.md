@@ -80,7 +80,7 @@ build [docker, file:compose.yaml]:
 
 ## Dependencies
 
-List prerequisites after the colon, separated by spaces. Ruto resolves the entire plan before starting a shell. Dependencies run from left to right. Shared tasks run once per invocation.
+List prerequisites after the colon, separated by spaces. Ruto resolves the entire plan before starting a shell. Dependencies run from left to right by default. For [parallel runs](/cli/#run-independent-tasks-in-parallel), declare any required ordering as dependencies. Shared tasks run once per invocation.
 
 ```rutofile
 release: build test

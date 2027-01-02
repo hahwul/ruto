@@ -17,12 +17,14 @@
 .Nm
 .Op Fl f Ar file
 .Op Fl Fl quiet | Fl Fl verbose
+.Op Fl j Ar N
 .Op Fl Fl profile
 .Op Fl Fl using Ar tool
 .Ar task ...
 .Op Fl Fl Ar args ...
 .Nm
 .Op Fl Fl tools Ar tools | Fl Fl without Ar tools
+.Op Fl j Ar N
 .Fl Fl dry-run
 .Op Fl Fl json
 .Ar task ...
@@ -167,6 +169,19 @@ Add --check for a read-only check.
 Check all declarations independently of the environment.
 Add --check-shell to parse the shell syntax of every declaration
 without running its commands.
+.It Fl j , Fl Fl jobs Ar N
+Run up to N ready tasks concurrently.
+The default of 1 preserves sequential order.
+Declare dependencies for tasks that share mutable outputs or require ordering.
+Each task occupies one slot for its check and commands.
+A skipped task satisfies its dependents.
+On failure, stop starting tasks, wait for running tasks to finish
+and return the first failure status.
+Parallel runs label lines on standard output and standard error with
+the task name, even in quiet mode.
+Use one job for interactive tasks and raw output.
+Parallel dry runs show dependencies and the job limit.
+Completion order may vary.
 .It Fl Fl dry-run
 Print the plan without starting shells.
 Add --json for a single object with targets, simulation inputs
@@ -259,7 +274,7 @@ Zero indicates success.
 Ruto errors return 2.
 Failed commands stop the plan and propagate their exit status without retrying.
 On macOS and Linux, cancellation returns 128 plus the signal number.
-When all standard streams are redirected, Ruto forwards SIGINT, SIGTERM,
-and SIGHUP to the active shell's process group.
+In parallel mode or when all standard streams are redirected,
+Ruto forwards SIGINT, SIGTERM, and SIGHUP to each active shell's process group.
 .Sh SEE ALSO
 .Xr sh 1
