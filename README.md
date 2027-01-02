@@ -215,7 +215,7 @@ ruto --tree --all --tools crystal,docker build
 
 `--tools` replaces PATH lookups with an exact set of available tools. The first command chooses Docker because Shards is absent. Use `--tools ''` to model an empty toolchain. `--without` removes tools from the current PATH for planning, so the second command needs Docker on the actual machine to find a route. Both options accept comma-separated names. You can repeat `--without`. Tab completion skips tools already excluded on the command line.
 
-Simulation is limited to `--dry-run`, `--why`, `--tree`, `--show`, and `--doctor`. OS and file conditions still use the real project. Checks remain unknown and no command runs.
+Simulation is limited to `--dry-run`, `--why`, `--tree`, `--graph`, `--show`, and `--doctor`. OS and file conditions still use the real project. Checks remain unknown and no command runs.
 
 The third command shows the local route. Shared prerequisites appear once in the execution plan.
 
@@ -246,6 +246,20 @@ ruto │ Selected  build [docker]
   ✓ build [docker] (Rutofile:11)
     found docker (simulated)
 ```
+
+### Export a dependency graph
+
+From `examples/hello`, save a diagram for a pull request or a CI artifact.
+
+```sh
+ruto --graph release --tools crystal,shards --format mermaid > release.mmd
+ruto --graph release --tools crystal,shards --format dot > release.dot
+ruto --graph release --tools crystal,shards,docker --all --format html > release.html
+```
+
+Arrows point to prerequisites. In the first two diagrams, `build` and `test` both point to a single `deps` node. Open the HTML file offline to see the available Docker alternative alongside the selected Crystal build.
+
+Mermaid is the default. Like `--tree`, `--graph` accepts `--using` for the selected plan or `--all` for every reachable candidate. Diagrams include task names, conditions and declaration numbers. They omit commands, state checks and argument values.
 
 ### Tell builds apart when they use the same tool
 
@@ -611,6 +625,7 @@ Times vary by machine. Each row measures the task's own check and commands. Shar
 | `ruto --dry-run --without TOOLS TASK` | Plan as if these tools were missing |
 | `ruto --why TASK` | Explain why this route won without running commands |
 | `ruto --tree [--all] TASK` | View the chosen tree or all alternatives |
+| `ruto --graph [--all] TASK [--format FORMAT]` | Export Mermaid, Graphviz DOT or standalone HTML |
 | `ruto --using TOOL TASK...` | Require TOOL among each target's conditions |
 | `ruto -q TASK`, `ruto --quiet TASK` | Suppress progress while retaining task output and failures |
 | `ruto --verbose TASK` | Trace choices, checks, commands, per-task and total execution times |

@@ -1,4 +1,4 @@
-.Dd January 1, 2027
+.Dd January 2, 2027
 .Dt RUTO 1
 .Os
 .Sh NAME
@@ -34,6 +34,11 @@
 .Fl Fl tree
 .Op Fl Fl all
 .Ar task
+.Nm
+.Fl Fl graph
+.Op Fl Fl all
+.Ar task
+.Op Fl Fl format Ar format
 .Nm
 .Fl Fl doctor
 .Op Ar task
@@ -184,6 +189,18 @@ Add --all to inspect every alternative.
 Only steps in the chosen plan are marked (selected).
 The full tree checks for undefined dependencies and potential cycles in
 every reachable alternative.
+.It Fl Fl graph Ar task
+Write a dependency diagram to standard output.
+Arrows point to prerequisites, with one node per candidate.
+Numbers follow declaration order within each task.
+Use --using to pin the selected route or --all to show every reachable
+candidate as selected, available or blocked.
+The same validation and tool simulation options apply as for --tree.
+Checks and commands never run.
+The diagram omits shell code and argument values.
+.It Fl Fl format Ar format
+Choose the output format for --graph.
+Use mermaid (default), dot for Graphviz, or html for a standalone offline diagram.
 .It Fl Fl show Ar task
 Inspect candidate bodies, checks, and availability.
 .It Fl Fl doctor Op Ar task
