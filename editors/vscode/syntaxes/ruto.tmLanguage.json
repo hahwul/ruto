@@ -10,7 +10,7 @@
         {"match": "#.*$", "name": "comment.line.number-sign.ruto"},
         {"begin": "\\[", "end": "\\]", "name": "support.type.ruto",
          "patterns": [{"match": "(os|file):[^,\\] ]+", "name": "constant.language.ruto"}]},
-        {"match": "\\(\\$@\\)", "name": "keyword.operator.ruto"},
+        {"match": "\\((?:[A-Za-z0-9_.+/:=-]+,)*(?:\\$@|[A-Za-z0-9_.+/:=-]+)(?:,[A-Za-z0-9_.+/:=-]+)*\\)", "name": "keyword.operator.ruto"},
         {"match": ":", "name": "keyword.operator.ruto"},
         {"match": "[A-Za-z0-9_][A-Za-z0-9_.+-]*", "name": "variable.other.ruto"}
       ]

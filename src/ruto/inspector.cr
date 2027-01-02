@@ -76,8 +76,12 @@ module Ruto
           end
         end
       end
-      if indices = task.forwarded
-        json.field "forwarded_dependencies", indices.map { |i| task.dependencies[i] }
+      if arguments = task.dependency_arguments
+        forwarded = arguments.compact_map { |i, parts| task.dependencies[i] if parts.includes?("$@") }
+        json.field "forwarded_dependencies", forwarded unless forwarded.empty?
+        if arguments.any? { |_, parts| parts.size > 1 || parts.first != "$@" }
+          json.field "dependency_arguments", Array.new(task.dependencies.size) { |i| arguments[i]? }
+        end
       end
     end
 

@@ -78,16 +78,19 @@ module Ruto
     def resolve(names : Array(String), using_tool : String? = nil, arguments = [] of String, *, explain = true, validate_arguments = true) : ExecutionPlan
       with_selections(names, using_tool) do |roots, selected|
         last = canonical(names.last)
-        if !arguments.empty? && selected.each_value.any?(&.forwarded)
-          recipients = argument_recipients(roots, selected, last)
+        if validate_arguments && selected.each_value.any?(&.dependency_arguments)
+          vectors = resolve_arguments(roots, selected, last, arguments) do |task, dependency, _, _|
+            raise Error.new("#{task.location}: conflicting arguments for shared task '#{dependency}'. " \
+                            "Pass the same arguments on all paths")
+          end
         end
         reported = Set(String).new
         # Winners enter the hash after their dependencies. If no task
         # failed, every visited edge belonged to a winning route. A failed
         # condition alone never visits that candidate's dependencies.
         ExecutionPlan.new(roots, selected, ordered: @unavailable.empty?) do |task|
-          receives = recipients ? recipients[task.name] : task.name == last
-          args = receives && !arguments.empty? ? arguments : nil
+          args = vectors ? vectors[task.name] : (arguments if task.name == last)
+          args = nil if args.try(&.empty?)
           forced = @forced.has_key?(task.name) ? using_tool : nil
           task.argument_spec.try &.validate(task, args, invocation, forced) if validate_arguments
           # Normal execution never prints rejected routes. Avoid probing tools
@@ -98,53 +101,84 @@ module Ruto
       end
     end
 
-    # Resolve the same forwarding paths as execution. A literal choice from
-    # one task must also satisfy the other recipients of that argument.
-    def argument_choices(names, last, using_tool, index : Int32) : Array(String)
+    # Track the word being completed as prefixes and suffixes are added.
+    # Neither CLI arguments nor dependency literals can contain NUL.
+    private CURSOR = "\0"
+
+    def argument_choices(names, last, using_tool, previous : Array(String)) : Array(String)
       with_selections(names, using_tool) do |roots, selected|
         last = canonical(last)
-        recipients = argument_recipients(roots, selected, last)
-        specs = [] of ArgumentSpec
-        choices = selected[last].argument_spec.try(&.choices[index]?)
-        recipients.each do |name, receives|
-          next unless receives && (spec = selected[name].argument_spec)
-          return [] of String if (limit = spec.maximum) && index > limit
+        # A second path can pin the unfinished word to exactly one value.
+        required = nil
+        vectors = resolve_arguments(roots, selected, last, previous + [CURSOR]) do |_, _, left, right|
+          return [] of String unless left.size == right.size
+          left.zip(right) do |a, b|
+            next if a == b
+            return [] of String unless a == CURSOR || b == CURSOR
+            value = a == CURSOR ? b : a
+            return [] of String if required && required != value
+            required = value
+          end
+        end
+        specs = [] of Tuple(ArgumentSpec, Int32)
+        choices = selected[last].argument_spec.try(&.choices[previous.size + 1]?)
+        vectors.each do |name, values|
+          next unless spec = selected[name].argument_spec
+          return [] of String if (limit = spec.maximum) && values.size > limit
+          if value = required
+            values.each_with_index(1) do |arg, position|
+              return [] of String unless spec.accepts?(position, arg == CURSOR ? value : arg)
+            end
+            next
+          end
+          next unless offset = values.index(CURSOR)
+          index = offset + 1
           next unless spec.constraints.has_key?(index)
           choices ||= spec.choices[index]?
-          specs << spec
+          specs << {spec, index}
+        end
+        if value = required
+          return [value]
         end
         return [] of String unless choices
-        choices.to_a.select! { |value| specs.all?(&.accepts?(index, value)) }
+        choices.to_a.select! { |value| specs.all? { |spec, index| spec.accepts?(index, value) } }
       end
     rescue Regex::Error
       [] of String
     end
 
-    # Only two argument lists exist: the literal CLI arguments and an empty
-    # list. Propagate them along winning edges before deduplicating commands.
-    private def argument_recipients(roots, selected, last) : Hash(String, Bool)
-      receives = roots.to_h { |name| {name, name == last} }
+    # Compare the actual argument lists along winning edges. A fixed list
+    # and a forwarded one may refer to the same invocation.
+    private def resolve_arguments(roots, selected, last, arguments, &) : Hash(String, Array(String))
+      empty = [] of String
+      vectors = roots.to_h { |name| {name, name == last ? arguments : empty} }
       pending = roots.dup
       while name = pending.pop?
         task = selected[name]
         task.dependencies.each_with_index do |dependency, index|
-          # An explicitly named final target keeps its arguments even when
-          # visited earlier as an ordinary prerequisite.
-          forward = task.forwarded.try(&.includes?(index))
-          next if dependency == last && !forward
-          expected = !!forward && receives[name]
-          if receives.has_key?(dependency)
-            if receives[dependency] != expected
-              raise Error.new("#{task.location}: conflicting arguments for shared task '#{dependency}'. " \
-                              "Use the same argument forwarding on all paths")
-            end
+          parts = task.dependency_arguments.try(&.[index]?)
+          # A bare reference never overrides the final explicit target.
+          next if dependency == last && !parts
+          expected = parts ? expand_arguments(parts, vectors[name]) : empty
+          if existing = vectors[dependency]?
+            yield task, dependency, existing, expected if existing != expected
           else
-            receives[dependency] = expected
+            vectors[dependency] = expected
             pending << dependency
           end
         end
       end
-      receives
+      vectors
+    end
+
+    private def expand_arguments(parts, arguments) : Array(String)
+      return parts unless parts.includes?("$@")
+      return arguments if parts.size == 1
+      values = Array(String).new(parts.size - 1 + arguments.size)
+      parts.each do |part|
+        part == "$@" ? values.concat(arguments) : values << part
+      end
+      values
     end
 
     # Finish planning before exposing any results. The cache can contain

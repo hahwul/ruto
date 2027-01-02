@@ -48,7 +48,7 @@ module Ruto
       target_count = 0
       last_target = nil
       simulated = nil
-      argument_index = nil
+      previous = nil
       words.each_with_index do |word, index|
         # OptionParser accepts -qfFILE and -lf FILE as well as -fFILE.
         if !pending && (cluster = /\A-(q+|l)f/.match(word))
@@ -71,7 +71,7 @@ module Ruto
           option = "--list" if option == "-l"
           case option
           when "--"
-            argument_index = words.size - index
+            previous = words[index + 1..]
             break
           when "--help", "-h", "--version", "-v"
             return
@@ -123,10 +123,10 @@ module Ruto
       return if flags.includes?("--verbose") && (flags.includes?("-q") || flags.includes?("--quiet"))
       return unless compatible?(mode, flags, target_count)
 
-      if argument_index
+      if previous
         return unless last_target && mode.in?(nil, "--dry-run")
         return unless flags.all? { |flag| MODIFIERS[mode].includes?(flag) }
-        return suggest_arguments(file, targets, last_target, tool, simulated, excluded, argument_index, prefix)
+        return suggest_arguments(file, targets, last_target, tool, simulated, excluded, previous, prefix)
       end
 
       inline = ""
@@ -175,13 +175,13 @@ module Ruto
       # Incomplete or absent project files are normal while editing.
     end
 
-    # After -- only suggest literal choices for the selected final target.
+    # After -- consider choices on every receiving task.
     # Route selection does not run checks or require a complete argument list.
-    private def self.suggest_arguments(file, targets, last, tool, simulated, excluded, index, prefix) : Nil
+    private def self.suggest_arguments(file, targets, last, tool, simulated, excluded, previous, prefix) : Nil
       ProjectFile.open(file) do |path, label|
         tasks = File.open(path) { |io| Parser.parse(io, label, include_commands: false, include_docs: false) }
         resolver = Resolver.new(tasks, simulate: simulated, without: excluded)
-        resolver.argument_choices(targets.to_a, last, tool, index).each do |choice|
+        resolver.argument_choices(targets.to_a, last, tool, previous).each do |choice|
           puts choice if choice.starts_with?(prefix)
         end
       end

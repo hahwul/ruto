@@ -72,7 +72,8 @@ passes the same arguments as
 .Pp
 Use
 .Ql # @private
-above any declaration to hide the task and its aliases from lists and completion.
+above any declaration to hide the task and its aliases from lists
+and completion.
 The task remains callable and visible in trees, dry runs and diagnostics.
 .Pp
 Each task has a name, optional conditions, a colon, and optional dependencies.
@@ -81,9 +82,11 @@ A leading question mark checks whether the task is satisfied after prerequisites
 finish.
 A successful check skips the body.
 Before any task runs, the shell parses all selected checks and body lines
-separately with -n. A syntax failure stops the plan.
+separately with -n.
+A syntax failure stops the plan.
 Every command uses a separate shell.
-Leading indented shebangs, here-documents and line continuations are rejected. Use one line or an external script.
+Leading indented shebangs, here-documents and line continuations are rejected.
+Use one line or an external script.
 .Bd -literal -offset indent
 # Compile locally or in a container.
 build [crystal, file:app.cr]:
@@ -101,6 +104,17 @@ Each task runs at most once.
 Append
 .Ql ($@)
 to a dependency name to forward the caller's arguments to it.
+Use
+.Ql check(quick)
+for a fixed argument or
+.Ql check(quick,$@,--quiet)
+to insert the caller's arguments between literals.
+Separate values with commas and omit spaces.
+Literals accept ASCII letters, digits and
+.Ql _.+/:=- .
+Each dependency accepts at most one
+.Ql $@
+marker.
 Conflicting argument lists for a shared task fail during planning.
 Progress on standard error identifies the selected task and conditions.
 By default, a successful run reports the requested tasks and total elapsed
@@ -184,7 +198,8 @@ and exit 2.
 .It Fl q , Fl Fl quiet
 Suppress progress, preserving command output and failures.
 .It Fl Fl verbose
-Show declaration locations, route choices, shell lines, and per-task and total times even for short runs.
+Show declaration locations, route choices, shell lines, and per-task and
+total times even for short runs.
 .It Fl Fl profile
 Run the plan and print per-task times and the execution total on standard error.
 Each row includes the task's own check and commands.
