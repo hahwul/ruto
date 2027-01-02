@@ -1,0 +1,36 @@
+name: Nix package
+on:
+  pull_request:
+    paths:
+      - packaging/nix/**
+      - scripts/package-metadata.sh
+      - .github/workflows/nix.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shell:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          # Keep an installer and a Nixpkgs snapshot with Intel Mac support.
+          install_url: https://releases.nixos.org/nix/nix-2.34.4/install
+          install_sha256: de490f61fcbaf9a5cabf2fa621ddb9ef93ad35d9a23a04e7d51b26e092b63691
+          nix_path: nixpkgs=https://github.com/NixOS/nixpkgs/archive/8d8c1fa5b412c223ffa47410867813290cdedfef.tar.gz
+      - name: Verify the pinned native release in a clean shell
+        run: |
+          nix-shell --pure --expr '
+            let pkgs = import <nixpkgs> {};
+            in pkgs.mkShellNoCC {
+              packages = [ (pkgs.callPackage ./packaging/nix/ruto.nix {}) ];
+            }
+          ' --run 'ruto --version | grep -Fx "ruto 0.1.0" && ruto --lint'

@@ -104,7 +104,7 @@ The profile lists tasks in execution order, with bars relative to the longest ta
 
 - `ruto --init` creates a two-line example.
 - `ruto --fmt` formats the file in place. Add `--check` to verify formatting without writing.
-- `ruto --lint` checks definitions, cycles and unreachable candidates.
+- `ruto --lint` checks definitions, cycles and unreachable candidates. Add `--check-shell` to parse checks and body lines for all candidates with the host shell without executing them.
 - `ruto --completions zsh` prints a completion script. Bash and Fish are also supported.
 - `ruto --help` shows all options. `ruto --version` prints the installed version.
 

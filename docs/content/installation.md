@@ -59,6 +59,19 @@ sudo snap install --dangerous --classic ./ruto-v*-linux-*.snap
 
 These files install a single version. To upgrade, download and verify the new package and repeat the install command.
 
+## Nix
+
+For v0.1.0, save the [standalone Nix package](https://github.com/hahwul/ruto/blob/main/packaging/nix/ruto.nix) as `ruto.nix` beside your `shell.nix`. For later releases, download `ruto.nix` from the release assets and verify it against `SHA256SUMS`. The package uses fixed hashes for x86_64 and aarch64 on Linux and Darwin. It includes the CLI, man page and shell completions.
+
+```nix
+{ pkgs ? import <nixpkgs> {} }:
+pkgs.mkShellNoCC {
+  packages = [ (pkgs.callPackage ./ruto.nix {}) ];
+}
+```
+
+Run `nix-shell --pure --run 'ruto --version'`. For a flake, add `pkgs.callPackage ./ruto.nix {}` to the packages in your development shell. Use a Nixpkgs revision that supports your system. The [CI workflow](https://github.com/hahwul/ruto/blob/main/.github/workflows/nix.yml) pins one tested on all four platforms.
+
 ## Windows
 
 Windows support is experimental and targets x86_64. Ruto looks for `bin\sh.exe` in the Git for Windows installation, then for `sh.exe` on your `PATH`.
@@ -149,6 +162,22 @@ To use an adjacent checkout, replace `github: hahwul/ruto` with `path: ../ruto`.
 shards install
 bin/ruto --version
 ```
+
+## GitHub Actions
+
+Install the native CLI on Linux or macOS with the [setup action](https://github.com/hahwul/ruto/blob/main/action.yml). The action checks the requested archive against the release checksums and adds the executable to `PATH` for later steps.
+
+```yaml
+steps:
+  - uses: actions/checkout@v6
+  - uses: hahwul/ruto@dbd4164a4115e47d2eaa9c6c9abf5189a7840756
+    with:
+      version: '0.1.0'
+  - run: ruto --version
+  - run: ruto --lint
+```
+
+The commit SHA pins the installer. The required version input selects the CLI independently.
 
 ## Docker
 
