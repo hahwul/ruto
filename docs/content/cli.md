@@ -4,7 +4,7 @@ title = "CLI reference"
 description = "List, inspect, simulate and run tasks from the terminal."
 +++
 
-Run `ruto` to list tasks. Run `ruto build test` to plan both tasks together. Only the last target receives arguments after `--`.
+Run `ruto` to list tasks. Run `ruto build test` to plan both tasks together. Arguments after `--` go to the last target. A task can [forward them to prerequisites](/rutofile/#shell-arguments) and [validate their count and values](/rutofile/#argument-validation).
 
 You can use a [task alias](/rutofile/#task-aliases) anywhere you would type a task name. JSON reports keep the spelling you entered in `targets` (dry run) or `target` (doctor). Steps, dependencies and task records use the declared task name.
 
@@ -12,7 +12,7 @@ You can use a [task alias](/rutofile/#task-aliases) anywhere you would type a ta
 
 - `ruto --groups` lists the group names in declaration order. Add `--json` for a JSON array.
 - `ruto --group Development` shows one group. Quote names containing spaces. Press Tab after `--group ` to complete a name.
-- `ruto --list --json` prints one entry per task with its `aliases` and `groups` arrays and all candidates. Add `--group NAME` to filter by membership without running commands.
+- `ruto --list --json` prints one entry per public task with its `aliases` and `groups` arrays and all candidates. Add `--group NAME` to filter by membership without running commands.
 - `ruto --why build` explains the first runnable choice, earlier rejections and their dependencies. It stops at the winner and never starts a shell.
 - `ruto --show build` shows all candidates and their commands.
 - `ruto --doctor` lists tools and task availability. Blocked tasks show a cause for each of the first two routes, such as `missing tool 'shards'` or `blocked by 'deps'`.
@@ -54,7 +54,7 @@ ruto --doctor --without shards build
 
 `--tools` supplies an exact set of executables. `--without` hides named tools. Both work only with inspection commands. Neither changes your system. Dry runs leave state checks unknown. Follow-up inspection commands keep the same simulated environment.
 
-Use `--dry-run --json` in scripts and editors. Read `steps` in execution order, including each task's `conditions`, `dependencies`, `reason` and `rejected` alternatives. A pending check has `check_status` set to `"unknown"`. A planning error leaves stdout empty and exits with code 2.
+Use `--dry-run --json` in scripts and editors. Read `steps` in execution order, including each task's `conditions`, `dependencies`, `reason` and `rejected` alternatives. When declared, `forwarded_dependencies` lists the prerequisites that receive arguments and `argument_spec` describes the count, constraints and usage. A pending check has `check_status` set to `"unknown"`. A planning error leaves stdout empty and exits with code 2.
 
 ## Read diagnostic JSON
 

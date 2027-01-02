@@ -1,4 +1,5 @@
 require "./project_file"
+require "./resolver"
 
 module Ruto
   module Completions
@@ -45,7 +46,9 @@ module Ruto
       targets = Set(String).new
       flags = Set(String).new
       target_count = 0
-      words.each do |word|
+      last_target = nil
+      simulated = nil
+      words.each_with_index do |word, index|
         # OptionParser accepts -qfFILE and -lf FILE as well as -fFILE.
         if !pending && (cluster = /\A-(q+|l)f/.match(word))
           if cluster[1] == "l"
@@ -66,7 +69,11 @@ module Ruto
           return if !separator.empty? && !option.in?("--file", "--using", "--tools", "--without", "--group")
           option = "--list" if option == "-l"
           case option
-          when "--", "--help", "-h", "--version", "-v"
+          when "--"
+            return unless last_target && mode.in?(nil, "--dry-run") && compatible?(mode, flags, target_count)
+            return if simulated && !excluded.empty?
+            return suggest_arguments(file, targets, last_target, tool, simulated, excluded, words.size - index, prefix)
+          when "--help", "-h", "--version", "-v"
             return
           when "--file", "-f", "--completions", "--using", "--tools", "--without", "--group"
             return if option.in?("--group", "--tools") && flags.includes?(option)
@@ -83,6 +90,7 @@ module Ruto
             next
           end
         else
+          last_target = word
           targets << word
           target_count += 1
           next
@@ -101,7 +109,7 @@ module Ruto
         when "--group"
           return if value.blank? || value.starts_with?('-')
         when "--tools"
-          Parser.tool_list(value) unless value.empty?
+          simulated = value.empty? ? Set(String).new : Parser.tool_list(value)
         when "--without"
           excluded.concat(Parser.tool_list(value))
         when "--completions"
@@ -159,6 +167,19 @@ module Ruto
       end
     rescue Error
       # Incomplete or absent project files are normal while editing.
+    end
+
+    # After -- only suggest literal choices for the selected final target.
+    # Route selection does not run checks or require a complete argument list.
+    private def self.suggest_arguments(file, targets, last, tool, simulated, excluded, index, prefix) : Nil
+      ProjectFile.open(file) do |path, label|
+        tasks = File.open(path) { |io| Parser.parse(io, label, include_commands: false, include_docs: false) }
+        resolver = Resolver.new(tasks, simulate: simulated, without: excluded)
+        resolver.with_selections(targets.to_a, tool) do |_, selected|
+          spec = selected[resolver.canonical(last)].argument_spec
+          spec.try(&.choices[index]?).try &.each { |choice| puts choice if choice.starts_with?(prefix) }
+        end
+      end
     end
 
     private def self.option_allowed?(option, mode, flags, target_count) : Bool

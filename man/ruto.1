@@ -107,6 +107,18 @@ A failed command reports its exit code and source location.
 Arguments after two dashes become shell positional parameters on the last
 requested task.
 Use "$@" to forward them.
+.Pp
+Above a declaration, use
+.Ql # @args 1..2
+for an inclusive argument count, 1 for exactly one or 1.. for at least one.
+Use
+.Ql # @arg 1 debug|release
+for literal choices or
+.Ql # @arg 2 /[0-9]+/
+for a full regular expression match on a supplied argument.
+Positions start at one.
+Ruto validates the selected declarations before any shell runs.
+Use --show to inspect usage.
 .Sh OPTIONS
 .Bl -tag -width Ds
 .It Fl f , Fl Fl file Ar path

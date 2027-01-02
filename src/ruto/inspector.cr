@@ -66,6 +66,16 @@ module Ruto
       json.field "description", task.doc
       json.field "conditions", task.conditions
       json.field "dependencies", task.dependencies
+      if spec = task.argument_spec
+        json.field "argument_spec" do
+          json.object do
+            json.field "min", spec.minimum
+            json.field "max", spec.maximum
+            json.field "constraints", spec.constraints
+            json.field "usage", spec.usage(task.name)
+          end
+        end
+      end
       if indices = task.forwarded
         json.field "forwarded_dependencies", indices.map { |i| task.dependencies[i] }
       end
@@ -84,7 +94,7 @@ module Ruto
     end
 
     def why(name : String, using_tool : String?) : Nil
-      plan = @resolver.resolve(name, using_tool, explain: false)
+      plan = @resolver.resolve(name, using_tool, explain: false, validate_arguments: false)
       # The single root follows its dependencies in execution order.
       root = plan.steps.last
       choice = @style.route(root.task)
@@ -150,6 +160,7 @@ module Ruto
         index += 1
         @output.puts "#{index}. #{@style.task(task)}"
         @output.puts "   #{task.doc}" if task.doc
+        task.argument_spec.try { |spec| @output.puts "   #{spec.usage(task.name, @resolver.invocation)}" }
         @output.puts "   Requires: #{task.dependency_labels.join(", ")}" unless task.dependencies.empty?
         status = if route.invalid
                    @style.error("invalid")
