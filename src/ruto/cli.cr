@@ -129,7 +129,7 @@ module Ruto
         raise UsageError.new("unknown group '#{group}'", "To list groups, run",
           Ruto.suggestion(group, list.groups), "#{Ruto.invocation(@file)} --groups")
       end
-      return Inspector.list_json(list, @output, @group) if @json
+      return Inspector.list_json(list, @output, @group, invocation: Ruto.invocation(@file)) if @json
       diagnostic(ProjectFile.empty_hint(path)) if list.descriptions.empty? && !list.has_private?
       # Filtering should keep the group's color from the full listing.
       group_index = @group.try { |name| list.groups.index!(name) } || 0
@@ -387,7 +387,7 @@ module Ruto
         end
         return Executor.run(plan, @error, @quiet, @verbose, invocation_dir: invocation_dir, profile: @profile) unless @dry_run
         if @json
-          Inspector.plan_json(plan, @output, @targets, @simulate, @without)
+          Inspector.plan_json(plan, @output, @targets, @simulate, @without, invocation: resolver.invocation)
         else
           plan.preview(@output, simulation: simulation, directory: directory, invocation: resolver.invocation)
         end

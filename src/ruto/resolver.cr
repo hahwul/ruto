@@ -88,14 +88,36 @@ module Ruto
         ExecutionPlan.new(roots, selected, ordered: @unavailable.empty?) do |task|
           receives = recipients ? recipients[task.name] : task.name == last
           args = receives && !arguments.empty? ? arguments : nil
-          task.argument_spec.try &.validate(task, args, invocation) if validate_arguments
           forced = @forced.has_key?(task.name) ? using_tool : nil
+          task.argument_spec.try &.validate(task, args, invocation, forced) if validate_arguments
           # Normal execution never prints rejected routes. Avoid probing tools
           # skipped by short-circuit conditions just to build an unused message.
           rejected = explain ? rejections(task.name, reported) : [] of String
           Selection.new(task, tool_paths(task), rejected, args, forced)
         end
       end
+    end
+
+    # Resolve the same forwarding paths as execution. A literal choice from
+    # one task must also satisfy the other recipients of that argument.
+    def argument_choices(names, last, using_tool, index : Int32) : Array(String)
+      with_selections(names, using_tool) do |roots, selected|
+        last = canonical(last)
+        recipients = argument_recipients(roots, selected, last)
+        specs = [] of ArgumentSpec
+        choices = selected[last].argument_spec.try(&.choices[index]?)
+        recipients.each do |name, receives|
+          next unless receives && (spec = selected[name].argument_spec)
+          return [] of String if (limit = spec.maximum) && index > limit
+          next unless spec.constraints.has_key?(index)
+          choices ||= spec.choices[index]?
+          specs << spec
+        end
+        return [] of String unless choices
+        choices.to_a.select! { |value| specs.all?(&.accepts?(index, value)) }
+      end
+    rescue Regex::Error
+      [] of String
     end
 
     # Only two argument lists exist: the literal CLI arguments and an empty

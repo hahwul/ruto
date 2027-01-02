@@ -4,7 +4,7 @@ require "./task_list"
 
 module Ruto
   class Inspector
-    def self.list_json(list : TaskList, output : IO, group : String? = nil) : Nil
+    def self.list_json(list : TaskList, output : IO, group : String? = nil, *, invocation = "ruto") : Nil
       JSON.build(output) do |json|
         json.array do
           list.candidates.each do |name, variants|
@@ -17,7 +17,7 @@ module Ruto
               json.field "candidates" do
                 json.array do
                   variants.each do |task|
-                    json.object { task_fields(json, task) }
+                    json.object { task_fields(json, task, invocation) }
                   end
                 end
               end
@@ -28,7 +28,7 @@ module Ruto
       output.puts
     end
 
-    def self.plan_json(plan : ExecutionPlan, output : IO, targets, tools, without) : Nil
+    def self.plan_json(plan : ExecutionPlan, output : IO, targets, tools, without, *, invocation = "ruto") : Nil
       plan.steps.each { |step| validate_tool_path(step.executable) }
       JSON.build(output) do |json|
         json.object do
@@ -40,7 +40,7 @@ module Ruto
               plan.steps.each do |step|
                 json.object do
                   json.field "name", step.task.name
-                  task_fields(json, step.task)
+                  task_fields(json, step.task, invocation, step.forced)
                   json.field "check_status", step.task.check ? "unknown" : nil
                   json.field "arguments", step.arguments || Tuple.new
                   json.field "forced_by", step.forced
@@ -61,7 +61,7 @@ module Ruto
       end
     end
 
-    protected def self.route_fields(json : JSON::Builder, task : Task) : Nil
+    protected def self.route_fields(json : JSON::Builder, task : Task, invocation : String, forced : String? = nil) : Nil
       json.field "location", task.location
       json.field "description", task.doc
       json.field "conditions", task.conditions
@@ -72,7 +72,7 @@ module Ruto
             json.field "min", spec.minimum
             json.field "max", spec.maximum
             json.field "constraints", spec.constraints
-            json.field "usage", spec.usage(task.name)
+            json.field "usage", spec.usage(task.name, invocation, forced)
           end
         end
       end
@@ -81,8 +81,8 @@ module Ruto
       end
     end
 
-    private def self.task_fields(json : JSON::Builder, task : Task) : Nil
-      route_fields(json, task)
+    private def self.task_fields(json : JSON::Builder, task : Task, invocation : String, forced : String? = nil) : Nil
+      route_fields(json, task, invocation, forced)
       json.field "check", task.check.try(&.text)
       json.field "commands" do
         json.array { task.each_command { |command| json.string(command.text) } }
@@ -326,7 +326,7 @@ module Ruto
         json.field "reason", reason
         json.field "selected" do
           if winner
-            json.object { self.class.route_fields(json, winner) }
+            json.object { self.class.route_fields(json, winner, @resolver.invocation) }
           else
             json.null
           end
@@ -336,7 +336,7 @@ module Ruto
             json.array do
               routes.each do |route|
                 json.object do
-                  self.class.route_fields(json, route.task)
+                  self.class.route_fields(json, route.task, @resolver.invocation)
                   json.field "status", route.status
                   json.field "selected", route.selected
                   json.field "blockers", route.blockers

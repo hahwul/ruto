@@ -5,7 +5,7 @@ module Ruto
     getter minimum = 0
     getter maximum : Int32?
     getter constraints = {} of Int32 => String
-    getter choices = {} of Int32 => Array(String)
+    getter choices = {} of Int32 => Set(String)
     @patterns = {} of Int32 => Regex
     @count : String?
 
@@ -44,7 +44,7 @@ module Ruto
         unless values.all?(&.matches?(/\A[[:alnum:]_.+-]+\z/))
           raise Error.new("#{location}: invalid choices. Use '# @arg 1 debug|release'")
         end
-        @choices[index] = values.uniq
+        @choices[index] = values.to_set
       end
       @constraints[index] = rule
       check_position(index, location)
@@ -58,14 +58,25 @@ module Ruto
       end
     end
 
-    def usage(name : String, invocation = "ruto") : String
+    def accepts?(index : Int32, value : String) : Bool
+      if pattern = @patterns[index]?
+        value.valid_encoding? && pattern.matches?(value)
+      elsif values = @choices[index]?
+        values.includes?(value)
+      else
+        true
+      end
+    end
+
+    def usage(name : String, invocation = "ruto", forced : String? = nil) : String
       parts = ["count #{@count || "0.."}"]
       @constraints.each { |index, rule| parts << "$#{index} #{rule}" }
       suffix = maximum == 0 ? "" : " -- ARGS"
-      "Usage: #{invocation} #{name}#{suffix} (#{parts.join(", ")})"
+      pin = forced ? " --using #{forced}" : ""
+      "Usage: #{invocation}#{pin} #{name}#{suffix} (#{parts.join(", ")})"
     end
 
-    def validate(task : Task, arguments : Array(String)?, invocation : String) : Nil
+    def validate(task : Task, arguments : Array(String)?, invocation : String, forced : String? = nil) : Nil
       count = arguments.try(&.size) || 0
       if count < minimum || ((limit = maximum) && count > limit)
         expected = maximum ? @count : "at least #{minimum}"
@@ -74,22 +85,17 @@ module Ruto
       elsif arguments
         @constraints.each do |index, rule|
           next unless value = arguments[index - 1]?
-          valid = if pattern = @patterns[index]?
-                    value.valid_encoding? && pattern.matches?(value)
-                  else
-                    @choices[index].includes?(value)
-                  end
-          unless valid
+          unless accepts?(index, value)
             problem = "argument #{index} must match #{rule}"
             break
           end
         end
       end
       if problem
-        raise Error.new("#{task.location}: '#{task.name}' #{problem}\n  #{usage(task.name, invocation)}")
+        raise Error.new("#{task.location}: '#{task.name}' #{problem}\n  #{usage(task.name, invocation, forced)}")
       end
     rescue ex : Regex::Error
-      raise Error.new("#{task.location}: argument matching failed: #{ex.message}\n  #{usage(task.name, invocation)}")
+      raise Error.new("#{task.location}: argument matching failed: #{ex.message}\n  #{usage(task.name, invocation, forced)}")
     end
   end
 end

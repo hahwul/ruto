@@ -78,7 +78,7 @@ module Ruto
         io << number << ". " << style.task(task) << "\n   "
         step.write_reason(io, "\n   ")
         io.puts
-        task.argument_spec.try { |spec| io.puts "   #{spec.usage(task.name, invocation)}" }
+        task.argument_spec.try { |spec| io.puts "   #{spec.usage(task.name, invocation, step.forced)}" }
         if arguments = step.arguments
           io.puts "   arguments: #{Process.quote(arguments)}"
         end

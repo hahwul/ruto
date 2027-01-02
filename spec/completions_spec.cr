@@ -247,6 +247,10 @@ describe "shell completions" do
     COMP_CWORD=3
     _ruto
     printf '%s\n' "${COMPREPLY[@]}"
+    COMP_WORDS=(ruto build -- -f d)
+    COMP_CWORD=4
+    _ruto
+    printf '%s\n' "${COMPREPLY[@]}"
     BASH
   zsh = <<-'ZSH'
     compdef() { :; }
@@ -256,11 +260,15 @@ describe "shell completions" do
     CURRENT=3 PREFIX=dock _ruto
     words=(ruto --using docker b)
     CURRENT=4 PREFIX=b _ruto
+    _files() { echo unexpected; }
+    words=(ruto build -- -f d)
+    CURRENT=5 PREFIX=d _ruto
     ZSH
   fish = <<-'FISH'
     ruto --completions fish | source
     complete -C 'ruto --using dock'
     complete -C 'ruto --using docker b'
+    complete -C 'ruto build -- -f d'
     FISH
   {
     "bash" => ["--noprofile", "--norc", "-c", bash],
@@ -270,13 +278,13 @@ describe "shell completions" do
     next unless shell = Process.find_executable(name)
 
     it "offers tools and their tasks through the generated #{name} script" do
-      Project.open("build [docker]:\n  echo ran >ran\nbundle [cc]:\n  echo ran >ran") do |project|
+      Project.open("# @arg 2 debug|release\nbuild [sh]:\n  echo ran >ran\nbuild [docker]:\n  echo ran >ran\nbundle [cc]:\n  echo ran >ran") do |project|
         output = IO::Memory.new
         env = {"PATH" => "#{File.dirname(Project::BINARY)}:/usr/bin:/bin", "HOME" => project.dir, "LC_ALL" => "C"}
         status = Process.run(shell, args, env: env, clear_env: true, chdir: project.dir,
           output: output, error: :inherit)
         status.success?.should be_true
-        output.to_s.lines.should eq(%w[docker build])
+        output.to_s.lines.should eq(%w[docker build debug])
         File.exists?(File.join(project.dir, "ran")).should be_false
       end
     end
