@@ -45,10 +45,12 @@ module Ruto
 
     def self.listing(source : String | IO, filename : String = "Rutofile", *, include_commands : Bool = false) : TaskList
       list = TaskList.new
-      aliases = each_task(source, filename, include_commands: include_commands) do |task|
+      hidden = Set(String).new
+      aliases = each_task(source, filename, include_commands: include_commands, hidden: hidden) do |task|
         list.add(task, keep_candidate: include_commands)
       end
-      aliases.each { |other, name| list.add_alias(name, other) }
+      list.hide(hidden) unless hidden.empty?
+      aliases.each { |other, name| list.add_alias(name, other) unless hidden.includes?(name) }
       if include_commands && !aliases.empty?
         list.candidates.each_value do |variants|
           variants.each { |task| task.dependencies.map! { |dep| aliases[dep]? || dep } }
@@ -57,22 +59,22 @@ module Ruto
       list
     end
 
-    # Group completion and --groups need only the distinct names. Validate
-    # the whole file before returning any of them.
+    # A later private declaration can hide an earlier group member.
+    # Retain only grouped headers until visibility is known.
     def self.group_names(source : String | IO, filename : String = "Rutofile") : Set(String)
-      names = Set(String).new
-      each_task(source, filename, include_commands: false, include_docs: false) do |task|
-        if labels = task.groups
-          names.concat(labels)
-        end
+      hidden = Set(String).new
+      list = TaskList.new
+      each_task(source, filename, include_commands: false, include_docs: false, hidden: hidden) do |task|
+        list.add_groups(task)
       end
-      names
+      list.hide(hidden) unless hidden.empty?
+      list.groups
     end
 
     # Inspection still validates the whole file. Track the position in the
     # body independently so it need not retain any shell text or locations.
     def self.each_task(source : String | IO, filename : String, *, include_commands : Bool | String,
-                       formatter = nil, include_docs : Bool = true, & : Task ->) : Hash(String, String)
+                       formatter = nil, include_docs : Bool = true, hidden : Set(String)? = nil, & : Task ->) : Hash(String, String)
       current = nil
       keep_commands = false
       body = :empty
@@ -81,6 +83,7 @@ module Ruto
       comments = [] of String
       groups = nil
       pending_aliases = nil
+      private_task = false
       aliases = {} of String => String
       names = Set(String).new
       # Formatting needs the original line ending for a byte-exact check.
@@ -108,6 +111,10 @@ module Ruto
               raise Error.new("#{filename}:#{number}: invalid alias. Use '# @alias b' above a task")
             end
             (pending_aliases ||= {} of String => Int32)[other] = number
+          elsif comment == "@private"
+            private_task = true
+          elsif comment.starts_with?("@private ") || comment.starts_with?("@private\t")
+            raise Error.new("#{filename}:#{number}: use '# @private' without a value above a task")
           elsif include_docs
             comments << comment
           end
@@ -120,6 +127,7 @@ module Ruto
           comments.clear
           groups = nil
           pending_aliases = nil
+          private_task = false
           next
         end
 
@@ -127,6 +135,7 @@ module Ruto
           yield finish(current, body) if current
           doc = comments.size > 1 ? comments.join(' ').strip.presence : comments.first?.try(&.presence)
           current = parse_header(line, filename, number, doc, groups, pending_aliases.try(&.keys))
+          hidden.try &.add(current.name) if private_task
           if owner = aliases[current.name]?
             raise Error.new("#{current.location}: task '#{current.name}' conflicts with an alias for '#{owner}'")
           end
@@ -178,6 +187,7 @@ module Ruto
         comments.clear
         groups = nil
         pending_aliases = nil
+        private_task = false
       end
       yield finish(current, body) if current
       aliases
