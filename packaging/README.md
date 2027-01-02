@@ -90,6 +90,23 @@ verifies `SHA256SUMS`. The templates in the repository require rendering.
 The release URLs in the generated files become usable only after the matching
 assets are published. Keep the same bytes across all channels.
 
+## Nix release package
+
+The [standalone package](nix/ruto.nix) pins v0.1.0 for the four supported
+Linux and Darwin systems. The [Nix workflow](../.github/workflows/nix.yml)
+tests each platform in a pure shell with a fixed Nixpkgs revision that
+supports Intel Macs. To test the checked-in expression locally, run
+
+```sh
+nix-shell --pure -p 'callPackage ./packaging/nix/ruto.nix {}' --run 'ruto --version'
+```
+
+`scripts/package-metadata.sh` generates `dist/ruto.nix` from that expression,
+substituting the release version and hashes of the four new archives. It
+checks every pin and includes the expression in `SHA256SUMS`. The release
+copy works with `pkgs.callPackage` on its own. Users can replace the file
+to upgrade without maintaining an archive mapping.
+
 ## Validation
 
 Run `bin/ruto package-check` with actionlint and ShellCheck installed. Run

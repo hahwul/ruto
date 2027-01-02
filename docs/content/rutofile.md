@@ -91,6 +91,8 @@ If no route to a dependency works, Ruto tries the next declaration of its parent
 
 ## State checks
 
+Before running the first task, Ruto uses the shell’s parse-only mode to check each selected command and state check separately. A syntax error stops the entire plan. Dry runs start no shells.
+
 Put a single `?` command before the body. Ruto runs it after all dependencies. Exit code 0 skips the body. Any other normal exit code runs the body.
 
 ```rutofile
@@ -101,7 +103,7 @@ deps [shards]:
 
 ## Shell arguments
 
-On macOS and Linux each line runs in its own `/bin/sh -c` shell. Ruto rejects an unquoted, unescaped backslash at the end of a command or check. Use a single line or an external script. Put `cd` and the command that needs it on one line.
+On macOS and Linux each line runs in its own `/bin/sh -c` shell. Ruto rejects a leading indented shebang and an unquoted, unescaped backslash at the end of a command or check. Use a single line or an external script. Put `cd` and the command that needs it on one line.
 
 Run `ruto test -- --example "reads a file"` to pass arguments to the last requested task. Quoted `"$@"` keeps argument boundaries intact.
 

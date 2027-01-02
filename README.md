@@ -36,6 +36,19 @@ On Arch Linux, install [`ruto` from the AUR](https://aur.archlinux.org/packages/
 
 [GitHub Releases](https://github.com/hahwul/ruto/releases/latest) provides `.deb` (Debian or Ubuntu), `.rpm` (Fedora or RHEL) and `.apk` (Alpine) packages. Snap users can download the `.snap` file only from GitHub Releases. Get `SHA256SUMS` from the same release and [verify and install your package](https://ruto.hahwul.com/installation/#linux-packages).
 
+### Nix
+
+Copy [ruto.nix](packaging/nix/ruto.nix) next to your `shell.nix` for v0.1.0. It selects the matching Linux or Darwin archive on x86_64 or aarch64 and verifies its SHA-256 hash. For later releases, use the `ruto.nix` attached to the release.
+
+```nix
+{ pkgs ? import <nixpkgs> {} }:
+pkgs.mkShellNoCC {
+  packages = [ (pkgs.callPackage ./ruto.nix {}) ];
+}
+```
+
+Run `nix-shell --pure --run 'ruto --version'` to verify the installation.
+
 ### Windows (experimental)
 
 On x86_64 Windows, install with [Chocolatey](https://community.chocolatey.org/packages/ruto) from an elevated PowerShell window.
@@ -63,14 +76,14 @@ Use the [setup action](action.yml) to install a specific release on Linux or mac
 ```yaml
 steps:
   - uses: actions/checkout@v6
-  - uses: hahwul/ruto@main
+  - uses: hahwul/ruto@dbd4164a4115e47d2eaa9c6c9abf5189a7840756
     with:
       version: '0.1.0'
   - run: ruto --version
   - run: ruto --lint
 ```
 
-For reproducible workflows, replace `main` with the full commit SHA of the action. The required `version` input pins the CLI separately and accepts `0.1.0` or `v0.1.0`.
+The commit SHA pins the installer. The required `version` input pins the CLI separately and accepts `0.1.0` or `v0.1.0`.
 
 ### From source
 
