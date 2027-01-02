@@ -131,6 +131,21 @@ describe "ruto --watch" do
       end
     end
 
+    it "keeps the job limit and clears a parallel failure on the next run" do
+      Project.open(<<-'RUTO') do |project|
+        # @watch ready
+        run:
+            test -f ready || exit 7
+            echo recovered
+        RUTO
+        with_watch(project.dir, ["-q", "--jobs", "2", "run"]) do |child|
+          child.error.gets.to_s.should contain("exit 7")
+          File.touch(File.join(project.dir, "ready"))
+          child.output.gets.should eq("[run] recovered")
+        end
+      end
+    end
+
     it "watches the default scope and detects replacements with identical size and time, renames and deletions" do
       Project.open("run:\n    echo ready") do |project|
         path = File.join(project.path, "input")

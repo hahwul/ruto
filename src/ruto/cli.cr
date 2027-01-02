@@ -26,6 +26,7 @@ module Ruto
     @verbose = false
     @profile = false
     @watch = false
+    @jobs : Int32?
     @json = false
     @check = false
     @check_shell = false
@@ -206,6 +207,11 @@ module Ruto
           raise Error.new("conflicting --using options. Choose one executable") if @using_tool && @using_tool != tool
           @using_tool = tool
         end
+        opts.on("-j N", "--jobs N", "Run up to N ready tasks at once (default 1)") do |value|
+          limit = Jobs.limit(value) || raise Error.new("--jobs expects a positive integer")
+          raise Error.new("conflicting --jobs options. Choose one limit") if @jobs && @jobs != limit
+          @jobs = limit
+        end
         opts.on("--dry-run", "Show choices and commands without executing them") { @dry_run = true }
         opts.on("--why", "Explain the first runnable route and earlier rejections") { mode(:why) }
         opts.on("--tools TOOLS", "Simulate only these comma-separated tools (preview only)") do |s|
@@ -316,6 +322,7 @@ module Ruto
       if (@simulate || @without) && !@dry_run && !@mode.in?(:tree, :graph, :show, :doctor, :why)
         raise Error.new("simulation requires --dry-run, --why, --tree, --graph, --show, or --doctor")
       end
+      raise Error.new("--jobs requires execution or --dry-run") if @jobs && @mode
       raise Error.new("--watch requires execution") if @watch && (@mode || @dry_run)
       raise Error.new("--profile requires execution") if @profile && (@mode || @dry_run)
       if @quiet || @verbose
@@ -348,7 +355,7 @@ module Ruto
           raise UsageError.new("unexpected arguments", "Run 'ruto --help' for usage") unless @targets.empty?
         end
       elsif @targets.empty?
-        if @dry_run || @using_tool || @quiet || @verbose || @profile || @watch || has_separator
+        if @dry_run || @using_tool || @quiet || @verbose || @profile || @jobs || @watch || has_separator
           raise UsageError.new("expected at least one task", "Run 'ruto --help' for usage")
         end
         @mode = :list
@@ -362,7 +369,7 @@ module Ruto
     end
 
     private def watch(file : String, path : String, invocation_dir : String) : Int32
-      executor = Executor.new(@error, @quiet, @verbose, invocation_dir: invocation_dir, profile: @profile)
+      executor = Executor.new(@error, @quiet, @verbose, invocation_dir: invocation_dir, profile: @profile, jobs: @jobs || 1)
       executor.with_signals do
         @error.puts @error_style.heading("Watching", "#{path} and inputs (Ctrl+C to stop)") unless @quiet
         loop do
@@ -449,12 +456,15 @@ module Ruto
         tree.selected(@targets, resolver, @using_tool)
       else
         plan = resolve(resolver, invocation_dir)
-        return Executor.run(plan, @error, @quiet, @verbose, invocation_dir: invocation_dir, profile: @profile) unless @dry_run
+        jobs = @jobs || 1
+        unless @dry_run
+          return Executor.run(plan, @error, @quiet, @verbose, invocation_dir: invocation_dir, profile: @profile, jobs: jobs)
+        end
         if @json
-          Inspector.plan_json(plan, @output, @targets, @simulate, @without, invocation: resolver.invocation)
+          Inspector.plan_json(plan, @output, @targets, @simulate, @without, invocation: resolver.invocation, jobs: jobs)
         else
           directory = Dir.current if Dir.current != invocation_dir
-          plan.preview(@output, simulation: simulation, directory: directory, invocation: resolver.invocation)
+          plan.preview(@output, simulation: simulation, directory: directory, invocation: resolver.invocation, jobs: jobs)
         end
       end
       0

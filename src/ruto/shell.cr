@@ -9,8 +9,16 @@ module Ruto
 
       {% if flag?(:darwin) %}
         alias Attributes = Void*
+        alias Actions = Void*
       {% else %}
         # Linux spawn.h (glibc and musl). Only libc accesses the fields.
+        struct Actions
+          allocated : Int32
+          used : Int32
+          actions : Void*
+          reserved : Int32[16]
+        end
+
         struct Attributes
           flags : Int32
           group : LibC::PidT
@@ -27,7 +35,11 @@ module Ruto
       fun setmask = posix_spawnattr_setsigmask(Attributes*, LibC::SigsetT*) : Int32
       fun setdefault = posix_spawnattr_setsigdefault(Attributes*, LibC::SigsetT*) : Int32
       fun destroy = posix_spawnattr_destroy(Attributes*) : Int32
-      fun launch = posix_spawn(LibC::PidT*, UInt8*, Void*, Attributes*, UInt8**, UInt8**) : Int32
+      fun actions_init = posix_spawn_file_actions_init(Actions*) : Int32
+      fun dup2 = posix_spawn_file_actions_adddup2(Actions*, Int32, Int32) : Int32
+      fun open = posix_spawn_file_actions_addopen(Actions*, Int32, UInt8*, Int32, LibC::ModeT) : Int32
+      fun actions_destroy = posix_spawn_file_actions_destroy(Actions*) : Int32
+      fun launch = posix_spawn(LibC::PidT*, UInt8*, Actions*, Attributes*, UInt8**, UInt8**) : Int32
     end
   {% end %}
 
@@ -39,28 +51,41 @@ module Ruto
       @own_group = false
     {% end %}
 
-    def initialize(@environment : Hash(String, String))
+    def initialize(@environment : Hash(String, String), *, parallel = false)
       {% if flag?(:darwin) || flag?(:linux) %}
         streams = {STDIN, STDOUT, STDERR}
         unless streams.any?(&.closed?)
           # Terminal input and Ctrl-C require the caller's foreground group.
-          @own_group = streams.none?(&.tty?)
+          @own_group = parallel || streams.none?(&.tty?)
           @spawn_env = Crystal::System::Env.make_envp(@environment, false)
           # Crystal can reopen a terminal on a private descriptor. The shell
           # inherits the original descriptors, just as it does with Process.new.
-          3.times { |fd| IO::FileDescriptor.set_blocking(fd, true) }
+          (parallel ? 1 : 3).times { |fd| IO::FileDescriptor.set_blocking(fd, true) }
         end
       {% end %}
     end
 
-    def start(argv : Array(String)) : Process
+    def start(argv : Array(String), output : IO::FileDescriptor? = nil, error : IO::FileDescriptor? = nil) : Process
       {% if flag?(:darwin) || flag?(:linux) %}
         if envp = @spawn_env
-          return spawn_shell(shell_path, argv, envp)
+          if output && error
+            check LibSpawn.actions_init(out actions)
+            begin
+              # Parallel jobs have separate signal groups. Reading from the
+              # foreground terminal would suspend a background group (SIGTTIN).
+              check LibSpawn.open(pointerof(actions), 0, "/dev/null", LibC::O_RDONLY, 0) if STDIN.tty?
+              check LibSpawn.dup2(pointerof(actions), output.fd, 1)
+              check LibSpawn.dup2(pointerof(actions), error.fd, 2)
+              return spawn_shell(shell_path, argv, envp, pointerof(actions))
+            ensure
+              LibSpawn.actions_destroy(pointerof(actions))
+            end
+          end
+          return spawn_shell(shell_path, argv, envp, nil)
         end
       {% end %}
       Process.new(shell_path, argv, env: @environment,
-        input: :inherit, output: :inherit, error: :inherit)
+        input: :inherit, output: output || Process::Redirect::Inherit, error: error || Process::Redirect::Inherit)
     end
 
     def signal(child : Process, signal : Signal) : Nil
@@ -90,7 +115,7 @@ module Ruto
     end
 
     {% if flag?(:darwin) || flag?(:linux) %}
-      private def spawn_shell(path : String, arguments : Array(String), envp : UInt8**) : Process
+      private def spawn_shell(path : String, arguments : Array(String), envp : UInt8**, actions) : Process
         argv = [path.to_unsafe]
         arguments.each { |arg| argv << arg.check_no_null_byte.to_unsafe }
         argv << Pointer(UInt8).null
@@ -106,7 +131,7 @@ module Ruto
           # With SETPGROUP, the default group of zero uses the child's PID.
           flags |= LibSpawn::SETPGROUP if @own_group
           check LibSpawn.setflags(pointerof(attr), flags.to_i16)
-          check LibSpawn.launch(out pid, path, nil, pointerof(attr), argv, envp)
+          check LibSpawn.launch(out pid, path, actions, pointerof(attr), argv, envp)
           Process.new(Crystal::System::Process.new(pid))
         ensure
           LibSpawn.destroy(pointerof(attr))

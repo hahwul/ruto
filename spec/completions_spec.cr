@@ -123,7 +123,7 @@ describe "shell completions" do
       project.run("--complete", "--tree", "--all", "--u").output.should be_empty
       project.run("--complete", "--dry-run", "--tools", "cc", "--w").output.should be_empty
       project.run("--complete", "--dry-run", "--").output.should_not contain("--init")
-      project.run("--complete", "-q", "--").output.lines.should eq(%w[--file --using --profile --watch])
+      project.run("--complete", "-q", "--").output.lines.should eq(%w[--file --jobs --using --profile --watch])
       project.run("--complete", "--using", "cc", "--").output.should_not contain("--doctor")
       project.run("--complete", "--tools=cc", "--").output.should_not contain("--lint")
       project.run("--complete", "--json", "--").output.should_not contain("--tree")

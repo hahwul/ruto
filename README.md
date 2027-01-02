@@ -397,13 +397,39 @@ Ruto reads candidates in declaration order. It selects the first candidate whose
 
 Each plan looks up a given executable on PATH once, including missing tools. A new invocation checks again. A tool installed by an earlier command in the same invocation cannot change the plan.
 
-Ruto finishes the plan before starting a shell. Dependencies run left to right, each after its own prerequisites, at most once per task name per invocation. In the example, the local `release` order is `deps`, `build`, `test`, `release`. The two references to `deps` share one check.
+Ruto finishes the plan before starting a shell. By default, dependencies run left to right, each after its own prerequisites, at most once per task name per invocation. In the example, the local `release` order is `deps`, `build`, `test`, `release`. The two references to `deps` share one check.
 
-`ruto fmt test build` plans **all three tasks** before starting `fmt`. Targets run in the requested order, respecting dependencies. Repeated names and shared prerequisites run once, at the first point where they are needed. If `build` has no usable route, even `fmt` stays untouched.
+`ruto fmt test build` plans **all three tasks** before starting `fmt`. By default, targets run in the requested order, respecting dependencies. Repeated names and shared prerequisites run once, at the first point where they are needed. If `build` has no usable route, even `fmt` stays untouched.
 
 A syntax error anywhere in the file stops parsing. An undefined task or a cycle encountered while planning stops execution before the first command. Cycle errors show the path, such as `build -> deps -> build`.
 
-**Fallback ends when execution starts.** If the local compiler exits 17, Ruto immediately returns 17. It never retries the build in Docker.
+**Fallback ends when execution starts.** If the local compiler exits 17, Ruto returns 17. It never retries the build in Docker.
+
+### Running independent tasks in parallel
+
+Use `ruto -j 2 check` or `ruto --jobs 2 check` to run up to two ready tasks at a time. The default and `-j 1` keep the sequential order.
+
+```text
+deps:
+    echo prepare
+
+build: deps
+    echo build
+
+lint: deps
+    echo lint
+
+test: build
+    echo test
+
+check: lint test
+```
+
+Ruto runs `deps` once, then `lint` and `build` can overlap. As soon as `build` succeeds, `test` can start while `lint` is still running. Both branches must succeed before `check` finishes. Each task takes one slot for its check and all its commands. A passing check satisfies dependents immediately.
+
+**Declare dependencies for tasks that write the same files or need a particular order.** Independent targets on the command line can also overlap. Ruto validates the whole plan and checks shell syntax before starting any work. On the first failure it stops starting tasks, waits for already running tasks to finish and returns the first failure status.
+
+Parallel runs prefix each line on stdout and stderr with `[task]`, even with `-q`. Ruto adds a newline to unfinished lines and splits long lines into 64 KiB chunks. Use `-j 1` for raw output or interactive commands. Parallel jobs share redirected stdin. On Linux and macOS they receive EOF for terminal input. Redirect the output of background processes if they should outlive the task. Ruto waits for both output pipes to close.
 
 ## Passing arguments
 
@@ -500,7 +526,7 @@ Lint exits 2 on a finding. Parsing stops at the first syntax error. Once parsing
 
 ## Dry run
 
-`ruto --dry-run build` uses the same plan as `ruto build` and starts no shells. It shows the candidates rejected before the winner, the reason for each selection, and the numbered execution order. A check stays `unknown` until a real run.
+`ruto --dry-run build` uses the same plan as `ruto build` and starts no shells. It shows the candidates rejected before the winner, the reason for each selection, and the numbered execution order. A check stays `unknown` until a real run. With `-j 2`, the preview shows prerequisites and the job limit. Completion order can vary.
 
 With Crystal and Shards in a PATH directory called `tools`, the example prints the following plan.
 
@@ -549,7 +575,7 @@ ruto --dry-run --json --tools crystal,docker build
 
 Both commands write one JSON object to stdout. The first plan contains `deps` and `build`. The second contains just the Docker implementation of `build`. On a planning error Ruto leaves stdout empty, writes diagnostics to stderr and returns 2.
 
-- `targets` preserves the requested task names. `steps` lists unique tasks in execution order.
+- `targets` preserves the requested task names. `steps` lists unique tasks in dependency order. For a parallel plan, `jobs` gives the limit and each step's `dependencies` field determines when it can start.
 - `tools` and `without` contain the simulation inputs. An omitted option is `null`. An empty `tools` array simulates a machine without executables.
 - Each step includes `name`, the candidate fields from `--list --json`, literal `arguments`, the nullable `forced_by` tool, and a readable `reason` and `rejected` list. `check_status` is `"unknown"` for a pending check or `null` for a task without a check.
 
@@ -619,7 +645,7 @@ ruto │ Profile
   Total        6.28 s
 ```
 
-Times vary by machine. Each row measures the task's own check and commands. Shared prerequisites appear once. The longest task fills the bar. Total time covers execution, excluding parsing and planning. A failed step ends the report with its `failed` marker and the total so far. Ruto preserves the exit code and omits tasks that never started.
+Times vary by machine. Each row measures the task's own check and commands. Shared prerequisites appear once. The longest task fills the bar. Total time covers execution, excluding parsing and planning. Parallel rows appear in completion order, so their times can add up to more than the total. Failed tasks carry a `failed` marker. Ruto preserves the exit code and omits tasks that never started.
 
 ## CLI
 
@@ -632,6 +658,7 @@ Times vary by machine. Each row measures the task's own check and commands. Shar
 | `ruto --init` | Create a two-line Rutofile in the current directory or at `-f FILE` |
 | `ruto --fmt [--check]` | Format the project file or check its formatting |
 | `ruto TASK...` | Run one or more tasks and their dependencies |
+| `ruto -j N TASK...`, `ruto --jobs N TASK...` | Run up to N ready tasks at once (default 1) |
 | `ruto test -- ARGS...` | Supply positional shell arguments to `test` |
 | `ruto --dry-run TASK...` | Preview the full plan without executing it |
 | `ruto --dry-run --json TASK...` | Export the selected steps, choices and rejection reasons |
@@ -662,7 +689,7 @@ If a directory contains several spellings, the exact name `Rutofile` wins. Witho
 
 Use `-f FILE` to bypass discovery and read a relative or absolute path. The file must use Ruto syntax regardless of its extension. Commands and relative PATH entries use the directory containing the chosen file. Help, version, and completion script generation work without a project.
 
-Task processes inherit stdin, stdout, and stderr. Ruto writes progress and errors to stderr so task output can be piped. It suggests close matches for misspelled tasks, conditions, and options.
+By default, task processes inherit stdin, stdout, and stderr. Ruto writes progress and errors to stderr so task output can be piped. It suggests close matches for misspelled tasks, conditions, and options.
 
 For example, `ruto build` in `examples/hello` with dependencies already installed can print the following.
 
@@ -676,7 +703,7 @@ ruto │ Running   build [crystal]
 ruto │ Finished  build in 741.32 ms
 ```
 
-Ruto marks progress with `ruto │` and leaves command output unchanged. After a shell runs, Ruto starts its next message on a fresh line. This can add a blank line when the command already ended with a newline. By default, `Finished` shows the requested tasks and total execution time when the plan has multiple steps or takes at least one second. A short, single-step run omits that line.
+Ruto marks progress with `ruto │` and leaves sequential command output unchanged. After a shell runs, Ruto starts its next message on a fresh line. This can add a blank line when the command already ended with a newline. By default, `Finished` shows the requested tasks and total execution time when the plan has multiple steps or takes at least one second. A short, single-step run omits that line.
 
 Use `--verbose` to see declaration locations, route choices, check exit codes and timings even for short tasks. With `--profile`, the timing table includes the total instead. If a command fails, Ruto reports the task, exit code and command location even with `--quiet`.
 
@@ -686,7 +713,7 @@ Ruto automatically colors task names and status messages on compatible terminals
 
 Success returns 0. Ruto returns 2 for invalid arguments, file or syntax errors, undefined tasks, cycles, lint findings, and unavailable execution plans. `--doctor` and `--show` treat missing tools as information and return 2 for invalid definitions they encounter. A failing body command returns its own exit code, including 2 if that was its status. The diagnostic identifies the command's source line. Only run Rutofiles you trust.
 
-On macOS and Linux, Ruto forwards `SIGINT`, `SIGTERM`, and `SIGHUP` and waits for the active shell to finish. With all three standard streams redirected, Ruto gives each command or check its own process group. Sending a signal to Ruto also reaches the pipeline in that group. With a terminal attached, the shell stays in the terminal's foreground group for input and Ctrl+C. A signal sent directly to Ruto in this mode is forwarded to the shell.
+On macOS and Linux, Ruto forwards `SIGINT`, `SIGTERM`, and `SIGHUP` and waits for all active shells to finish. In parallel mode or with all three standard streams redirected, Ruto gives each command or check its own process group. Sending a signal to Ruto also reaches the pipeline in that group. In sequential mode with a terminal attached, the shell stays in the terminal's foreground group for input and Ctrl+C. A signal sent directly to Ruto in this mode is forwarded to the shell.
 
 Cancellation stops the plan even if the shell handles the signal and exits successfully. Signal exits use 128 plus the signal number, for example 130 for `SIGINT`. Scripts remain responsible for detached jobs and processes that ignore the signal.
 

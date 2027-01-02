@@ -1,17 +1,18 @@
 require "./project_file"
 require "./resolver"
 require "./graph"
+require "./jobs"
 
 module Ruto
   module Completions
-    OPTIONS = %w[--file -f --using --dry-run --why --tools --without --tree --graph --format --all --list -l --groups --group --json --show --doctor --lint --check-shell --init --fmt --check --quiet -q --verbose --profile --watch --completions --help -h --version -v]
+    OPTIONS = %w[--file -f --jobs -j --using --dry-run --why --tools --without --tree --graph --format --all --list -l --groups --group --json --show --doctor --lint --check-shell --init --fmt --check --quiet -q --verbose --profile --watch --completions --help -h --version -v]
     SHELLS  = %w[bash zsh fish]
 
     # A user can type modifiers before the action, as in --json --dry-run.
     # Keep a suggestion if it fits at least one remaining action.
     private MODIFIERS = {
-      nil         => %w[--using --quiet -q --verbose --profile --watch],
-      "--dry-run" => %w[--using --tools --without --json],
+      nil         => %w[--jobs -j --using --quiet -q --verbose --profile --watch],
+      "--dry-run" => %w[--jobs -j --using --tools --without --json],
       "--why"     => %w[--using --tools --without],
       "--tree"    => %w[--using --tools --without --all],
       "--graph"   => %w[--using --tools --without --all --format],
@@ -43,6 +44,7 @@ module Ruto
       file = nil
       pending = nil
       tool = nil
+      jobs = nil
       excluded = Set(String).new
       mode = nil
       targets = Set(String).new
@@ -52,24 +54,26 @@ module Ruto
       simulated = nil
       previous = nil
       words.each_with_index do |word, index|
-        # OptionParser accepts -qfFILE and -lf FILE as well as -fFILE.
-        if !pending && (cluster = /\A-(q+|l)f/.match(word))
+        # Short options can be clustered before a file or job limit.
+        if !pending && (cluster = /\A-(q+|l)([fj])/.match(word))
           if cluster[1] == "l"
             return if mode
             mode = "--list"
           else
             flags << "-q"
           end
-          word = "-f" + word.byte_slice(cluster[0].bytesize)
+          word = "-" + cluster[2] + word.byte_slice(cluster[0].bytesize)
         end
         if pending
           option, value = pending, word
           pending = nil
+        elsif word.starts_with?("-j") && word != "-j"
+          option, value = "-j", word.lchop("-j")
         elsif word.starts_with?("-f") && word != "-f"
           option, value = "-f", word.lchop("-f")
         elsif word.starts_with?('-')
           option, separator, value = word.partition('=')
-          return if !separator.empty? && !option.in?("--file", "--using", "--tools", "--without", "--group", "--format")
+          return if !separator.empty? && !option.in?("--file", "--jobs", "--using", "--tools", "--without", "--group", "--format")
           option = "--list" if option == "-l"
           case option
           when "--"
@@ -77,7 +81,7 @@ module Ruto
             break
           when "--help", "-h", "--version", "-v"
             return
-          when "--file", "-f", "--completions", "--using", "--tools", "--without", "--group", "--format"
+          when "--file", "-f", "--jobs", "-j", "--completions", "--using", "--tools", "--without", "--group", "--format"
             return if option.in?("--group", "--tools", "--format") && flags.includes?(option)
             if separator.empty?
               pending = option
@@ -99,6 +103,10 @@ module Ruto
         end
 
         case option
+        when "-j", "--jobs"
+          limit = Jobs.limit(value)
+          return unless limit && (!jobs || jobs == limit)
+          jobs = limit
         when "-f", "--file"
           return if value.empty? || value.starts_with?('-')
           return if file && file != value
@@ -155,6 +163,7 @@ module Ruto
         OPTIONS.each do |option|
           next unless option.starts_with?(prefix) && option_allowed?(option, mode, flags, target_count)
           next if flags.includes?(option) && option != "--without"
+          next if jobs && option.in?("-j", "--jobs")
           next if file && option.in?("-f", "--file")
           puts option
         end
@@ -303,7 +312,7 @@ module Ruto
           for word in "${COMP_WORDS[@]:1:COMP_CWORD-1}"; do
               if [[ -z $after_separator ]]; then
                   case "$prev:$word" in
-                      --using:=|--tools:=|--without:=|--file:=|--group:=|--format:=) continue ;;
+                      --using:=|--tools:=|--without:=|--file:=|--jobs:=|--group:=|--format:=) continue ;;
                   esac
                   [[ $word == -- ]] && after_separator=yes
               fi

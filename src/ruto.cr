@@ -1,7 +1,7 @@
 require "./ruto/cli"
 
-# Batch report fragments even on terminals. Task output still goes straight
-# to the inherited file descriptor, and progress on stderr stays synchronous.
+# Batch report fragments even on terminals. Sequential tasks inherit their
+# streams, while parallel jobs flush each labelled line as it arrives.
 begin
   STDOUT.sync = false
   STDOUT.flush_on_newline = false

@@ -68,7 +68,7 @@ ruto --doctor --without shards build
 
 `--tools` supplies an exact set of executables. `--without` hides named tools. Both work only with inspection commands. Neither changes your system. Dry runs leave state checks unknown. Follow-up inspection commands keep the same simulated environment.
 
-Use `--dry-run --json` in scripts and editors. Read `steps` in execution order, including each task's `conditions`, `dependencies`, `reason` and `rejected` alternatives. Each step's `arguments` array contains the resolved values. When present, `argument_spec` describes the count, constraints and usage. `forwarded_dependencies` lists the prerequisites that receive `$@`. Candidates with fixed arguments also include `dependency_arguments` in the same order as `dependencies`, with a list of declared values per entry and `null` for bare dependencies. A pending check has `check_status` set to `"unknown"`. A planning error leaves stdout empty and exits with code 2.
+Use `--dry-run --json` in scripts and editors. Read `steps` in dependency order, including each task's `conditions`, `dependencies`, `reason` and `rejected` alternatives. Each step's `arguments` array contains the resolved values. When present, `argument_spec` describes the count, constraints and usage. `forwarded_dependencies` lists the prerequisites that receive `$@`. Candidates with fixed arguments also include `dependency_arguments` in the same order as `dependencies`, with a list of declared values per entry and `null` for bare dependencies. A pending check has `check_status` set to `"unknown"`. A planning error leaves stdout empty and exits with code 2.
 
 ## Read diagnostic JSON
 
@@ -102,7 +102,7 @@ Adapt the [full check script](https://github.com/hahwul/ruto/blob/main/scripts/c
 
 ## Run a task
 
-Ruto marks its progress with `ruto │` on stderr. Task output goes directly to the terminal or pipe. A successful plan with multiple steps or at least one second of execution time ends with `Finished`, the requested tasks and the total time. Use `--verbose` to see timings for shorter runs too.
+Ruto marks its progress with `ruto │` on stderr. By default, task output goes directly to the terminal or pipe. A successful plan with multiple steps or at least one second of execution time ends with `Finished`, the requested tasks and the total time. Use `--verbose` to see timings for shorter runs too.
 
 - `ruto --using docker build` restricts the requested task to a matching implementation. Pass one tool name. For multiple targets the restriction applies to every requested task, including those that also serve as dependencies.
 - `ruto -f examples/hello/Rutofile build` reads a specific file.
@@ -112,7 +112,29 @@ Ruto marks its progress with `ruto │` on stderr. Task output goes directly to 
 
 Use `ruto test -- -v` to pass `-v` to the task. Without the separator, `-v` belongs to Ruto. When you start outside the project root, the text preview and verbose output show the working directory. Each command can use `$RUTO_INVOCATION_DIR` to find the original directory.
 
-The profile lists tasks in execution order, with bars relative to the longest task. Each row includes the task's own state check and body. Skipped and failed tasks are marked. A failure preserves the command's exit code and reports only tasks that started. The total excludes parsing and route selection.
+The profile lists tasks in completion order, with bars relative to the longest task. Each row includes the task's own state check and body. Skipped and failed tasks are marked. A failure preserves the command's exit code and reports only tasks that started. The total excludes parsing and route selection.
+
+### Run independent tasks in parallel
+
+Use `ruto -j 2 check` or `ruto --jobs 2 check` to run at most two ready tasks at once. The default and `-j 1` run tasks sequentially. Declare dependencies whenever tasks share mutable outputs or need a particular order, even for targets listed together on the command line.
+
+```text
+build: deps
+    echo build
+lint: deps
+    echo lint
+deps:
+    echo prepare
+test: build
+    echo test
+check: lint test
+```
+
+Ruto validates the whole plan first. It runs `deps` once, then `build` and `lint` can overlap. As soon as `build` succeeds, `test` can start. The final `check` waits for both `lint` and `test`. Each task occupies one slot from its state check through its last command. A skipped task satisfies its dependents. On failure, Ruto stops launching tasks, waits for running tasks to finish and returns the first failure status.
+
+Parallel runs label each output line with `[task]` on its original stream, even in quiet mode. Ruto terminates partial lines and splits lines longer than 64 KiB. Parallel tasks share redirected stdin. On Linux and macOS they receive EOF for terminal input. Use `-j 1` for interactive commands or raw output.
+
+Try `ruto -j 2 --dry-run check` to preview dependencies. With `--json`, read the `jobs` limit and each step's `dependencies`. Completion order can vary.
 
 ## Watch files
 
@@ -125,7 +147,7 @@ Ruto runs the plan immediately. It polls for files that are created, modified, r
 
 Each run rereads the selected Rutofile, resolves the original targets and dependencies again, and keeps the route options and arguments. Failures appear on stderr and watching continues. If planning fails, Ruto watches the default project scope until it can build a plan again. Use Ctrl+C to stop watching and cancel active work.
 
-By default Ruto watches the Rutofile and all non-hidden files below its directory. Use [watch patterns](/rutofile/#watch-patterns) to narrow the scope and exclude outputs. Combine `--watch` with `-q`, `--verbose` or `--profile` as for a single run. Each profile covers one run.
+By default Ruto watches the Rutofile and all non-hidden files below its directory. Use [watch patterns](/rutofile/#watch-patterns) to narrow the scope and exclude outputs. Combine `--watch` with `-q`, `--verbose` or `--profile` as for a single run. Each profile covers one run. With `--jobs`, tasks can run in parallel within a plan. Ruto waits for all active jobs before starting the next plan.
 
 ## Maintain a Rutofile
 
@@ -141,4 +163,4 @@ After installing completion, type `ruto build test --using ` and press Tab to se
 
 Success returns 0. Ruto reports its own errors with code 2. A failed shell command returns its original exit code, even when that code is 2. Progress and diagnostics go to standard error.
 
-On macOS and Linux, cancellation stops the plan. Ctrl+C in a terminal normally returns 130. With all three standard streams redirected, Ruto forwards `SIGINT`, `SIGTERM`, and `SIGHUP` to the active command's process group so pipeline stages receive the signal together. Detached jobs need their own cleanup.
+On macOS and Linux, cancellation stops the plan. Ctrl+C in a terminal normally returns 130. In parallel mode or with all three standard streams redirected, Ruto forwards `SIGINT`, `SIGTERM`, and `SIGHUP` to each active command's process group so pipeline stages receive the signal together. Detached jobs need their own cleanup.
