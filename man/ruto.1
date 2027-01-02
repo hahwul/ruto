@@ -76,6 +76,7 @@ A leading question mark checks whether the task is satisfied after prerequisites
 finish.
 A successful check skips the body.
 Every command uses a separate shell.
+Line continuations are rejected. Use one line or an external script.
 .Bd -literal -offset indent
 # Compile locally or in a container.
 build [crystal, file:app.cr]:

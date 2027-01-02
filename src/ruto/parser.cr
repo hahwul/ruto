@@ -159,6 +159,10 @@ module Ruto
             raise Error.new("#{filename}:#{number}: unexpected indentation before task '#{header[0]}'. " \
                             "Start task headers at the left margin")
           end
+          if line.ends_with?('\\') && continuation?(line, width)
+            raise Error.new("#{filename}:#{number}: unsupported shell line continuation. " \
+                            "Each line starts a fresh shell. Use a single line or an external script")
+          end
           if line.byte_at(width) == '?'.ord
             check = parse_check(current, line.byte_slice(width + 1), filename, number, body)
             current.check = Command.new(check, filename, number) if keep_commands
@@ -276,6 +280,34 @@ module Ruto
         conditions << value
       end
       conditions
+    end
+
+    # Only scan possible continuations. A hash starts a shell comment
+    # at a word boundary, but not in a word, a quote or a parameter like $#.
+    private def self.continuation?(line : String, start : Int32) : Bool
+      quote = nil
+      escaped = false
+      boundary = true
+      start += 1 if line.byte_at(start) == '?'.ord
+      line.to_slice[start..].each do |byte|
+        char = byte.chr
+        if escaped
+          escaped = false
+        elsif char == '\\' && quote != '\''
+          escaped = true
+          boundary = false
+        elsif quote
+          quote = nil if char == quote
+        elsif char.in?('\'', '"')
+          quote = char
+          boundary = false
+        elsif char == '#' && boundary
+          return false
+        else
+          boundary = char.in?(' ', '\t', ';', '|', '&', '(', ')', '<', '>')
+        end
+      end
+      escaped && quote.nil?
     end
 
     private def self.parse_check(task : Task, text : String, filename : String, number : Int32, body : Symbol) : String
