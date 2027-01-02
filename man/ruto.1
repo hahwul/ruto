@@ -96,6 +96,10 @@ Use executable names, os:linux, os:macos, os:windows, or file:PATH.
 Definitions are considered in order.
 The entire plan is resolved before execution.
 Each task runs at most once.
+Append
+.Ql ($@)
+to a dependency name to forward the caller's arguments to it.
+Conflicting argument lists for a shared task fail during planning.
 Progress on standard error identifies the selected task and conditions.
 By default, a successful run reports the requested tasks and total elapsed
 time if the plan has multiple steps or takes at least one second.

@@ -33,7 +33,7 @@ module Ruto
       end
       unless task.dependencies.empty?
         io << prefix << "dependencies available: "
-        task.dependencies.join(io, ", ")
+        task.dependency_labels.join(io, ", ")
       end
     end
   end

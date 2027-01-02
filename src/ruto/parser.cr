@@ -242,7 +242,7 @@ module Ruto
     end
 
     private def self.valid_dependencies?(tail : String) : Bool
-      tail.split { |dep| return false unless valid_name?(dep) }
+      tail.split { |dep| return false unless valid_name?(dep.rchop("($@)")) }
       true
     end
 
@@ -257,13 +257,19 @@ module Ruto
       conditions = raw ? parse_conditions(raw, filename, number) : [] of String
       # Stop at the first malformed name even on very wide headers.
       dependencies = [] of String
-      tail.split do |dep|
+      forwarded = nil
+      tail.split do |token|
+        dep = token
+        if dep.ends_with?("($@)")
+          (forwarded ||= Set(Int32).new) << dependencies.size
+          dep = dep.rchop("($@)")
+        end
         unless valid_name?(dep)
-          raise Error.new("#{filename}:#{number}: invalid dependency '#{dep}'. Separate task names with spaces")
+          raise Error.new("#{filename}:#{number}: invalid dependency '#{token}'. Separate task names with spaces")
         end
         dependencies << dep
       end
-      Task.new(name, conditions, dependencies, filename, doc, groups, aliases, line: number)
+      Task.new(name, conditions, dependencies, filename, doc, groups, aliases, line: number, forwarded: forwarded)
     end
 
     private def self.parse_conditions(raw : String, filename : String, number : Int32) : Array(String)

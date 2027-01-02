@@ -75,7 +75,7 @@ module Ruto
         end
         if header
           io << header.label << ':'
-          header.dependencies.each { |dep| io << ' ' << dep }
+          header.dependency_labels.each { |dep| io << ' ' << dep }
           if idx = line.byte_index('#')
             io << "  "
             io.write(line.to_slice[idx..])

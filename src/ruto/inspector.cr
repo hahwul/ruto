@@ -66,6 +66,9 @@ module Ruto
       json.field "description", task.doc
       json.field "conditions", task.conditions
       json.field "dependencies", task.dependencies
+      if indices = task.forwarded
+        json.field "forwarded_dependencies", indices.map { |i| task.dependencies[i] }
+      end
     end
 
     private def self.task_fields(json : JSON::Builder, task : Task) : Nil
@@ -147,7 +150,7 @@ module Ruto
         index += 1
         @output.puts "#{index}. #{@style.task(task)}"
         @output.puts "   #{task.doc}" if task.doc
-        @output.puts "   Requires: #{task.dependencies.join(", ")}" unless task.dependencies.empty?
+        @output.puts "   Requires: #{task.dependency_labels.join(", ")}" unless task.dependencies.empty?
         status = if route.invalid
                    @style.error("invalid")
                  elsif !route.blockers.empty?
