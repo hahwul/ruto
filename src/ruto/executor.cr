@@ -59,6 +59,14 @@ module Ruto
     end
 
     def run(plan : ExecutionPlan) : Int32
+      # Parse each line in isolation, including bodies guarded by checks.
+      # A malformed later task must never let earlier work start.
+      plan.steps.each do |step|
+        check_syntax(step.task)
+        if signal = @cancelled
+          return 128 + signal.value
+        end
+      end
       started = Time.instant if !@quiet || @profile
       plan.steps.each do |step|
         result = run_step(step)
@@ -81,6 +89,17 @@ module Ruto
           progress("Total", Style.duration(total.total_milliseconds))
         end
       end
+    end
+
+    def check_syntax(task : Task) : Nil
+      task.check.try { |check| parse_line(task, check, "check") }
+      task.each_command { |command| parse_line(task, command, "command") }
+    end
+
+    private def parse_line(task, command, kind) : Nil
+      status = shell(command, nil, syntax_only: true)
+      return if status.success? || @cancelled
+      raise Error.new("#{command.location}: shell syntax check failed for #{kind} of '#{task.name}'")
     end
 
     private def run_step(step : Selection) : Int32
@@ -153,17 +172,17 @@ module Ruto
       code
     end
 
-    private def shell(command : Command, arguments : Array(String)?) : Process::Status
+    private def shell(command : Command, arguments : Array(String)?, *, syntax_only = false) : Process::Status
       if signal = @cancelled
         return Process::Status[signal]
       end
       # The word following the command becomes $0. Pass all user values
       # separately as $1... so the shell never parses them as source text.
-      argv = ["-c", "--", command.text]
+      argv = [syntax_only ? "-nc" : "-c", "--", command.text]
       argv.push("/bin/sh").concat(arguments) if arguments
       child = @shell.start(argv)
       @child = child
-      @after_child = true
+      @after_child = true unless syntax_only
       # Shell startup can yield before we have a child handle to signal.
       if pending = @cancelled
         cancel(pending)

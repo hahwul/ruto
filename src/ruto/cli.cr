@@ -24,6 +24,7 @@ module Ruto
     @profile = false
     @json = false
     @check = false
+    @check_shell = false
     @simulate : Set(String)?
     @without : Set(String)?
     @targets = [] of String
@@ -88,9 +89,10 @@ module Ruto
           return 0
         end
         include_commands = case @mode
-                           when :show                       then @targets.first
-                           when :lint, :tree, :doctor, :why then false
-                           else                                  true
+                           when :show                then @targets.first
+                           when :lint                then @check_shell
+                           when :tree, :doctor, :why then false
+                           else                           true
                            end
         include_docs = @json || @mode.in?(:show, :why) || (@mode == :doctor && !@targets.empty?)
         tasks = File.open(file) do |io|
@@ -218,6 +220,7 @@ module Ruto
         end
         opts.on("--show", "Show candidate availability, checks, and commands") { mode(:show) }
         opts.on("--doctor", "Report tool and task availability") { mode(:doctor) }
+        opts.on("--check-shell", "Parse shell lines without executing them (with --lint)") { @check_shell = true }
         opts.on("--lint", "Check every candidate independently of PATH") { mode(:lint) }
         opts.on("--completions", "Print shell completions") { mode(:completions) }
         opts.on("-h", "--help", "Show usage") { mode(:help) }
@@ -288,6 +291,7 @@ module Ruto
         @mode = :list
       end
       raise Error.new("--all requires --tree") if @all && @mode != :tree
+      raise Error.new("--check-shell requires --lint") if @check_shell && @mode != :lint
       raise Error.new("--check requires --fmt") if @check && @mode != :fmt
       raise Error.new("choose either --tools or --without") if @simulate && @without
       if (@simulate || @without) && !@dry_run && !@mode.in?(:tree, :show, :doctor, :why)
@@ -343,6 +347,10 @@ module Ruto
         unless problems.empty?
           problems.each { |problem| diagnostic(problem) }
           return 2
+        end
+        if @check_shell
+          executor = Executor.new
+          tasks.each { |task| executor.check_syntax(task) }
         end
         @output.puts @style.heading("Lint", "No issues found.")
         return 0

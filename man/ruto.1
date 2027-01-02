@@ -80,6 +80,8 @@ Indent command lines consistently.
 A leading question mark checks whether the task is satisfied after prerequisites
 finish.
 A successful check skips the body.
+Before any task runs, the shell parses all selected checks and body lines
+separately with -n. A syntax failure stops the plan.
 Every command uses a separate shell.
 Leading indented shebangs and line continuations are rejected. Use one line or an external script.
 .Bd -literal -offset indent
@@ -140,6 +142,8 @@ Format the file.
 Add --check for a read-only check.
 .It Fl Fl lint
 Check all declarations independently of the environment.
+Add --check-shell to parse the shell syntax of every declaration
+without running its commands.
 .It Fl Fl dry-run
 Print the plan without starting shells.
 Add --json for a single object with targets, simulation inputs

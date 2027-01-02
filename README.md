@@ -344,6 +344,8 @@ deps [shards]:
     shards install
 ```
 
+Before executing the plan, Ruto asks the target shell to parse each selected check and command separately with `-n`. A syntax failure reports the source line and stops the plan before any work begins. This includes commands a successful check might skip. Dry runs start no shells.
+
 After the dependencies finish, Ruto runs `shards check` once. Exit 0 skips the body and reports `ruto │ Skipped   deps (check passed)`. Any other normal exit code runs `shards install`. If a signal kills the check shell, Ruto stops before the body. Checks are ordinary shell commands, so use a read-only check when possible.
 
 ## Dependency resolution
@@ -434,7 +436,7 @@ For example, run `ruto read -- "my notes.txt"` from the folder containing the no
 
 `ruto --lint` checks every candidate independently of PATH. It reports undefined references, repeated prerequisites, potential cycles across alternatives, and candidates that automatic selection can never reach. For example, a previous unconditional candidate with no prerequisites always wins. Two candidates with the same condition can both be useful when the first one has extra prerequisites.
 
-Lint exits 2 on a finding. Parsing stops at the first syntax error. Once parsing succeeds, lint collects graph issues across the file. A normal invocation resolves only the requested routes, so an invalid dependency in an unused alternative can surface in lint before it affects a build. Lint never evaluates shell code.
+Lint exits 2 on a finding. Parsing stops at the first syntax error. Once parsing succeeds, lint collects graph issues across the file. A normal invocation resolves only the requested routes, so an invalid dependency in an unused alternative can surface in lint before it affects a build. Plain lint starts no shells. Use `ruto --lint --check-shell` in CI to parse checks and commands for every declaration, including unavailable alternatives, with the host shell. This stops at the first shell syntax failure and never executes task commands.
 
 ## Dry run
 
