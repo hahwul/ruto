@@ -92,6 +92,17 @@ describe "Task argument validation" do
     end
   end
 
+  it "compiles standalone patterns and enforces both boundaries without rewriting the pattern" do
+    expect_raises(Ruto::Error, "Rutofile:1: invalid argument regular expression") do
+      Ruto::Parser.parse("# @arg 1 /cat)|(dog/\nrun:\n  :")
+    end
+    Project.open("# @arg 1 /(?x) a | abc # mode/\nrun:\n  :") do |project|
+      project.run("--lint").code.should eq(0)
+      ["a", "abc"].each { |value| project.run("run", "--", value).code.should eq(0) }
+      ["xa", "abcx", "a\n"].each { |value| project.run("run", "--", value).code.should eq(2) }
+    end
+  end
+
   it "accepts zero arguments and leaves unannotated declarations unrestricted" do
     Project.open("# @args 0\nzero:\n    :\n# @args 1\n\nfree:\n    :\n") do |project|
       project.run("zero").code.should eq(0)

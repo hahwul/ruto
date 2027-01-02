@@ -35,7 +35,10 @@ module Ruto
         unless rule.bytesize > 2 && rule.ends_with?('/') && !rule.matches?(/[[:cntrl:]]/)
           raise Error.new("#{location}: expected a regular expression between slashes")
         end
-        @patterns[index] = Regex.new("\\A(?:#{rule.byte_slice(1, rule.bytesize - 2)})\\z")
+        # A wrapper group can accidentally balance unmatched parentheses
+        # or become part of a trailing extended-mode comment.
+        options = Regex::CompileOptions::ANCHORED | Regex::CompileOptions::ENDANCHORED
+        @patterns[index] = Regex.new(rule.byte_slice(1, rule.bytesize - 2), options)
       else
         values = rule.split('|')
         unless values.all?(&.matches?(/\A[[:alnum:]_.+-]+\z/))
