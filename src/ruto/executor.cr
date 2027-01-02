@@ -16,13 +16,13 @@ module Ruto
     @output : JobOutput?
     @failure : Int32 | Exception | Nil
     @after_child = false
-    @cancelled : Signal?
+    getter cancelled : Signal?
     @profile : Profile?
 
     def initialize(@log : IO = STDERR, @quiet = false, @verbose = false, *, invocation_dir : String = Dir.current, profile = false, @jobs = 1)
       @style = Style.new(@log)
       @prefix = @style.prefix
-      @profile = Profile.new if profile
+      @profiling = profile
       @output = JobOutput.new(@log) if @jobs > 1
       # A task may need to interpret a caller-relative path. Keep its argv
       # literal and give every child the original directory without mutating ENV.
@@ -31,15 +31,20 @@ module Ruto
 
     def self.run(plan : ExecutionPlan, log : IO = STDERR, quiet = false, verbose = false, *, invocation_dir : String = Dir.current, profile = false, jobs = 1) : Int32
       executor = new(log, quiet, verbose, invocation_dir: invocation_dir, profile: profile, jobs: jobs)
+      executor.with_signals { executor.run(plan) }
+    end
+
+    # Keep cancellation installed between runs as well as during a child.
+    def with_signals(&)
       {% if flag?(:win32) %}
         # Windows delivers console interrupts directly to the foreground
         # process group. Crystal does not implement POSIX traps here.
-        executor.run(plan)
+        yield
       {% else %}
         previous = SIGNALS.map(&.trap_handler?)
         begin
-          SIGNALS.each { |signal| signal.trap { |received| executor.cancel(received) } }
-          executor.run(plan)
+          SIGNALS.each { |signal| signal.trap { |received| cancel(received) } }
+          yield
         ensure
           SIGNALS.each_with_index do |signal, index|
             if handler = previous[index]
@@ -74,6 +79,7 @@ module Ruto
           return 128 + signal.value
         end
       end
+      @profile = Profile.new if @profiling
       started = Time.instant if !@quiet || @profile
       if @jobs > 1
         result = run_parallel(plan)
@@ -106,6 +112,7 @@ module Ruto
     # Only this fiber changes the ready queue. On failure, drain every task
     # already started, including its remaining commands, before returning.
     private def run_parallel(plan : ExecutionPlan) : Int32
+      @failure = nil
       jobs = Jobs.new(plan)
       finished = Channel(String).new
       active = 0

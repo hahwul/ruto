@@ -130,6 +130,7 @@ module Ruto
     getter groups : Array(String)?
     getter aliases : Array(String)?
     property argument_spec : ArgumentSpec?
+    property watch_patterns : Array(String)?
     property check : Command?
     getter commands : Array(Command) { Array(Command).new(1) }
 

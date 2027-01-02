@@ -19,6 +19,7 @@
 .Op Fl Fl quiet | Fl Fl verbose
 .Op Fl j Ar N
 .Op Fl Fl profile
+.Op Fl Fl watch
 .Op Fl Fl using Ar tool
 .Ar task ...
 .Op Fl Fl Ar args ...
@@ -232,6 +233,19 @@ Suppress progress, preserving command output and failures.
 .It Fl Fl verbose
 Show declaration locations, route choices, shell lines, and per-task and
 total times even for short runs.
+.It Fl Fl watch
+Run immediately and poll for input changes.
+Reread the Rutofile and resolve the same request on each run.
+Group bursts of edits and queue at most one rerun during execution.
+Keep watching after failures.
+Press Ctrl+C to stop.
+.Pp
+By default, watch the Rutofile and non-hidden files recursively under its directory.
+Use space-separated relative patterns such as
+.Ql # @watch src/**/*.cr !src/generated/**
+above a task to select inputs and exclude generated outputs.
+Patterns from selected tasks and prerequisites combine.
+Exclusions take precedence except for the Rutofile itself.
 .It Fl Fl profile
 Run the plan and print per-task times and the execution total on standard error.
 Each row includes the task's own check and commands.
